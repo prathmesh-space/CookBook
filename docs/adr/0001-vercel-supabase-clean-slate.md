@@ -1,0 +1,3 @@
+# Replace Firebase with Vercel and Supabase (Clean Slate)
+
+CookBook previously relied on Firebase Auth, Cloud Firestore, Firebase Hosting, unused Cloud Functions stubs, and an unused Data Connect template, while still shipping third-party API keys in browser code. We are replacing all Firebase services with Supabase (Auth, Postgres with RLS, and Storage) and hosting the application and server routes on Vercel as a clean-slate rebuild without migrating legacy `cookbook-666` data. This consolidates database, auth, storage, and server endpoints under one TypeScript stack while keeping secrets off the client.

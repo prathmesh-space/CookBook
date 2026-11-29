@@ -1,0 +1,3 @@
+# Community Recipe Publishing with Snapshot Copies on Save
+
+CookBook supports community-published recipes alongside curated catalog entries, allowing authors to share custom or AI-generated recipes publicly. Rather than storing live pointers to another user's mutable recipe, saving a Catalog recipe creates an independent snapshot copy in the saver's private Cookbook with optional author attribution. This guarantees that edits, unpublishing, or deletions by the original author never corrupt another user's saved recipes or historical meal plans, while letting users customize saved recipes freely.

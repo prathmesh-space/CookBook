@@ -1,0 +1,3 @@
+# Replace Spoonacular with a Seeded Supabase Catalog and USDA FoodData Central
+
+Spoonacular's free tier enforces a 50-point daily quota, a 1-hour cache limit, and requires per-ID lookups that fail on custom and AI-generated recipes. Instead of paying for or proxying Spoonacular, we will seed an open public recipe catalog directly into Supabase Postgres for zero-quota discovery and compute ingredient-level nutrition across all recipe sources via the free USDA FoodData Central API (cached in Postgres). This removes runtime third-party recipe limits and gives discovered, custom, and AI recipes a uniform nutrition pipeline, at the cost of building and seeding the initial catalog.
