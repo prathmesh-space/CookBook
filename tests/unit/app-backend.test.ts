@@ -129,4 +129,256 @@ describe("AppBackend (in-memory adapter)", () => {
     const refetched = await backend.listCatalogRecipes();
     expect(refetched[0].title).toBe("Public Curated");
   });
+
+  it("signs up a user, initializes their profile, and blocks duplicate emails", async () => {
+    const backend = createInMemoryAppBackend();
+
+    const signUpResult = await backend.signUpWithEmail({
+      displayName: "  Chef Ada  ",
+      email: "Ada@Example.com",
+      password: "password-123",
+    });
+
+    expect(signUpResult.ok).toBe(true);
+    if (!signUpResult.ok) return;
+
+    expect(signUpResult.data.requiresEmailConfirmation).toBe(false);
+    expect(signUpResult.data.session?.user).toMatchObject({
+      email: "ada@example.com",
+      displayName: "Chef Ada",
+      avatarUrl: null,
+      dietaryPreferences: [],
+    });
+
+    const profileResult = await backend.getProfile();
+    expect(profileResult).toEqual({
+      ok: true,
+      data: signUpResult.data.session?.user,
+    });
+
+    const duplicate = await backend.signUpWithEmail({
+      displayName: "Imposter",
+      email: "ada@example.com",
+      password: "different-password",
+    });
+
+    expect(duplicate).toEqual({
+      ok: false,
+      error: {
+        code: "email_taken",
+        message: "An account with this email already exists.",
+      },
+    });
+  });
+
+  it("signs out cleanly, signs in with valid credentials, and rejects invalid credentials", async () => {
+    const backend = createInMemoryAppBackend();
+
+    await backend.signUpWithEmail({
+      displayName: "Chef Ada",
+      email: "ada@example.com",
+      password: "password-123",
+    });
+
+    const signOutResult = await backend.signOut();
+    expect(signOutResult).toEqual({ ok: true, data: undefined });
+    expect(await backend.getSession()).toBeNull();
+    expect(await backend.getProfile()).toMatchObject({
+      ok: false,
+      error: { code: "unauthorized" },
+    });
+
+    const badPassword = await backend.signInWithEmail({
+      email: "ada@example.com",
+      password: "wrong-password",
+    });
+    expect(badPassword).toEqual({
+      ok: false,
+      error: {
+        code: "invalid_credentials",
+        message: "Invalid email or password.",
+      },
+    });
+
+    const unknownUser = await backend.signInWithEmail({
+      email: "nobody@example.com",
+      password: "password-123",
+    });
+    expect(unknownUser).toEqual({
+      ok: false,
+      error: {
+        code: "invalid_credentials",
+        message: "Invalid email or password.",
+      },
+    });
+
+    const goodLogin = await backend.signInWithEmail({
+      email: "ADA@example.com",
+      password: "password-123",
+    });
+    expect(goodLogin.ok).toBe(true);
+    if (!goodLogin.ok) return;
+    expect(goodLogin.data.user.displayName).toBe("Chef Ada");
+  });
+
+  it("enforces owner isolation on reading and updating profiles across concurrent sessions", async () => {
+    const store = createInMemoryAppBackend();
+    expect(store).toBeDefined();
+
+    // Shared in-memory store simulating separate cookie-backed user sessions
+    const { createInMemoryStore } = await import("@/lib/backend/in-memory");
+    const sharedStore = createInMemoryStore();
+
+    let tokenA: string | null = null;
+    const backendA = createInMemoryAppBackend({
+      store: sharedStore,
+      getSessionToken: () => tokenA,
+      setSessionToken: (token) => {
+        tokenA = token;
+      },
+    });
+
+    let tokenB: string | null = null;
+    const backendB = createInMemoryAppBackend({
+      store: sharedStore,
+      getSessionToken: () => tokenB,
+      setSessionToken: (token) => {
+        tokenB = token;
+      },
+    });
+
+    const userAResult = await backendA.signUpWithEmail({
+      displayName: "Chef Ada",
+      email: "ada@example.com",
+      password: "password-123",
+    });
+    const userBResult = await backendB.signUpWithEmail({
+      displayName: "Chef Ben",
+      email: "ben@example.com",
+      password: "password-456",
+    });
+
+    expect(userAResult.ok && userBResult.ok).toBe(true);
+    if (!userAResult.ok || !userBResult.ok) return;
+
+    const userAId = userAResult.data.session!.user.id;
+    const userBId = userBResult.data.session!.user.id;
+
+    // User A cannot read or update User B's profile
+    const crossRead = await backendA.getProfile(userBId);
+    expect(crossRead).toMatchObject({
+      ok: false,
+      error: { code: "forbidden" },
+    });
+
+    const crossUpdate = await backendA.updateProfile({
+      profileId: userBId,
+      displayName: "Tampered",
+    });
+    expect(crossUpdate).toMatchObject({
+      ok: false,
+      error: { code: "forbidden" },
+    });
+
+    // User A can update their own profile, and User B remains isolated and intact
+    const ownUpdate = await backendA.updateProfile({
+      profileId: userAId,
+      displayName: "Ada Lovelace",
+      dietaryPreferences: ["vegetarian"],
+    });
+    expect(ownUpdate).toMatchObject({
+      ok: true,
+      data: {
+        id: userAId,
+        displayName: "Ada Lovelace",
+        dietaryPreferences: ["vegetarian"],
+      },
+    });
+
+    const userBProfile = await backendB.getProfile();
+    expect(userBProfile).toMatchObject({
+      ok: true,
+      data: {
+        id: userBId,
+        displayName: "Chef Ben",
+        dietaryPreferences: [],
+      },
+    });
+  });
+
+  it("supports Google OAuth initiation, single-use code exchange, and profile bootstrap", async () => {
+    const unconfigured = createInMemoryAppBackend();
+    const unavailable = await unconfigured.startGoogleOAuth({
+      redirectTo: "http://localhost:3000/auth/callback",
+    });
+    expect(unavailable).toMatchObject({
+      ok: false,
+      error: { code: "oauth_unavailable" },
+    });
+
+    const backend = createInMemoryAppBackend({
+      oauthConfig: {
+        googleAuthUrl: "https://accounts.google.example/o/oauth2/auth",
+        codes: {
+          "valid-code-1": {
+            id: "oauth-user-1",
+            email: "grace@example.com",
+            displayName: "Grace Hopper",
+            avatarUrl: "https://example.com/grace.png",
+          },
+          "valid-code-2": {
+            id: "oauth-user-1",
+            email: "grace@example.com",
+            displayName: "Grace OAuth Name",
+            avatarUrl: "https://example.com/grace.png",
+          },
+        },
+      },
+    });
+
+    const start = await backend.startGoogleOAuth({
+      redirectTo: "http://localhost:3000/auth/callback?next=%2Fcookbook",
+    });
+    expect(start).toEqual({
+      ok: true,
+      data: {
+        url: "https://accounts.google.example/o/oauth2/auth?redirect_to=http%3A%2F%2Flocalhost%3A3000%2Fauth%2Fcallback%3Fnext%3D%252Fcookbook",
+      },
+    });
+
+    const firstExchange = await backend.exchangeOAuthCode("valid-code-1");
+    expect(firstExchange).toMatchObject({
+      ok: true,
+      data: {
+        user: {
+          id: "oauth-user-1",
+          email: "grace@example.com",
+          displayName: "Grace Hopper",
+          avatarUrl: "https://example.com/grace.png",
+        },
+      },
+    });
+
+    // Reusing the same OAuth code must fail
+    const replay = await backend.exchangeOAuthCode("valid-code-1");
+    expect(replay).toMatchObject({
+      ok: false,
+      error: { code: "oauth_failed" },
+    });
+
+    // Updating profile persists across subsequent OAuth sign-ins (profile is initialized, not overwritten)
+    await backend.updateProfile({ displayName: "Admiral Grace" });
+    await backend.signOut();
+
+    const secondExchange = await backend.exchangeOAuthCode("valid-code-2");
+    expect(secondExchange).toMatchObject({
+      ok: true,
+      data: {
+        user: {
+          id: "oauth-user-1",
+          displayName: "Admiral Grace",
+        },
+      },
+    });
+  });
 });

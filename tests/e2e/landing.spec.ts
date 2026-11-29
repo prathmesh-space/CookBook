@@ -31,7 +31,7 @@ test.describe("Landing route and shell smoke checks", () => {
     });
   });
 
-  test("public landing renders responsive navigation without full-page reloads", async ({
+  test("public landing renders responsive navigation, keeps public routes open, and redirects personal routes", async ({
     page,
     isMobile,
   }) => {
@@ -84,12 +84,19 @@ test.describe("Landing route and shell smoke checks", () => {
         ).toBeVisible();
       }
 
-      await mobileNav.getByRole("link", { name: "Cookbook" }).click();
-      await expect(page).toHaveURL(/\/cookbook$/);
+      await mobileNav.getByRole("link", { name: "Catalog" }).click();
+      await expect(page).toHaveURL(/\/catalog$/);
       await expect(
-        page.getByRole("heading", { level: 1, name: "Cookbook" }),
+        page.getByRole("heading", { level: 1, name: "Catalog" }),
       ).toBeVisible();
       await expect(mobileNav).toBeHidden();
+
+      await toggle.click();
+      await mobileNav.getByRole("link", { name: "Cookbook" }).click();
+      await expect(page).toHaveURL(/\/login\?next=%2Fcookbook$/);
+      await expect(
+        page.getByText("Sign in to access Cookbook."),
+      ).toBeVisible();
     } else {
       const desktopNav = page.getByRole("navigation", {
         name: "Primary navigation",
@@ -111,14 +118,14 @@ test.describe("Landing route and shell smoke checks", () => {
         page.getByRole("heading", { level: 1, name: "Catalog" }),
       ).toBeVisible();
 
-      await desktopNav.getByRole("link", { name: "Meal Planner" }).click();
-      await expect(page).toHaveURL(/\/planner$/);
-      await expect(
-        page.getByRole("heading", { level: 1, name: "Meal Planner" }),
-      ).toBeVisible();
-
       await desktopNav.getByRole("link", { name: "Home" }).click();
       await expect(page).toHaveURL(/\/$/);
+
+      await desktopNav.getByRole("link", { name: "Meal Planner" }).click();
+      await expect(page).toHaveURL(/\/login\?next=%2Fplanner$/);
+      await expect(
+        page.getByText("Sign in to access Meal Planner."),
+      ).toBeVisible();
     }
 
     const spaMarker = await page.evaluate(

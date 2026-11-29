@@ -4,7 +4,7 @@ import type { AppBackend } from "@/lib/backend/port";
 import { getSupabaseConfigStatus } from "@/lib/env";
 
 export function createHealthGetHandler(
-  resolveBackend: () => AppBackend = getAppBackend,
+  resolveBackend: () => Pick<AppBackend, "checkHealth"> = getAppBackend,
 ) {
   return async function GET() {
     const supabase = getSupabaseConfigStatus();

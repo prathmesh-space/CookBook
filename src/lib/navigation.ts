@@ -14,6 +14,7 @@ export interface PlannedSection<TId extends PlannedSectionId = PlannedSectionId>
   label: string;
   href: string;
   description: string;
+  requiresAuth?: boolean;
 }
 
 export const PLANNED_SECTIONS: readonly PlannedSection[] = [
@@ -23,6 +24,7 @@ export const PLANNED_SECTIONS: readonly PlannedSection[] = [
     href: "/",
     description:
       "Overview of CookBook workspaces, public discovery, and personal planning.",
+    requiresAuth: false,
   },
   {
     id: "catalog",
@@ -30,6 +32,7 @@ export const PLANNED_SECTIONS: readonly PlannedSection[] = [
     href: "/catalog",
     description:
       "Browse and filter curated and community Published Recipes by diet, cuisine, and Meal Slot.",
+    requiresAuth: false,
   },
   {
     id: "cookbook",
@@ -37,6 +40,7 @@ export const PLANNED_SECTIONS: readonly PlannedSection[] = [
     href: "/cookbook",
     description:
       "Manage saved snapshot copies, custom-authored Recipes, and AI-generated dishes in one private library.",
+    requiresAuth: true,
   },
   {
     id: "ai-chef",
@@ -44,6 +48,7 @@ export const PLANNED_SECTIONS: readonly PlannedSection[] = [
     href: "/ai-chef",
     description:
       "Generate structured Recipes tailored to your Meal Slot, pantry ingredients, and dietary constraints.",
+    requiresAuth: true,
   },
   {
     id: "planner",
@@ -51,6 +56,7 @@ export const PLANNED_SECTIONS: readonly PlannedSection[] = [
     href: "/planner",
     description:
       "Schedule Meals on local calendar dates across Breakfast, Lunch, Dinner, and Snack Meal Slots.",
+    requiresAuth: true,
   },
   {
     id: "grocery-list",
@@ -58,6 +64,7 @@ export const PLANNED_SECTIONS: readonly PlannedSection[] = [
     href: "/grocery-list",
     description:
       "Aggregate scaled ingredients from scheduled Meals or Recipes alongside manual pantry items.",
+    requiresAuth: true,
   },
   {
     id: "health",
@@ -65,6 +72,7 @@ export const PLANNED_SECTIONS: readonly PlannedSection[] = [
     href: "/health",
     description:
       "Set daily Nutrition Goals and compare scheduled Meals against calorie and macro targets.",
+    requiresAuth: true,
   },
 ] as const;
 

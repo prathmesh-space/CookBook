@@ -1,10 +1,12 @@
-import { PlannedSectionView } from "@/components/layout/PlannedSectionView";
+import {
+  AuthPageView,
+  type AuthPageSearchParams,
+} from "@/components/auth/AuthPageView";
 
-export default function LoginPage() {
-  return (
-    <PlannedSectionView
-      title="Sign in"
-      description="Email/password and Google OAuth authentication will connect here in the auth workflow."
-    />
-  );
+export default async function LoginPage({
+  searchParams,
+}: {
+  searchParams: Promise<AuthPageSearchParams>;
+}) {
+  return <AuthPageView mode="login" searchParams={searchParams} />;
 }

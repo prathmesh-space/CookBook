@@ -1,14 +1,35 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { AppShell } from "@/components/layout/AppShell";
 import { PLANNED_SECTIONS } from "@/lib/navigation";
 
+const { pushMock, replaceMock, refreshMock, pathnameState } = vi.hoisted(
+  () => ({
+    pushMock: vi.fn(),
+    replaceMock: vi.fn(),
+    refreshMock: vi.fn(),
+    pathnameState: { value: "/" },
+  }),
+);
+
 vi.mock("next/navigation", () => ({
-  usePathname: () => "/",
+  usePathname: () => pathnameState.value,
+  useRouter: () => ({
+    push: pushMock,
+    replace: replaceMock,
+    refresh: refreshMock,
+  }),
 }));
 
 describe("AppShell navigation parity", () => {
+  afterEach(() => {
+    pathnameState.value = "/";
+    pushMock.mockReset();
+    replaceMock.mockReset();
+    refreshMock.mockReset();
+    vi.restoreAllMocks();
+  });
   it("renders all planned section links in desktop navigation", () => {
     render(
       <AppShell session={null}>
@@ -106,5 +127,78 @@ describe("AppShell navigation parity", () => {
 
     await user.click(screen.getByRole("link", { name: "CookBook" }));
     expect(toggleButton).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("signs out cleanly from a signed-in session and navigates away from personal routes", async () => {
+    const user = userEvent.setup();
+    pathnameState.value = "/cookbook";
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ ok: true }), { status: 200 }),
+      );
+
+    render(
+      <AppShell
+        session={{
+          user: {
+            id: "user-1",
+            email: "ada@example.com",
+            displayName: "Chef Ada",
+            avatarUrl: null,
+            dietaryPreferences: [],
+          },
+        }}
+      >
+        <div>Page content</div>
+      </AppShell>,
+    );
+
+    const profileLink = screen.getByRole("link", { name: "Chef Ada" });
+    expect(profileLink).toHaveAttribute("href", "/profile");
+
+    await user.click(screen.getByRole("button", { name: /sign out/i }));
+
+    await waitFor(() => {
+      expect(fetchSpy).toHaveBeenCalledWith(
+        "/api/auth/logout",
+        expect.objectContaining({ method: "POST" }),
+      );
+      expect(replaceMock).toHaveBeenCalledWith("/login");
+      expect(refreshMock).toHaveBeenCalled();
+    });
+  });
+
+  it("surfaces an inline error and avoids redirecting if sign-out fails", async () => {
+    const user = userEvent.setup();
+    pathnameState.value = "/cookbook";
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(JSON.stringify({ error: { message: "Server error" } }), {
+        status: 500,
+      }),
+    );
+
+    render(
+      <AppShell
+        session={{
+          user: {
+            id: "user-1",
+            email: "ada@example.com",
+            displayName: "Chef Ada",
+            avatarUrl: null,
+            dietaryPreferences: [],
+          },
+        }}
+      >
+        <div>Page content</div>
+      </AppShell>,
+    );
+
+    await user.click(screen.getByRole("button", { name: /sign out/i }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      /unable to sign out/i,
+    );
+    expect(replaceMock).not.toHaveBeenCalled();
   });
 });

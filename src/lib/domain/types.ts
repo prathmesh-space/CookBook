@@ -57,3 +57,48 @@ export interface UserProfile {
 export interface UserSession {
   user: UserProfile;
 }
+
+export type OAuthProvider = "google";
+
+export interface SignUpInput {
+  email: string;
+  password: string;
+  displayName: string;
+}
+
+export interface SignInInput {
+  email: string;
+  password: string;
+}
+
+export interface ProfileUpdateInput {
+  displayName?: string;
+  avatarUrl?: string | null;
+  dietaryPreferences?: string[];
+}
+
+export interface SignUpResult {
+  session: UserSession | null;
+  requiresEmailConfirmation: boolean;
+}
+
+export type BackendErrorCode =
+  | "validation_error"
+  | "invalid_credentials"
+  | "email_taken"
+  | "oauth_unavailable"
+  | "oauth_failed"
+  | "unauthorized"
+  | "forbidden"
+  | "not_found"
+  | "backend_error";
+
+export interface BackendError {
+  code: BackendErrorCode;
+  message: string;
+  fieldErrors?: Record<string, string[]>;
+}
+
+export type BackendResult<T> =
+  | { ok: true; data: T }
+  | { ok: false; error: BackendError };

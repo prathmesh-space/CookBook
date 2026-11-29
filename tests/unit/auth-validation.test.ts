@@ -1,0 +1,128 @@
+import { describe, expect, it } from "vitest";
+import {
+  buildLoginRedirectUrl,
+  getAuthErrorMessage,
+  getAuthPromptForPath,
+  isPersonalWorkspacePath,
+  sanitizeNextPath,
+} from "@/lib/auth/routes";
+import {
+  normalizeEmail,
+  profileUpdateSchema,
+  signInSchema,
+  signUpSchema,
+} from "@/lib/auth/validation";
+
+describe("Auth validation schemas", () => {
+  it("validates and trims sign-up inputs", () => {
+    const parsed = signUpSchema.safeParse({
+      displayName: "  Chef Ada  ",
+      email: "  Ada@Example.COM ",
+      password: "secure-password-123",
+    });
+
+    expect(parsed.success).toBe(true);
+    if (parsed.success) {
+      expect(parsed.data).toEqual({
+        displayName: "Chef Ada",
+        email: "ada@example.com",
+        password: "secure-password-123",
+      });
+    }
+  });
+
+  it("rejects invalid sign-up inputs with descriptive errors", () => {
+    const parsed = signUpSchema.safeParse({
+      displayName: "A",
+      email: "not-an-email",
+      password: "short",
+    });
+
+    expect(parsed.success).toBe(false);
+    if (!parsed.success) {
+      const fields = parsed.error.flatten().fieldErrors;
+      expect(fields.displayName?.length).toBeGreaterThan(0);
+      expect(fields.email?.length).toBeGreaterThan(0);
+      expect(fields.password?.length).toBeGreaterThan(0);
+    }
+  });
+
+  it("normalizes email and validates sign-in inputs", () => {
+    expect(normalizeEmail("  Chef.Ada@Example.COM ")).toBe(
+      "chef.ada@example.com",
+    );
+
+    const parsed = signInSchema.safeParse({
+      email: "  Chef@Example.com ",
+      password: "any-non-empty-password",
+    });
+
+    expect(parsed.success).toBe(true);
+    if (parsed.success) {
+      expect(parsed.data.email).toBe("chef@example.com");
+    }
+  });
+
+  it("validates profile update payloads and trims dietary preferences", () => {
+    const parsed = profileUpdateSchema.safeParse({
+      displayName: "  Chef Grace  ",
+      dietaryPreferences: ["  vegetarian ", "", "gluten-free"],
+    });
+
+    expect(parsed.success).toBe(true);
+    if (parsed.success) {
+      expect(parsed.data).toEqual({
+        displayName: "Chef Grace",
+        dietaryPreferences: ["vegetarian", "gluten-free"],
+      });
+    }
+
+    const badAvatar = profileUpdateSchema.safeParse({
+      avatarUrl: "javascript:alert(1)",
+    });
+    expect(badAvatar.success).toBe(false);
+  });
+});
+
+describe("Auth route guards & safe redirects", () => {
+  it("distinguishes personal workspace routes from public routes", () => {
+    expect(isPersonalWorkspacePath("/cookbook")).toBe(true);
+    expect(isPersonalWorkspacePath("/cookbook/123")).toBe(true);
+    expect(isPersonalWorkspacePath("/ai-chef")).toBe(true);
+    expect(isPersonalWorkspacePath("/planner")).toBe(true);
+    expect(isPersonalWorkspacePath("/grocery-list")).toBe(true);
+    expect(isPersonalWorkspacePath("/health")).toBe(true);
+    expect(isPersonalWorkspacePath("/profile")).toBe(true);
+
+    expect(isPersonalWorkspacePath("/")).toBe(false);
+    expect(isPersonalWorkspacePath("/catalog")).toBe(false);
+    expect(isPersonalWorkspacePath("/login")).toBe(false);
+    expect(isPersonalWorkspacePath("/signup")).toBe(false);
+    expect(isPersonalWorkspacePath("/api/health")).toBe(false);
+  });
+
+  it("sanitizes next redirect paths against open redirects and auth loops", () => {
+    expect(sanitizeNextPath("/cookbook")).toBe("/cookbook");
+    expect(sanitizeNextPath("/planner?date=2026-11-30")).toBe(
+      "/planner?date=2026-11-30",
+    );
+
+    expect(sanitizeNextPath("https://evil.example/phish")).toBe("/");
+    expect(sanitizeNextPath("//evil.example")).toBe("/");
+    expect(sanitizeNextPath("/\\evil.example")).toBe("/");
+    expect(sanitizeNextPath("/login")).toBe("/");
+    expect(sanitizeNextPath("/signup?next=/cookbook")).toBe("/");
+    expect(sanitizeNextPath(undefined, "/cookbook")).toBe("/cookbook");
+  });
+
+  it("builds login redirect URLs, workspace auth prompts, and maps known error codes only", () => {
+    expect(buildLoginRedirectUrl("/cookbook")).toBe("/login?next=%2Fcookbook");
+    expect(getAuthPromptForPath("/cookbook")).toMatch(/cookbook/i);
+    expect(getAuthPromptForPath("/planner")).toMatch(/meal planner/i);
+    expect(getAuthPromptForPath("/profile")).toMatch(/profile/i);
+    expect(getAuthPromptForPath("/")).toBeNull();
+
+    expect(getAuthErrorMessage("oauth_cancelled")).toMatch(/cancelled/i);
+    expect(getAuthErrorMessage("arbitrary spoofed message")).toBeNull();
+  });
+});

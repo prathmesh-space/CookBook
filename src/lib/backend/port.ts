@@ -1,4 +1,13 @@
-import type { Recipe, UserSession } from "@/lib/domain/types";
+import type {
+  BackendResult,
+  ProfileUpdateInput,
+  Recipe,
+  SignInInput,
+  SignUpInput,
+  SignUpResult,
+  UserProfile,
+  UserSession,
+} from "@/lib/domain/types";
 
 export interface BackendHealthStatus {
   status: "ready" | "degraded";
@@ -13,5 +22,16 @@ export interface BackendHealthStatus {
 export interface AppBackend {
   checkHealth(): Promise<BackendHealthStatus>;
   getSession(): Promise<UserSession | null>;
+  signUpWithEmail(input: SignUpInput): Promise<BackendResult<SignUpResult>>;
+  signInWithEmail(input: SignInInput): Promise<BackendResult<UserSession>>;
+  startGoogleOAuth(options: {
+    redirectTo: string;
+  }): Promise<BackendResult<{ url: string }>>;
+  exchangeOAuthCode(code: string): Promise<BackendResult<UserSession>>;
+  signOut(): Promise<BackendResult<void>>;
+  getProfile(profileId?: string): Promise<BackendResult<UserProfile>>;
+  updateProfile(
+    input: ProfileUpdateInput & { profileId?: string },
+  ): Promise<BackendResult<UserProfile>>;
   listCatalogRecipes(): Promise<Recipe[]>;
 }

@@ -1,39 +1,403 @@
+import { randomBytes, randomUUID, scryptSync, timingSafeEqual } from "node:crypto";
+import {
+  normalizeEmail,
+  parseWithValidation,
+  profileUpdateSchema,
+  signInSchema,
+  signUpSchema,
+} from "@/lib/auth/validation";
 import type { AppBackend, BackendHealthStatus } from "@/lib/backend/port";
-import type { Recipe, UserSession } from "@/lib/domain/types";
+import type {
+  BackendResult,
+  ProfileUpdateInput,
+  Recipe,
+  SignInInput,
+  SignUpInput,
+  SignUpResult,
+  UserProfile,
+  UserSession,
+} from "@/lib/domain/types";
+
+interface StoredAccount {
+  profile: UserProfile;
+  passwordHash: string | null;
+}
+
+export interface InMemoryOAuthUserSeed {
+  id: string;
+  email: string;
+  displayName: string;
+  avatarUrl?: string | null;
+}
+
+export interface InMemoryOAuthConfig {
+  googleAuthUrl: string;
+  codes: Record<string, InMemoryOAuthUserSeed>;
+}
+
+export interface InMemoryStore {
+  accountsById: Map<string, StoredAccount>;
+  userIdByEmail: Map<string, string>;
+  sessions: Map<string, string>;
+  recipes: Recipe[];
+  oauthCodes: Map<string, InMemoryOAuthUserSeed>;
+  googleAuthUrl: string | null;
+}
 
 export interface InMemoryBackendSeed {
   session?: UserSession | null;
   recipes?: Recipe[];
+  store?: InMemoryStore;
+  getSessionToken?: () => string | null;
+  setSessionToken?: (token: string | null) => void;
+  oauthConfig?: InMemoryOAuthConfig;
 }
 
-function cloneSession(session: UserSession | null): UserSession | null {
-  if (!session) return null;
-  return structuredClone(session);
+function hashPassword(password: string): string {
+  const salt = randomBytes(16).toString("hex");
+  const derived = scryptSync(password, salt, 64).toString("hex");
+  return `${salt}:${derived}`;
+}
+
+function verifyPassword(password: string, storedHash: string | null): boolean {
+  if (!storedHash) return false;
+  const [salt, expectedHex] = storedHash.split(":");
+  if (!salt || !expectedHex) return false;
+
+  const actual = scryptSync(password, salt, 64);
+  const expected = Buffer.from(expectedHex, "hex");
+  if (actual.length !== expected.length) return false;
+
+  return timingSafeEqual(actual, expected);
+}
+
+export function createInMemoryStore(
+  initial: {
+    recipes?: Recipe[];
+    oauthConfig?: InMemoryOAuthConfig;
+  } = {},
+): InMemoryStore {
+  const oauthCodes = new Map<string, InMemoryOAuthUserSeed>();
+  if (initial.oauthConfig?.codes) {
+    for (const [code, user] of Object.entries(initial.oauthConfig.codes)) {
+      oauthCodes.set(code, structuredClone(user));
+    }
+  }
+
+  return {
+    accountsById: new Map(),
+    userIdByEmail: new Map(),
+    sessions: new Map(),
+    recipes: structuredClone(initial.recipes ?? []),
+    oauthCodes,
+    googleAuthUrl: initial.oauthConfig?.googleAuthUrl ?? null,
+  };
 }
 
 /**
- * Creates an isolated in-memory AppBackend adapter for tests and local baseline execution.
+ * Creates an isolated or store-backed in-memory AppBackend adapter
+ * for tests and local baseline execution.
  */
 export function createInMemoryAppBackend(
   seed: InMemoryBackendSeed = {},
 ): AppBackend {
-  const session = cloneSession(seed.session ?? null);
-  const recipes = structuredClone(seed.recipes ?? []);
+  const store =
+    seed.store ??
+    createInMemoryStore({
+      recipes: seed.recipes,
+      oauthConfig: seed.oauthConfig,
+    });
+
+  let localToken: string | null = null;
+  const readToken = seed.getSessionToken ?? (() => localToken);
+  const writeToken =
+    seed.setSessionToken ??
+    ((token: string | null) => {
+      localToken = token;
+    });
+
+  if (seed.session) {
+    const profile = structuredClone(seed.session.user);
+    const emailKey = normalizeEmail(profile.email);
+    profile.email = emailKey;
+    if (!store.accountsById.has(profile.id)) {
+      store.accountsById.set(profile.id, { profile, passwordHash: null });
+      store.userIdByEmail.set(emailKey, profile.id);
+    }
+    const token = randomUUID();
+    store.sessions.set(token, profile.id);
+    writeToken(token);
+  }
+
+  function resolveAuthenticatedAccount(): StoredAccount | null {
+    const token = readToken();
+    if (!token) return null;
+    const userId = store.sessions.get(token);
+    if (!userId) return null;
+    return store.accountsById.get(userId) ?? null;
+  }
+
+  function createSessionForUser(userId: string): UserSession {
+    const account = store.accountsById.get(userId);
+    if (!account) {
+      throw new Error(`Missing account for user ${userId}`);
+    }
+    const token = randomUUID();
+    store.sessions.set(token, userId);
+    writeToken(token);
+    return { user: structuredClone(account.profile) };
+  }
+
+  function validateTargetOwnership(
+    account: StoredAccount | null,
+    targetId: string | undefined,
+    actionDescription: string,
+  ): BackendResult<StoredAccount> {
+    if (!account) {
+      return {
+        ok: false,
+        error: {
+          code: "unauthorized",
+          message: `Sign in to ${actionDescription}.`,
+        },
+      };
+    }
+
+    if (targetId && targetId !== account.profile.id) {
+      return {
+        ok: false,
+        error: {
+          code: "forbidden",
+          message: `You can only ${actionDescription.replace("your ", "your own ")}.`,
+        },
+      };
+    }
+
+    return { ok: true, data: account };
+  }
 
   return {
     async checkHealth(): Promise<BackendHealthStatus> {
-      const catalogCount = recipes.filter((recipe) => recipe.isPublic).length;
+      const catalogCount = store.recipes.filter(
+        (recipe) => recipe.isPublic,
+      ).length;
       return {
         status: "ready",
         adapter: "in-memory",
         catalogCount,
       };
     },
+
     async getSession(): Promise<UserSession | null> {
-      return cloneSession(session);
+      const account = resolveAuthenticatedAccount();
+      if (!account) return null;
+      return { user: structuredClone(account.profile) };
     },
+
+    async signUpWithEmail(
+      input: SignUpInput,
+    ): Promise<BackendResult<SignUpResult>> {
+      const parsed = parseWithValidation(
+        signUpSchema,
+        input,
+        "Please check the highlighted sign-up fields.",
+      );
+      if (!parsed.ok) return parsed;
+
+      const { displayName, email, password } = parsed.data;
+      if (store.userIdByEmail.has(email)) {
+        return {
+          ok: false,
+          error: {
+            code: "email_taken",
+            message: "An account with this email already exists.",
+          },
+        };
+      }
+
+      const userId = randomUUID();
+      const profile: UserProfile = {
+        id: userId,
+        email,
+        displayName,
+        avatarUrl: null,
+        dietaryPreferences: [],
+      };
+
+      store.accountsById.set(userId, {
+        profile,
+        passwordHash: hashPassword(password),
+      });
+      store.userIdByEmail.set(email, userId);
+
+      const session = createSessionForUser(userId);
+      return {
+        ok: true,
+        data: {
+          session,
+          requiresEmailConfirmation: false,
+        },
+      };
+    },
+
+    async signInWithEmail(
+      input: SignInInput,
+    ): Promise<BackendResult<UserSession>> {
+      const parsed = parseWithValidation(
+        signInSchema,
+        input,
+        "Please enter a valid email and password.",
+      );
+      if (!parsed.ok) return parsed;
+
+      const { email, password } = parsed.data;
+      const userId = store.userIdByEmail.get(email);
+      const account = userId ? store.accountsById.get(userId) : undefined;
+
+      if (!account || !verifyPassword(password, account.passwordHash)) {
+        return {
+          ok: false,
+          error: {
+            code: "invalid_credentials",
+            message: "Invalid email or password.",
+          },
+        };
+      }
+
+      return {
+        ok: true,
+        data: createSessionForUser(account.profile.id),
+      };
+    },
+
+    async startGoogleOAuth({
+      redirectTo,
+    }): Promise<BackendResult<{ url: string }>> {
+      if (!store.googleAuthUrl) {
+        return {
+          ok: false,
+          error: {
+            code: "oauth_unavailable",
+            message:
+              "Google sign-in is not configured in this local environment. Use email and password or configure Supabase OAuth.",
+          },
+        };
+      }
+
+      const url = new URL(store.googleAuthUrl);
+      url.searchParams.set("redirect_to", redirectTo);
+      return {
+        ok: true,
+        data: { url: url.toString() },
+      };
+    },
+
+    async exchangeOAuthCode(code: string): Promise<BackendResult<UserSession>> {
+      const trimmedCode = code.trim();
+      const oauthSeed = trimmedCode
+        ? store.oauthCodes.get(trimmedCode)
+        : undefined;
+
+      if (!oauthSeed) {
+        return {
+          ok: false,
+          error: {
+            code: "oauth_failed",
+            message: "Unable to verify Google sign-in. Please try again.",
+          },
+        };
+      }
+
+      // Single-use authorization code
+      store.oauthCodes.delete(trimmedCode);
+
+      const normalizedEmail = normalizeEmail(oauthSeed.email);
+      const existingIdForEmail = store.userIdByEmail.get(normalizedEmail);
+      const targetUserId = existingIdForEmail ?? oauthSeed.id;
+
+      if (!store.accountsById.has(targetUserId)) {
+        const profile: UserProfile = {
+          id: targetUserId,
+          email: normalizedEmail,
+          displayName: oauthSeed.displayName.trim() || "Chef",
+          avatarUrl: oauthSeed.avatarUrl ?? null,
+          dietaryPreferences: [],
+        };
+        store.accountsById.set(profile.id, { profile, passwordHash: null });
+        store.userIdByEmail.set(normalizedEmail, profile.id);
+      }
+
+      return {
+        ok: true,
+        data: createSessionForUser(targetUserId),
+      };
+    },
+
+    async signOut(): Promise<BackendResult<void>> {
+      const token = readToken();
+      if (token) {
+        store.sessions.delete(token);
+      }
+      writeToken(null);
+      return { ok: true, data: undefined };
+    },
+
+    async getProfile(profileId?: string): Promise<BackendResult<UserProfile>> {
+      const ownership = validateTargetOwnership(
+        resolveAuthenticatedAccount(),
+        profileId,
+        "view your profile",
+      );
+      if (!ownership.ok) return ownership;
+
+      return {
+        ok: true,
+        data: structuredClone(ownership.data.profile),
+      };
+    },
+
+    async updateProfile(
+      input: ProfileUpdateInput & { profileId?: string },
+    ): Promise<BackendResult<UserProfile>> {
+      const ownership = validateTargetOwnership(
+        resolveAuthenticatedAccount(),
+        input.profileId,
+        "update your profile",
+      );
+      if (!ownership.ok) return ownership;
+
+      const parsed = parseWithValidation(
+        profileUpdateSchema,
+        {
+          displayName: input.displayName,
+          avatarUrl: input.avatarUrl,
+          dietaryPreferences: input.dietaryPreferences,
+        },
+        "Please check your profile details.",
+      );
+      if (!parsed.ok) return parsed;
+
+      const targetProfile = ownership.data.profile;
+      if (parsed.data.displayName !== undefined) {
+        targetProfile.displayName = parsed.data.displayName;
+      }
+      if (parsed.data.avatarUrl !== undefined) {
+        targetProfile.avatarUrl = parsed.data.avatarUrl;
+      }
+      if (parsed.data.dietaryPreferences !== undefined) {
+        targetProfile.dietaryPreferences = parsed.data.dietaryPreferences;
+      }
+
+      return {
+        ok: true,
+        data: structuredClone(targetProfile),
+      };
+    },
+
     async listCatalogRecipes(): Promise<Recipe[]> {
-      return structuredClone(recipes.filter((recipe) => recipe.isPublic));
+      return structuredClone(
+        store.recipes.filter((recipe) => recipe.isPublic),
+      );
     },
   };
 }

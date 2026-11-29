@@ -9,13 +9,15 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { isPersonalWorkspacePath } from "@/lib/auth/routes";
+import { getServerSession } from "@/lib/auth/session";
 import { getAppBackend } from "@/lib/backend";
 import { WORKSPACE_SECTIONS } from "@/lib/navigation";
 
 export default async function HomePage() {
   const backend = getAppBackend();
   const [session, catalogRecipes] = await Promise.all([
-    backend.getSession(),
+    getServerSession(),
     backend.listCatalogRecipes(),
   ]);
 
@@ -71,6 +73,11 @@ export default async function HomePage() {
               <CardContent>
                 <Link
                   href={section.href}
+                  prefetch={
+                    !session && isPersonalWorkspacePath(section.href)
+                      ? false
+                      : undefined
+                  }
                   className={buttonVariants({
                     variant: "outline",
                     size: "sm",

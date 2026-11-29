@@ -32,11 +32,27 @@ describe("GET /api/health", () => {
     vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", fakeUrl);
     vi.stubEnv("NEXT_PUBLIC_SUPABASE_ANON_KEY", fakeKey);
 
-    const response = await GET();
+    const readyBackend: Pick<AppBackend, "checkHealth"> = {
+      async checkHealth() {
+        return {
+          status: "ready",
+          adapter: "supabase",
+          catalogCount: 4,
+        };
+      },
+    };
+
+    const handler = createHealthGetHandler(() => readyBackend);
+    const response = await handler();
     const raw = await response.text();
     const body = JSON.parse(raw);
 
     expect(response.status).toBe(200);
+    expect(body.backend).toEqual({
+      status: "ready",
+      adapter: "supabase",
+      catalogCount: 4,
+    });
     expect(body.supabase).toEqual({ configured: true });
     expect(raw).not.toContain(fakeUrl);
     expect(raw).not.toContain(fakeKey);
@@ -54,15 +70,9 @@ describe("GET /api/health", () => {
   });
 
   it("returns 503 degraded status when the AppBackend health check fails", async () => {
-    const failingBackend: AppBackend = {
+    const failingBackend: Pick<AppBackend, "checkHealth"> = {
       async checkHealth() {
         throw new Error("Database unreachable");
-      },
-      async getSession() {
-        return null;
-      },
-      async listCatalogRecipes() {
-        return [];
       },
     };
 
