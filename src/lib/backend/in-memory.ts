@@ -1,5 +1,5 @@
-import type { AppBackend } from "@/lib/backend/port";
-import type { BackendHealthStatus, Recipe, UserSession } from "@/lib/domain/types";
+import type { AppBackend, BackendHealthStatus } from "@/lib/backend/port";
+import type { Recipe, UserSession } from "@/lib/domain/types";
 
 export interface InMemoryBackendSeed {
   session?: UserSession | null;
@@ -34,14 +34,6 @@ export function createInMemoryAppBackend(
     },
     async listCatalogRecipes(): Promise<Recipe[]> {
       return structuredClone(recipes.filter((recipe) => recipe.isPublic));
-    },
-    async getRecipeById(id: string): Promise<Recipe | null> {
-      const recipe = recipes.find((item) => item.id === id);
-      if (!recipe) return null;
-      const canRead =
-        recipe.isPublic ||
-        (session !== null && recipe.ownerId === session.user.id);
-      return canRead ? structuredClone(recipe) : null;
     },
   };
 }

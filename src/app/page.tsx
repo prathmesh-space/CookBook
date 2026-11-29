@@ -111,7 +111,7 @@ export default async function HomePage() {
             <Card key={recipe.id}>
               <CardHeader>
                 <div className="flex flex-wrap items-center gap-2">
-                  {recipe.dishTypes.map((slot) => (
+                  {recipe.mealSlots.map((slot) => (
                     <Badge key={slot} variant="secondary">
                       {slot}
                     </Badge>

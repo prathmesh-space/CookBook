@@ -1,5 +1,16 @@
-export interface PlannedSection {
-  id: string;
+export type PlannedSectionId =
+  | "home"
+  | "catalog"
+  | "cookbook"
+  | "ai-chef"
+  | "planner"
+  | "grocery-list"
+  | "health";
+
+export type WorkspaceSectionId = Exclude<PlannedSectionId, "home">;
+
+export interface PlannedSection<TId extends PlannedSectionId = PlannedSectionId> {
+  id: TId;
   label: string;
   href: string;
   description: string;
@@ -57,5 +68,18 @@ export const PLANNED_SECTIONS: readonly PlannedSection[] = [
   },
 ] as const;
 
-export const WORKSPACE_SECTIONS: readonly PlannedSection[] =
-  PLANNED_SECTIONS.filter((section) => section.id !== "home");
+export const WORKSPACE_SECTIONS: readonly PlannedSection<WorkspaceSectionId>[] =
+  PLANNED_SECTIONS.filter(
+    (section): section is PlannedSection<WorkspaceSectionId> =>
+      section.id !== "home",
+  );
+
+export function getWorkspaceSection(
+  id: WorkspaceSectionId,
+): PlannedSection<WorkspaceSectionId> {
+  const section = WORKSPACE_SECTIONS.find((item) => item.id === id);
+  if (!section) {
+    throw new Error(`Unknown workspace section: ${id}`);
+  }
+  return section;
+}

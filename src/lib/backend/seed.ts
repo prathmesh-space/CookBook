@@ -11,7 +11,7 @@ export const BASELINE_CATALOG_RECIPES: Recipe[] = [
     summary:
       "Chilled rolled oats steeped with chia seeds, yogurt, and mixed berries for quick weekday breakfasts.",
     cuisines: ["American"],
-    dishTypes: ["breakfast"],
+    mealSlots: ["breakfast"],
     dietTags: ["vegetarian"],
     servings: 2,
     prepMinutes: 10,
@@ -46,7 +46,7 @@ export const BASELINE_CATALOG_RECIPES: Recipe[] = [
     summary:
       "Warm spiced chickpeas over crisp greens, cucumber, and lemon-tahini dressing.",
     cuisines: ["Mediterranean"],
-    dishTypes: ["lunch"],
+    mealSlots: ["lunch"],
     dietTags: ["vegan", "gluten-free"],
     servings: 2,
     prepMinutes: 20,
@@ -81,7 +81,7 @@ export const BASELINE_CATALOG_RECIPES: Recipe[] = [
     summary:
       "Sheet-pan salmon fillets roasted alongside charred broccoli florets and bright citrus.",
     cuisines: ["Nordic"],
-    dishTypes: ["dinner"],
+    mealSlots: ["dinner"],
     dietTags: ["gluten-free", "high-protein"],
     servings: 2,
     prepMinutes: 25,

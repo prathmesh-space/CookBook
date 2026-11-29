@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { GET } from "@/app/api/health/route";
+import { createHealthGetHandler, GET } from "@/app/api/health/route";
+import type { AppBackend } from "@/lib/backend/port";
 
 describe("GET /api/health", () => {
   afterEach(() => {
@@ -39,5 +40,38 @@ describe("GET /api/health", () => {
     expect(body.supabase).toEqual({ configured: true });
     expect(raw).not.toContain(fakeUrl);
     expect(raw).not.toContain(fakeKey);
+  });
+
+  it("treats malformed Supabase URLs as unconfigured", async () => {
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "not-a-valid-url");
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_ANON_KEY", "anon-key");
+
+    const response = await GET();
+    const body = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(body.supabase).toEqual({ configured: false });
+  });
+
+  it("returns 503 degraded status when the AppBackend health check fails", async () => {
+    const failingBackend: AppBackend = {
+      async checkHealth() {
+        throw new Error("Database unreachable");
+      },
+      async getSession() {
+        return null;
+      },
+      async listCatalogRecipes() {
+        return [];
+      },
+    };
+
+    const handler = createHealthGetHandler(() => failingBackend);
+    const response = await handler();
+    const body = await response.json();
+
+    expect(response.status).toBe(503);
+    expect(body.status).toBe("degraded");
+    expect(body.backend).toEqual({ status: "degraded" });
   });
 });

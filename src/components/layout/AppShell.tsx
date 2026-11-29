@@ -45,7 +45,7 @@ function NavLinkList({
               aria-current={active ? "page" : undefined}
               onClick={onNavigate}
               className={cn(
-                "rounded-md px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                "whitespace-nowrap rounded-md px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 active
                   ? "bg-accent text-accent-foreground"
                   : "text-muted-foreground hover:bg-accent/70 hover:text-foreground",
@@ -63,7 +63,26 @@ function NavLinkList({
 
 export function AppShell({ session, children }: AppShellProps) {
   const pathname = usePathname();
-  const [mobileMenuOpen, setMobileMenuOpen] = React.useState(false);
+  const currentPath = pathname ?? "";
+  const [openPathname, setOpenPathname] = React.useState<string | null>(null);
+  const mobileMenuOpen = openPathname === currentPath;
+
+  const closeMobileMenu = React.useCallback(() => {
+    setOpenPathname(null);
+  }, []);
+
+  React.useEffect(() => {
+    if (!mobileMenuOpen) return;
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setOpenPathname(null);
+      }
+    }
+
+    document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
+  }, [mobileMenuOpen]);
 
   return (
     <div className="flex min-h-screen flex-col bg-background text-foreground">
@@ -71,7 +90,8 @@ export function AppShell({ session, children }: AppShellProps) {
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
           <Link
             href="/"
-            className="inline-flex items-center gap-2 font-semibold tracking-tight text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            onClick={closeMobileMenu}
+            className="inline-flex shrink-0 items-center gap-2 font-semibold tracking-tight text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <UtensilsCrossed className="h-5 w-5" aria-hidden="true" />
             <span>CookBook</span>
@@ -79,7 +99,7 @@ export function AppShell({ session, children }: AppShellProps) {
 
           <nav
             aria-label="Primary navigation"
-            className="hidden items-center md:flex"
+            className="hidden items-center lg:flex"
           >
             <NavLinkList
               sections={PLANNED_SECTIONS}
@@ -88,14 +108,15 @@ export function AppShell({ session, children }: AppShellProps) {
             />
           </nav>
 
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             {session ? (
-              <Badge variant="outline" className="py-1 px-3">
+              <Badge variant="outline" className="px-3 py-1">
                 {session.user.displayName}
               </Badge>
             ) : (
               <Link
                 href="/login"
+                onClick={closeMobileMenu}
                 className={buttonVariants({ variant: "outline", size: "sm" })}
               >
                 Sign in
@@ -105,11 +126,15 @@ export function AppShell({ session, children }: AppShellProps) {
             <Button
               variant="ghost"
               size="icon"
-              className="md:hidden"
+              className="lg:hidden"
               aria-label="Toggle navigation menu"
               aria-expanded={mobileMenuOpen}
               aria-controls="mobile-nav-drawer"
-              onClick={() => setMobileMenuOpen((prev) => !prev)}
+              onClick={() =>
+                setOpenPathname((prev) =>
+                  prev === currentPath ? null : currentPath,
+                )
+              }
             >
               {mobileMenuOpen ? (
                 <X className="h-5 w-5" aria-hidden="true" />
@@ -124,14 +149,14 @@ export function AppShell({ session, children }: AppShellProps) {
           <nav
             id="mobile-nav-drawer"
             aria-label="Mobile navigation"
-            className="border-t border-border bg-background px-4 py-3 md:hidden"
+            className="border-t border-border bg-background px-4 py-3 lg:hidden"
           >
             <NavLinkList
               sections={PLANNED_SECTIONS}
               pathname={pathname}
               className="flex flex-col gap-1"
               itemClassName="block w-full"
-              onNavigate={() => setMobileMenuOpen(false)}
+              onNavigate={closeMobileMenu}
             />
           </nav>
         )}
@@ -143,12 +168,22 @@ export function AppShell({ session, children }: AppShellProps) {
 
       <footer className="border-t border-border bg-muted/30">
         <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-6 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:px-6">
-          <span>CookBook — Recipe discovery, Cookbook, Meal Planner, and Nutrition</span>
+          <span>
+            CookBook — Recipe discovery, Cookbook, Meal Planner, and Nutrition
+          </span>
           <div className="flex items-center gap-4">
-            <Link href="/catalog" className="hover:text-foreground">
+            <Link
+              href="/catalog"
+              onClick={closeMobileMenu}
+              className="hover:text-foreground"
+            >
               Catalog
             </Link>
-            <Link href="/health" className="hover:text-foreground">
+            <Link
+              href="/health"
+              onClick={closeMobileMenu}
+              className="hover:text-foreground"
+            >
               Health
             </Link>
           </div>

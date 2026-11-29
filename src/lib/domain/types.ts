@@ -33,7 +33,7 @@ export interface Recipe {
   title: string;
   summary: string;
   cuisines: string[];
-  dishTypes: MealSlot[];
+  mealSlots: MealSlot[];
   dietTags: string[];
   servings: number;
   prepMinutes: number | null;
@@ -56,10 +56,4 @@ export interface UserProfile {
 
 export interface UserSession {
   user: UserProfile;
-}
-
-export interface BackendHealthStatus {
-  status: "ready";
-  adapter: "in-memory" | "supabase";
-  catalogCount: number;
 }

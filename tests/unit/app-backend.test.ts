@@ -11,7 +11,7 @@ function makeRecipe(overrides: Partial<Recipe>): Recipe {
     title: "Curated Oats",
     summary: "Simple oats",
     cuisines: ["American"],
-    dishTypes: ["breakfast"],
+    mealSlots: ["breakfast"],
     dietTags: ["vegetarian"],
     servings: 2,
     prepMinutes: 10,
@@ -128,33 +128,5 @@ describe("AppBackend (in-memory adapter)", () => {
     catalog[0].title = "Mutated";
     const refetched = await backend.listCatalogRecipes();
     expect(refetched[0].title).toBe("Public Curated");
-  });
-
-  it("enforces public-or-owner visibility in getRecipeById", async () => {
-    const recipes = [
-      makeRecipe({ id: "pub-1", isPublic: true, ownerId: "user-2" }),
-      makeRecipe({ id: "priv-own", isPublic: false, ownerId: "user-1" }),
-      makeRecipe({ id: "priv-other", isPublic: false, ownerId: "user-2" }),
-    ];
-
-    const anonymousBackend = createInMemoryAppBackend({ recipes });
-    expect((await anonymousBackend.getRecipeById("pub-1"))?.id).toBe("pub-1");
-    expect(await anonymousBackend.getRecipeById("priv-own")).toBeNull();
-    expect(await anonymousBackend.getRecipeById("missing")).toBeNull();
-
-    const user1Backend = createInMemoryAppBackend({
-      session: {
-        user: {
-          id: "user-1",
-          email: "ada@example.com",
-          displayName: "Ada",
-          avatarUrl: null,
-          dietaryPreferences: [],
-        },
-      },
-      recipes,
-    });
-    expect((await user1Backend.getRecipeById("priv-own"))?.id).toBe("priv-own");
-    expect(await user1Backend.getRecipeById("priv-other")).toBeNull();
   });
 });

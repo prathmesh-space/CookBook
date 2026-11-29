@@ -1,143 +1,47 @@
-# 🍳 CookBook Pro
+# CookBook
 
-A modern recipe web application built with **React** and powered by **Firebase** — discover, save, and manage your favorite recipes in one place.
+A personal and community culinary application for discovering **Recipes**, curating a private **Cookbook**, generating structured dishes with **AI Chef**, scheduling **Meals** across daily **Meal Slots**, building a **Grocery List**, and tracking **Nutrition Goals**.
 
-🔗 **Live Demo:** [cook-book-pink.vercel.app](https://cookbook-666.web.app)
+## Tech Stack
 
----
+- **Framework:** Next.js (App Router, TypeScript)
+- **Styling:** Tailwind CSS with neutral semantic UI primitives
+- **Backend Seam:** `AppBackend` port with an in-memory adapter (`src/lib/backend/`) and Supabase configuration baseline (`.env.example`)
+- **Testing:** Vitest + Testing Library (unit/contract tests) and Playwright (desktop & mobile E2E)
 
-## ✨ Features
+## Getting Started
 
-- 🔐 **User Authentication** — Sign up and log in securely via Firebase Auth
-- 📖 **Browse Recipes** — Explore a collection of curated recipes
-- 🔍 **Search** — Quickly find recipes by name or ingredient
-- 💾 **Save Favorites** — Bookmark recipes to your personal collection
-- ☁️ **Cloud Storage** — Data persisted with Firestore in real time
-- ⚡ **Serverless Functions** — Backend logic handled by Firebase Cloud Functions
-- 📱 **Responsive Design** — Works seamlessly on desktop and mobile
+1. **Install dependencies**
 
----
-
-## 🛠️ Tech Stack
-
-| Layer | Technology |
-|---|---|
-| Frontend | React (Create React App) |
-| Database | Firebase Firestore |
-| Authentication | Firebase Auth |
-| Backend | Firebase Cloud Functions |
-| Hosting | Firebase Hosting / Vercel |
-| Styling | CSS |
-
----
-
-## 🚀 Getting Started
-
-### Prerequisites
-
-- Node.js (v16 or higher)
-- npm
-- A Firebase project ([Create one here](https://console.firebase.google.com/))
-
-### Installation
-
-1. **Clone the repository**
-   ```bash
-   git clone https://github.com/prathmesh-space/CookBook.git
-   cd CookBook
-   ```
-
-2. **Install dependencies**
    ```bash
    npm install
    ```
 
-3. **Configure Firebase**
+2. **Configure environment variables (optional for local baseline)**
 
-   Create a `.env` file in the root directory and add your Firebase config:
+   Copy `.env.example` to `.env.local` and fill in your Supabase public credentials when connecting a Supabase project:
+
    ```env
-   REACT_APP_FIREBASE_API_KEY=your_api_key
-   REACT_APP_FIREBASE_AUTH_DOMAIN=your_auth_domain
-   REACT_APP_FIREBASE_PROJECT_ID=your_project_id
-   REACT_APP_FIREBASE_STORAGE_BUCKET=your_storage_bucket
-   REACT_APP_FIREBASE_MESSAGING_SENDER_ID=your_sender_id
-   REACT_APP_FIREBASE_APP_ID=your_app_id
+   NEXT_PUBLIC_SUPABASE_URL=
+   NEXT_PUBLIC_SUPABASE_ANON_KEY=
    ```
 
-4. **Start the development server**
+3. **Run the development server**
+
    ```bash
-   npm start
+   npm run dev
    ```
-   Open [http://localhost:3000](http://localhost:3000) in your browser.
 
----
+   Open [http://localhost:3000](http://localhost:3000). Check service readiness at `/api/health`.
 
-## 📜 Available Scripts
+## Available Scripts
 
 | Command | Description |
 |---|---|
-| `npm start` | Runs the app in development mode |
-| `npm test` | Launches the test runner in interactive watch mode |
-| `npm run build` | Builds the app for production into the `build/` folder |
-| `npm run eject` | Ejects CRA configuration (irreversible) |
-
----
-
-## 🗂️ Project Structure
-
-```
-CookBook/
-├── public/             # Static assets
-├── src/                # React source code
-│   ├── components/     # Reusable UI components
-│   ├── pages/          # Page-level components
-│   └── ...
-├── functions/          # Firebase Cloud Functions
-├── dataconnect/        # Firebase Data Connect config
-├── firestore.rules     # Firestore security rules
-├── firestore.indexes.json
-├── firebase.json       # Firebase project configuration
-└── package.json
-```
-
----
-
-## 🔥 Firebase Setup
-
-1. Install the Firebase CLI:
-   ```bash
-   npm install -g firebase-tools
-   ```
-
-2. Login and initialize:
-   ```bash
-   firebase login
-   firebase init
-   ```
-
-3. Deploy:
-   ```bash
-   firebase deploy
-   ```
-
----
-
-## 🤝 Contributing
-
-Contributions are welcome! Feel free to open an issue or submit a pull request.
-
-1. Fork the repository
-2. Create your feature branch: `git checkout -b feature/your-feature`
-3. Commit your changes: `git commit -m 'Add your feature'`
-4. Push to the branch: `git push origin feature/your-feature`
-5. Open a Pull Request
-
----
-
-## 📄 License
-
-This project is open source and available under the [MIT License](LICENSE).
-
----
-
-> Built with ❤️ by [prathmesh-space](https://github.com/prathmesh-space)
+| `npm run dev` | Starts the Next.js development server |
+| `npm run build` | Builds the production Next.js bundle |
+| `npm run start` | Serves the production Next.js build |
+| `npm run typecheck` | Runs TypeScript type checking (`tsc --noEmit`) |
+| `npm run lint` | Runs ESLint across the repository |
+| `npm test` | Runs the Vitest unit and contract test suite |
+| `npm run test:e2e` | Builds the app and runs Playwright E2E checks across desktop and mobile |

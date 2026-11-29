@@ -81,4 +81,30 @@ describe("AppShell navigation parity", () => {
     await user.click(within(mobileNav).getByRole("link", { name: "Catalog" }));
     expect(toggleButton).toHaveAttribute("aria-expanded", "false");
   });
+
+  it("closes the mobile navigation menu on Escape and when clicking the brand link", async () => {
+    const user = userEvent.setup();
+
+    render(
+      <AppShell session={null}>
+        <div>Page content</div>
+      </AppShell>,
+    );
+
+    const toggleButton = screen.getByRole("button", {
+      name: /toggle navigation menu/i,
+    });
+
+    await user.click(toggleButton);
+    expect(toggleButton).toHaveAttribute("aria-expanded", "true");
+
+    await user.keyboard("{Escape}");
+    expect(toggleButton).toHaveAttribute("aria-expanded", "false");
+
+    await user.click(toggleButton);
+    expect(toggleButton).toHaveAttribute("aria-expanded", "true");
+
+    await user.click(screen.getByRole("link", { name: "CookBook" }));
+    expect(toggleButton).toHaveAttribute("aria-expanded", "false");
+  });
 });

@@ -8,28 +8,27 @@ import {
   CardDescription,
   CardHeader,
 } from "@/components/ui/card";
-import { PLANNED_SECTIONS } from "@/lib/navigation";
+import {
+  getWorkspaceSection,
+  type WorkspaceSectionId,
+} from "@/lib/navigation";
 
-export interface PlannedSectionViewProps {
-  sectionId?: string;
-  title?: string;
-  description?: string;
-}
+export type PlannedSectionViewProps =
+  | {
+      sectionId: WorkspaceSectionId;
+      title?: never;
+      description?: never;
+    }
+  | {
+      sectionId?: never;
+      title: string;
+      description: string;
+    };
 
-export function PlannedSectionView({
-  sectionId,
-  title,
-  description,
-}: PlannedSectionViewProps) {
-  const section = sectionId
-    ? PLANNED_SECTIONS.find((item) => item.id === sectionId)
-    : undefined;
-
-  const heading = title ?? section?.label ?? "CookBook Workspace";
-  const summary =
-    description ??
-    section?.description ??
-    "This workspace is scaffolded in the clean-slate App Router shell.";
+export function PlannedSectionView(props: PlannedSectionViewProps) {
+  const content = props.sectionId
+    ? getWorkspaceSection(props.sectionId)
+    : { label: props.title, description: props.description };
 
   return (
     <Card className="mx-auto max-w-2xl">
@@ -38,9 +37,11 @@ export function PlannedSectionView({
           <Badge variant="secondary">Planned Workspace</Badge>
         </div>
         <h1 className="text-2xl font-semibold leading-tight tracking-tight">
-          {heading}
+          {content.label}
         </h1>
-        <CardDescription className="text-base">{summary}</CardDescription>
+        <CardDescription className="text-base">
+          {content.description}
+        </CardDescription>
       </CardHeader>
       <CardContent>
         <Link
