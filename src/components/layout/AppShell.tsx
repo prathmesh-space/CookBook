@@ -1,0 +1,159 @@
+"use client";
+
+import * as React from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { Menu, UtensilsCrossed, X } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Button, buttonVariants } from "@/components/ui/button";
+import type { UserSession } from "@/lib/domain/types";
+import { PLANNED_SECTIONS, type PlannedSection } from "@/lib/navigation";
+import { cn } from "@/lib/utils";
+
+export interface AppShellProps {
+  session: UserSession | null;
+  children: React.ReactNode;
+}
+
+function isSectionActive(pathname: string | null, href: string): boolean {
+  if (!pathname) return false;
+  if (href === "/") return pathname === "/";
+  return pathname === href || pathname.startsWith(`${href}/`);
+}
+
+function NavLinkList({
+  sections,
+  pathname,
+  className,
+  itemClassName,
+  onNavigate,
+}: {
+  sections: readonly PlannedSection[];
+  pathname: string | null;
+  className?: string;
+  itemClassName?: string;
+  onNavigate?: () => void;
+}) {
+  return (
+    <ul className={className}>
+      {sections.map((section) => {
+        const active = isSectionActive(pathname, section.href);
+        return (
+          <li key={section.id}>
+            <Link
+              href={section.href}
+              aria-current={active ? "page" : undefined}
+              onClick={onNavigate}
+              className={cn(
+                "rounded-md px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                active
+                  ? "bg-accent text-accent-foreground"
+                  : "text-muted-foreground hover:bg-accent/70 hover:text-foreground",
+                itemClassName,
+              )}
+            >
+              {section.label}
+            </Link>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+export function AppShell({ session, children }: AppShellProps) {
+  const pathname = usePathname();
+  const [mobileMenuOpen, setMobileMenuOpen] = React.useState(false);
+
+  return (
+    <div className="flex min-h-screen flex-col bg-background text-foreground">
+      <header className="sticky top-0 z-30 border-b border-border bg-background/95 backdrop-blur">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
+          <Link
+            href="/"
+            className="inline-flex items-center gap-2 font-semibold tracking-tight text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <UtensilsCrossed className="h-5 w-5" aria-hidden="true" />
+            <span>CookBook</span>
+          </Link>
+
+          <nav
+            aria-label="Primary navigation"
+            className="hidden items-center md:flex"
+          >
+            <NavLinkList
+              sections={PLANNED_SECTIONS}
+              pathname={pathname}
+              className="flex items-center gap-1"
+            />
+          </nav>
+
+          <div className="flex items-center gap-2">
+            {session ? (
+              <Badge variant="outline" className="py-1 px-3">
+                {session.user.displayName}
+              </Badge>
+            ) : (
+              <Link
+                href="/login"
+                className={buttonVariants({ variant: "outline", size: "sm" })}
+              >
+                Sign in
+              </Link>
+            )}
+
+            <Button
+              variant="ghost"
+              size="icon"
+              className="md:hidden"
+              aria-label="Toggle navigation menu"
+              aria-expanded={mobileMenuOpen}
+              aria-controls="mobile-nav-drawer"
+              onClick={() => setMobileMenuOpen((prev) => !prev)}
+            >
+              {mobileMenuOpen ? (
+                <X className="h-5 w-5" aria-hidden="true" />
+              ) : (
+                <Menu className="h-5 w-5" aria-hidden="true" />
+              )}
+            </Button>
+          </div>
+        </div>
+
+        {mobileMenuOpen && (
+          <nav
+            id="mobile-nav-drawer"
+            aria-label="Mobile navigation"
+            className="border-t border-border bg-background px-4 py-3 md:hidden"
+          >
+            <NavLinkList
+              sections={PLANNED_SECTIONS}
+              pathname={pathname}
+              className="flex flex-col gap-1"
+              itemClassName="block w-full"
+              onNavigate={() => setMobileMenuOpen(false)}
+            />
+          </nav>
+        )}
+      </header>
+
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6">
+        {children}
+      </main>
+
+      <footer className="border-t border-border bg-muted/30">
+        <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-6 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:px-6">
+          <span>CookBook — Recipe discovery, Cookbook, Meal Planner, and Nutrition</span>
+          <div className="flex items-center gap-4">
+            <Link href="/catalog" className="hover:text-foreground">
+              Catalog
+            </Link>
+            <Link href="/health" className="hover:text-foreground">
+              Health
+            </Link>
+          </div>
+        </div>
+      </footer>
+    </div>
+  );
+}
