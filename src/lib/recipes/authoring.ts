@@ -51,13 +51,13 @@ function dedupeStringsCaseInsensitive(values: readonly string[]): string[] {
   return result;
 }
 
-function dedupeNormalizedTags(values: readonly string[]): string[] {
+export function dedupeNormalizedTags(values: readonly string[]): string[] {
   return Array.from(
     new Set(values.map(normalizeCatalogTag).filter(Boolean)),
   );
 }
 
-function isSafeRecipeImageUrl(value: string): boolean {
+export function isSafeRecipeImageUrl(value: string): boolean {
   if (/[\s\u0000-\u001f]/.test(value)) return false;
   if (value.startsWith("/")) {
     if (value.startsWith("//") || value.includes("..")) return false;

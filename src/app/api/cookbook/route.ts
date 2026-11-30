@@ -75,7 +75,12 @@ export function createCookbookHandlers(
       return jsonBackendError(parsedRecipe.error, context);
     }
 
-    const created = await context.backend.createCustomRecipe(parsedRecipe.data);
+    const requestedSource =
+      body.data.source === "ai" ? "ai" : "custom";
+    const created =
+      requestedSource === "ai"
+        ? await context.backend.createAiRecipe(parsedRecipe.data)
+        : await context.backend.createCustomRecipe(parsedRecipe.data);
     if (!created.ok) {
       return jsonBackendError(created.error, context);
     }

@@ -432,6 +432,54 @@ export function createSupabaseAppBackend(supabase: SupabaseClient): AppBackend {
     };
   }
 
+  async function createOwnedRecipe(
+    input: RecipeAuthorInput,
+    source: "custom" | "ai",
+  ): Promise<BackendResult<Recipe>> {
+    const auth = await requireAuthenticatedUser(
+      source === "ai" ? "save AI recipes" : "create custom recipes",
+    );
+    if (!auth.ok) return auth;
+
+    const parsed = parseRecipeAuthorInput(input);
+    if (!parsed.ok) return parsed;
+
+    const profileResult = await ensureProfileForUser(supabase, auth.data);
+    const authorName = profileResult.ok
+      ? profileResult.data.displayName
+      : resolveDisplayNameFromUser(auth.data);
+
+    const { data: inserted, error } = await supabase
+      .from("recipes")
+      .insert({
+        owner_id: auth.data.id,
+        source,
+        is_public: false,
+        source_recipe_id: null,
+        author_name: authorName,
+        is_favorite: false,
+        ...mapAuthorInputToRowColumns(parsed.data),
+      })
+      .select(RECIPE_SELECT_COLUMNS)
+      .single<RecipeRow>();
+
+    if (error || !inserted) {
+      return {
+        ok: false,
+        error: {
+          code: "backend_error",
+          message:
+            error?.message ||
+            (source === "ai"
+              ? "Unable to save AI recipe."
+              : "Unable to create custom recipe."),
+        },
+      };
+    }
+
+    return { ok: true, data: mapRecipeRow(inserted) };
+  }
+
   return {
     async checkHealth(): Promise<BackendHealthStatus> {
       let timer: ReturnType<typeof setTimeout> | undefined;
@@ -1124,42 +1172,13 @@ export function createSupabaseAppBackend(supabase: SupabaseClient): AppBackend {
     async createCustomRecipe(
       input: RecipeAuthorInput,
     ): Promise<BackendResult<Recipe>> {
-      const auth = await requireAuthenticatedUser("create custom recipes");
-      if (!auth.ok) return auth;
+      return createOwnedRecipe(input, "custom");
+    },
 
-      const parsed = parseRecipeAuthorInput(input);
-      if (!parsed.ok) return parsed;
-
-      const profileResult = await ensureProfileForUser(supabase, auth.data);
-      const authorName = profileResult.ok
-        ? profileResult.data.displayName
-        : resolveDisplayNameFromUser(auth.data);
-
-      const { data: inserted, error } = await supabase
-        .from("recipes")
-        .insert({
-          owner_id: auth.data.id,
-          source: "custom",
-          is_public: false,
-          source_recipe_id: null,
-          author_name: authorName,
-          is_favorite: false,
-          ...mapAuthorInputToRowColumns(parsed.data),
-        })
-        .select(RECIPE_SELECT_COLUMNS)
-        .single<RecipeRow>();
-
-      if (error || !inserted) {
-        return {
-          ok: false,
-          error: {
-            code: "backend_error",
-            message: error?.message || "Unable to create custom recipe.",
-          },
-        };
-      }
-
-      return { ok: true, data: mapRecipeRow(inserted) };
+    async createAiRecipe(
+      input: RecipeAuthorInput,
+    ): Promise<BackendResult<Recipe>> {
+      return createOwnedRecipe(input, "ai");
     },
 
     async updateCookbookRecipe(

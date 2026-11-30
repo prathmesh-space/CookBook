@@ -220,10 +220,10 @@ export function createInMemoryAppBackend(
     const trimmedId = recipeId.trim();
     const index = trimmedId
       ? store.recipes.findIndex(
-          (item) =>
-            item.id === trimmedId &&
-            (item.isPublic || item.ownerId === actor.data.profile.id),
-        )
+        (item) =>
+          item.id === trimmedId &&
+          (item.isPublic || item.ownerId === actor.data.profile.id),
+      )
       : -1;
 
     if (index < 0) {
@@ -248,6 +248,39 @@ export function createInMemoryAppBackend(
     }
 
     return { ok: true, data: { account: actor.data, index, recipe } };
+  }
+
+  function createOwnedRecipe(
+    input: RecipeAuthorInput,
+    source: "custom" | "ai",
+  ): BackendResult<Recipe> {
+    const actor = requireAuthenticatedAccount(
+      source === "ai" ? "save AI recipes" : "create custom recipes",
+    );
+    if (!actor.ok) return actor;
+
+    const parsed = parseRecipeAuthorInput(input);
+    if (!parsed.ok) return parsed;
+
+    const now = new Date().toISOString();
+    const recipe: Recipe = {
+      id: randomUUID(),
+      ownerId: actor.data.profile.id,
+      source,
+      isPublic: false,
+      sourceRecipeId: null,
+      authorName: actor.data.profile.displayName,
+      ...parsed.data,
+      isFavorite: false,
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    store.recipes.push(recipe);
+    return {
+      ok: true,
+      data: structuredClone(recipe),
+    };
   }
 
   return {
@@ -530,11 +563,11 @@ export function createInMemoryAppBackend(
       const trimmedId = recipeId.trim();
       const recipe = trimmedId
         ? store.recipes.find(
-            (item) =>
-              item.id === trimmedId &&
-              item.ownerId === actor.data.profile.id &&
-              item.source !== "curated",
-          )
+          (item) =>
+            item.id === trimmedId &&
+            item.ownerId === actor.data.profile.id &&
+            item.source !== "curated",
+        )
         : undefined;
 
       if (!recipe) {
@@ -611,31 +644,13 @@ export function createInMemoryAppBackend(
     async createCustomRecipe(
       input: RecipeAuthorInput,
     ): Promise<BackendResult<Recipe>> {
-      const actor = requireAuthenticatedAccount("create custom recipes");
-      if (!actor.ok) return actor;
+      return createOwnedRecipe(input, "custom");
+    },
 
-      const parsed = parseRecipeAuthorInput(input);
-      if (!parsed.ok) return parsed;
-
-      const now = new Date().toISOString();
-      const recipe: Recipe = {
-        id: randomUUID(),
-        ownerId: actor.data.profile.id,
-        source: "custom",
-        isPublic: false,
-        sourceRecipeId: null,
-        authorName: actor.data.profile.displayName,
-        ...parsed.data,
-        isFavorite: false,
-        createdAt: now,
-        updatedAt: now,
-      };
-
-      store.recipes.push(recipe);
-      return {
-        ok: true,
-        data: structuredClone(recipe),
-      };
+    async createAiRecipe(
+      input: RecipeAuthorInput,
+    ): Promise<BackendResult<Recipe>> {
+      return createOwnedRecipe(input, "ai");
     },
 
     async updateCookbookRecipe(

@@ -41,6 +41,16 @@ export function getUsdaFdcApiKey(): string | null {
   return key || null;
 }
 
+export function getGeminiApiKey(): string | null {
+  const key = process.env.GEMINI_API_KEY?.trim();
+  return key || null;
+}
+
+export function getStockPhotoApiKey(): string | null {
+  const key = process.env.STOCK_PHOTO_API_KEY?.trim();
+  return key || null;
+}
+
 /**
  * Checks whether baseline Supabase public configuration env vars are present and valid
  * without exposing credential values.

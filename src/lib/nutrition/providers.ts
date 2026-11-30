@@ -7,11 +7,14 @@ import { roundToOneDecimal } from "@/lib/recipes/scaling";
 export type { UsdaFoodProfile, UsdaNutrientsPer100g };
 
 /**
- * Server-side port for third-party culinary data sources (USDA FoodData Central).
+ * Server-side port for third-party culinary data sources (USDA FoodData Central,
+ * Gemini AI recipe generation, and stock cover photo search).
  */
 export interface CulinaryProviders {
   searchUsdaFoods(query: string, limit?: number): Promise<UsdaFoodProfile[]>;
   getUsdaFoodById(fdcId: number): Promise<UsdaFoodProfile | null>;
+  generateAiRecipe?(prompt: string): Promise<string>;
+  searchStockPhoto?(query: string): Promise<string | null>;
 }
 
 const USDA_FDC_BASE_URL = "https://api.nal.usda.gov/fdc/v1";
@@ -368,5 +371,205 @@ export function createFixtureCulinaryProvider(
       const found = fixtureFoods.find((food) => food.fdcId === fdcId);
       return found ? structuredClone(found) : null;
     },
+
+    async generateAiRecipe(prompt: string): Promise<string> {
+      const mealSlotMatch = prompt.match(/Meal Slot:\s*(breakfast|lunch|dinner|snack)/i);
+      const mealSlot = (mealSlotMatch?.[1]?.toLowerCase() ?? "dinner") as
+        | "breakfast"
+        | "lunch"
+        | "dinner"
+        | "snack";
+
+      const fixtureBySlot = {
+        breakfast: {
+          title: "Warm Spiced Berry Oatmeal",
+          summary: "Creamy rolled oats with Greek yogurt and blueberries.",
+          cuisines: ["American"],
+          mealSlots: ["breakfast"],
+          dietTags: ["vegetarian"],
+          servings: 2,
+          prepMinutes: 15,
+          inspirationReasoning:
+            "Tailored for a quick, balanced breakfast using pantry staples.",
+          imageSearchQuery: "berry oatmeal bowl",
+          ingredients: [
+            { name: "Oats, rolled", amount: 80, unit: "g" },
+            { name: "Yogurt, plain", amount: 150, unit: "g" },
+            { name: "Blueberries, raw", amount: 100, unit: "g" },
+          ],
+          instructions: [
+            { stepNumber: 1, text: "Simmer rolled oats with water until tender." },
+            { stepNumber: 2, text: "Top with plain yogurt and fresh blueberries." },
+          ],
+        },
+        lunch: {
+          title: "Lemon Herb Chickpea Bowl",
+          summary: "Protein-rich chickpeas tossed with baby spinach and olive oil.",
+          cuisines: ["Mediterranean"],
+          mealSlots: ["lunch"],
+          dietTags: ["vegan", "gluten-free"],
+          servings: 2,
+          prepMinutes: 15,
+          inspirationReasoning:
+            "Built for a bright midday lunch with fast pantry ingredients.",
+          imageSearchQuery: "chickpea spinach bowl",
+          ingredients: [
+            { name: "Chickpeas", amount: 240, unit: "g" },
+            { name: "Spinach", amount: 80, unit: "g" },
+            { name: "Olive oil", amount: 1, unit: "tbsp" },
+          ],
+          instructions: [
+            { stepNumber: 1, text: "Warm chickpeas with olive oil in a skillet." },
+            { stepNumber: 2, text: "Fold in fresh spinach until lightly wilted and serve." },
+          ],
+        },
+        dinner: {
+          title: "Garlic Herb Salmon & Sweet Potato",
+          summary: "Roasted salmon fillet paired with tender sweet potato and spinach.",
+          cuisines: ["American"],
+          mealSlots: ["dinner"],
+          dietTags: ["gluten-free", "high-protein"],
+          servings: 2,
+          prepMinutes: 25,
+          inspirationReasoning:
+            "Designed for a nutrient-dense dinner matching your Cookbook profile.",
+          imageSearchQuery: "roasted salmon greens",
+          ingredients: [
+            { name: "Salmon, Atlantic", amount: 300, unit: "g" },
+            { name: "Sweet potato", amount: 250, unit: "g" },
+            { name: "Spinach", amount: 80, unit: "g" },
+          ],
+          instructions: [
+            { stepNumber: 1, text: "Roast diced sweet potato at 200C for 15 minutes." },
+            { stepNumber: 2, text: "Add salmon and roast 10 more minutes, then serve over spinach." },
+          ],
+        },
+        snack: {
+          title: "Crunchy Banana Oat Bites",
+          summary: "No-bake rolled oats, banana, and honey energy bites.",
+          cuisines: ["American"],
+          mealSlots: ["snack"],
+          dietTags: ["vegetarian"],
+          servings: 4,
+          prepMinutes: 10,
+          inspirationReasoning:
+            "A light, portable snack inspired by wholesome pantry staples.",
+          imageSearchQuery: "banana oat bites",
+          ingredients: [
+            { name: "Oats, rolled", amount: 120, unit: "g" },
+            { name: "Banana", amount: 120, unit: "g" },
+            { name: "Honey", amount: 1, unit: "tbsp" },
+          ],
+          instructions: [
+            { stepNumber: 1, text: "Mash banana and stir with rolled oats and honey." },
+            { stepNumber: 2, text: "Roll into bite-sized portions and chill 10 minutes." },
+          ],
+        },
+      }[mealSlot];
+
+      return JSON.stringify(fixtureBySlot);
+    },
+
+    async searchStockPhoto(query: string): Promise<string | null> {
+      const normalized = query.toLowerCase();
+      if (normalized.includes("oat")) {
+        return "/images/recipes/berry-overnight-oats.svg";
+      }
+      if (normalized.includes("chickpea")) {
+        return "/images/recipes/chickpea-herb-bowl.svg";
+      }
+      if (normalized.includes("salmon")) {
+        return "/images/recipes/roasted-salmon-greens.svg";
+      }
+      return "/images/recipes/placeholder.svg";
+    },
+  };
+}
+
+const GEMINI_DEFAULT_MODEL = "gemini-2.5-flash";
+
+/**
+ * Creates a server-side Gemini REST recipe generator using header authentication.
+ */
+export function createGeminiRecipeGenerator(options: {
+  apiKey: string;
+  model?: string;
+  fetchFn?: typeof fetch;
+}): (prompt: string) => Promise<string> {
+  const fetchImpl = options.fetchFn ?? fetch;
+  const model = options.model ?? GEMINI_DEFAULT_MODEL;
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+
+  return async (prompt: string): Promise<string> => {
+    const response = await fetchImpl(endpoint, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-goog-api-key": options.apiKey,
+      },
+      body: JSON.stringify({
+        contents: [{ role: "user", parts: [{ text: prompt }] }],
+        generationConfig: {
+          responseMimeType: "application/json",
+          temperature: 0.7,
+        },
+      }),
+    });
+
+    if (!response.ok) {
+      throw new Error(
+        `Gemini recipe generation failed with status ${response.status}.`,
+      );
+    }
+
+    const payload = (await response.json()) as {
+      candidates?: Array<{
+        content?: { parts?: Array<{ text?: string }> };
+      }>;
+    };
+
+    const text = payload.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+    if (!text) {
+      throw new Error("Gemini returned an empty recipe response.");
+    }
+
+    return text;
+  };
+}
+
+/**
+ * Creates a server-side Pexels stock food photo searcher.
+ */
+export function createPexelsStockPhotoProvider(options: {
+  apiKey: string;
+  fetchFn?: typeof fetch;
+}): (query: string) => Promise<string | null> {
+  const fetchImpl = options.fetchFn ?? fetch;
+
+  return async (query: string): Promise<string | null> => {
+    const trimmed = query.trim();
+    if (!trimmed) return null;
+
+    const url = new URL("https://api.pexels.com/v1/search");
+    url.searchParams.set("query", trimmed);
+    url.searchParams.set("per_page", "1");
+    url.searchParams.set("orientation", "landscape");
+
+    try {
+      const response = await fetchImpl(url.toString(), {
+        headers: {
+          Authorization: options.apiKey,
+        },
+      });
+      if (!response.ok) return null;
+
+      const payload = (await response.json()) as {
+        photos?: Array<{ src?: { large?: string; medium?: string } }>;
+      };
+      const photo = payload.photos?.[0]?.src;
+      return photo?.large ?? photo?.medium ?? null;
+    } catch {
+      return null;
+    }
   };
 }

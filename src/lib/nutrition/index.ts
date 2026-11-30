@@ -7,6 +7,8 @@ import {
   type RouteBackendContext,
 } from "@/lib/backend";
 import {
+  getGeminiApiKey,
+  getStockPhotoApiKey,
   getSupabaseConfigStatus,
   getSupabasePublicEnv,
   getSupabaseServiceRoleKey,
@@ -19,6 +21,8 @@ import {
 } from "@/lib/nutrition/cache";
 import {
   createFixtureCulinaryProvider,
+  createGeminiRecipeGenerator,
+  createPexelsStockPhotoProvider,
   createUsdaFdcCulinaryProvider,
   type CulinaryProviders,
 } from "@/lib/nutrition/providers";
@@ -45,11 +49,25 @@ async function createSupabaseCacheClients(): Promise<{
 }
 
 export function getCulinaryProviders(): CulinaryProviders {
-  const apiKey = getUsdaFdcApiKey();
-  if (apiKey) {
-    return createUsdaFdcCulinaryProvider({ apiKey });
-  }
-  return createFixtureCulinaryProvider();
+  const fixture = createFixtureCulinaryProvider();
+  const usdaKey = getUsdaFdcApiKey();
+  const geminiKey = getGeminiApiKey();
+  const stockPhotoKey = getStockPhotoApiKey();
+
+  const usda = usdaKey
+    ? createUsdaFdcCulinaryProvider({ apiKey: usdaKey })
+    : fixture;
+
+  return {
+    searchUsdaFoods: usda.searchUsdaFoods,
+    getUsdaFoodById: usda.getUsdaFoodById,
+    generateAiRecipe: geminiKey
+      ? createGeminiRecipeGenerator({ apiKey: geminiKey })
+      : fixture.generateAiRecipe,
+    searchStockPhoto: stockPhotoKey
+      ? createPexelsStockPhotoProvider({ apiKey: stockPhotoKey })
+      : fixture.searchStockPhoto,
+  };
 }
 
 export async function getUsdaFoodCache(): Promise<UsdaFoodCache> {

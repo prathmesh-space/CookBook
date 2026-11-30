@@ -1,4 +1,8 @@
 import type {
+  AiChefRecommendResponse,
+  AiChefRequestInput,
+} from "@/lib/recipes/ai-chef";
+import type {
   ComputeNutritionResult,
   CookbookResult,
   Recipe,
@@ -242,5 +246,34 @@ export function computeUsdaNutritionRequest(input: {
       body: JSON.stringify(input),
     },
     "Unable to calculate USDA nutrition right now.",
+  );
+}
+
+
+export function requestAiChefRecommendation(
+  input: AiChefRequestInput,
+): Promise<RecipeApiResult<AiChefRecommendResponse>> {
+  return readRecipeApiJson<AiChefRecommendResponse>(
+    "/api/ai/recommend",
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(input),
+    },
+    "Unable to generate an AI Recipe right now.",
+  );
+}
+
+export function saveAiRecipeRequest(
+  input: RecipeAuthorInput,
+): Promise<RecipeApiResult<{ recipe: Recipe }>> {
+  return readRecipeApiJson<{ recipe: Recipe }>(
+    "/api/cookbook",
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...input, source: "ai" }),
+    },
+    "Unable to save AI Recipe to your Cookbook right now.",
   );
 }
