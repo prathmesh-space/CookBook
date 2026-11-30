@@ -1,8 +1,21 @@
-import type { CookbookResult, Recipe } from "@/lib/domain/types";
+import type {
+  ComputeNutritionResult,
+  CookbookResult,
+  Recipe,
+  RecipeAuthorInput,
+  RecipeIngredient,
+  UsdaFoodProfile,
+} from "@/lib/domain/types";
 
 export type RecipeApiResult<T> =
   | { ok: true; data: T }
-  | { ok: false; unauthorized: boolean; message: string; aborted?: boolean };
+  | {
+      ok: false;
+      unauthorized: boolean;
+      message: string;
+      fieldErrors?: Record<string, string[]>;
+      aborted?: boolean;
+    };
 
 export interface RecipeFeedback {
   kind: "success" | "auth" | "error";
@@ -27,7 +40,7 @@ export async function readRecipeApiJson<T>(
   try {
     const response = await fetch(input, init);
     const body = (await response.json()) as T & {
-      error?: { message?: string };
+      error?: { message?: string; fieldErrors?: Record<string, string[]> };
     };
 
     if (!response.ok) {
@@ -35,6 +48,7 @@ export async function readRecipeApiJson<T>(
         ok: false,
         unauthorized: response.status === 401,
         message: body.error?.message || fallbackError,
+        fieldErrors: body.error?.fieldErrors,
       };
     }
 
@@ -134,5 +148,76 @@ export function removeCookbookRecipeRequest(
     `/api/cookbook/${encodeURIComponent(recipeId)}`,
     { method: "DELETE" },
     "Unable to remove Recipe from your Cookbook right now.",
+  );
+}
+
+export function createCustomRecipeRequest(
+  input: RecipeAuthorInput,
+): Promise<RecipeApiResult<{ recipe: Recipe }>> {
+  return readRecipeApiJson<{ recipe: Recipe }>(
+    "/api/cookbook",
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(input),
+    },
+    "Unable to create custom Recipe right now.",
+  );
+}
+
+export function updateCookbookRecipeRequest(
+  recipeId: string,
+  input: RecipeAuthorInput,
+): Promise<RecipeApiResult<{ recipe: Recipe }>> {
+  return readRecipeApiJson<{ recipe: Recipe }>(
+    `/api/cookbook/${encodeURIComponent(recipeId)}`,
+    {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(input),
+    },
+    "Unable to save Recipe changes right now.",
+  );
+}
+
+export function uploadRecipeImageRequest(
+  file: File,
+): Promise<RecipeApiResult<{ imageUrl: string }>> {
+  const formData = new FormData();
+  formData.append("file", file);
+  return readRecipeApiJson<{ imageUrl: string }>(
+    "/api/cookbook/image",
+    {
+      method: "POST",
+      body: formData,
+    },
+    "Unable to upload cover photo right now.",
+  );
+}
+
+export function searchUsdaIngredientsRequest(
+  query: string,
+  signal?: AbortSignal,
+): Promise<RecipeApiResult<{ foods: UsdaFoodProfile[] }>> {
+  const params = new URLSearchParams({ q: query, limit: "6" });
+  return readRecipeApiJson<{ foods: UsdaFoodProfile[] }>(
+    `/api/nutrition/search?${params.toString()}`,
+    { signal },
+    "Unable to search USDA ingredients right now.",
+  );
+}
+
+export function computeUsdaNutritionRequest(input: {
+  ingredients: RecipeIngredient[];
+  servings: number;
+}): Promise<RecipeApiResult<ComputeNutritionResult>> {
+  return readRecipeApiJson<ComputeNutritionResult>(
+    "/api/nutrition/compute",
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(input),
+    },
+    "Unable to calculate USDA nutrition right now.",
   );
 }

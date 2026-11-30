@@ -6,9 +6,11 @@ import type {
   CookbookResult,
   ProfileUpdateInput,
   Recipe,
+  RecipeAuthorInput,
   SignInInput,
   SignUpInput,
   SignUpResult,
+  UploadRecipeImageInput,
   UserProfile,
   UserSession,
 } from "@/lib/domain/types";
@@ -47,6 +49,14 @@ export interface AppBackend {
   ): Promise<BackendResult<CookbookResult>>;
   getCookbookRecipeById(recipeId: string): Promise<BackendResult<Recipe>>;
   saveRecipeToCookbook(sourceRecipeId: string): Promise<BackendResult<Recipe>>;
+  createCustomRecipe(input: RecipeAuthorInput): Promise<BackendResult<Recipe>>;
+  updateCookbookRecipe(
+    recipeId: string,
+    input: RecipeAuthorInput,
+  ): Promise<BackendResult<Recipe>>;
+  uploadRecipeImage(
+    input: UploadRecipeImageInput,
+  ): Promise<BackendResult<{ imageUrl: string }>>;
   setRecipeFavorite(
     recipeId: string,
     isFavorite: boolean,

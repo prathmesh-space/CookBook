@@ -898,4 +898,103 @@ describe("SupabaseAppBackend", () => {
       error: { code: "not_found" },
     });
   });
+
+  it("creates, updates, and uploads cover images to user-scoped recipe-images bucket in SupabaseAppBackend", async () => {
+    const uploadedObjects: Array<{ path: string; contentType?: string }> = [];
+    const { client } = createFakeSupabaseClient({
+      user: {
+        id: "supa-user-1",
+        email: "ada@example.com",
+        user_metadata: { display_name: "Chef Ada" },
+      } as unknown as User,
+      profiles: [
+        {
+          id: "supa-user-1",
+          display_name: "Chef Ada",
+          avatar_url: null,
+          dietary_preferences: [],
+        },
+      ],
+    });
+
+    const storageClient = client as unknown as {
+      storage: {
+        from: (bucket: string) => {
+          upload: (
+            path: string,
+            body: Uint8Array,
+            options?: { contentType?: string },
+          ) => Promise<{ data: { path: string } | null; error: null }>;
+          getPublicUrl: (path: string) => { data: { publicUrl: string } };
+        };
+      };
+    };
+    storageClient.storage = {
+      from(bucket: string) {
+        expect(bucket).toBe("recipe-images");
+        return {
+          async upload(path: string, _body: Uint8Array, options?: { contentType?: string }) {
+            uploadedObjects.push({ path, contentType: options?.contentType });
+            return { data: { path }, error: null };
+          },
+          getPublicUrl(path: string) {
+            return {
+              data: {
+                publicUrl: `https://demo.supabase.co/storage/v1/object/public/recipe-images/${path}`,
+              },
+            };
+          },
+        };
+      },
+    };
+
+    const backend = createSupabaseAppBackend(client);
+    const pngBytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x01]);
+
+    const uploaded = await backend.uploadRecipeImage({
+      fileName: "cover.png",
+      contentType: "image/png",
+      bytes: pngBytes,
+    });
+    expect(uploaded.ok).toBe(true);
+    if (!uploaded.ok) return;
+    expect(uploadedObjects[0].path).toMatch(/^supa-user-1\/.+\.png$/);
+    expect(uploaded.data.imageUrl).toContain("recipe-images/supa-user-1/");
+
+    const created = await backend.createCustomRecipe({
+      title: "Supabase Herb Soup",
+      summary: "Warm vegetable soup",
+      cuisines: ["Italian"],
+      mealSlots: ["dinner"],
+      dietTags: ["vegan"],
+      servings: 2,
+      prepMinutes: 20,
+      imageUrl: uploaded.data.imageUrl,
+      ingredients: [{ name: "tomatoes", amount: 2, unit: "cups" }],
+      instructions: [{ text: "Simmer tomatoes." }],
+      nutritionPerServing: {
+        calories: 180,
+        proteinG: 4,
+        carbsG: 30,
+        fatG: 5,
+        sugarG: 8,
+        source: "manual",
+      },
+    });
+    expect(created.ok).toBe(true);
+    if (!created.ok) return;
+    expect(created.data.authorName).toBe("Chef Ada");
+    expect(created.data.source).toBe("custom");
+
+    const updated = await backend.updateCookbookRecipe(created.data.id, {
+      title: "Supabase Roasted Herb Soup",
+      servings: 4,
+      ingredients: [{ name: "tomatoes", amount: 4, unit: "cups" }],
+      instructions: [{ text: "Roast and simmer." }],
+    });
+    expect(updated.ok).toBe(true);
+    if (!updated.ok) return;
+    expect(updated.data.title).toBe("Supabase Roasted Herb Soup");
+    expect(updated.data.servings).toBe(4);
+  });
 });

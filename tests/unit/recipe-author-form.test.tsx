@@ -1,0 +1,259 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { RecipeAuthorForm } from "@/components/cookbook/RecipeAuthorForm";
+import { BASELINE_CATALOG_RECIPES } from "@/lib/backend/seed";
+import type { Recipe } from "@/lib/domain/types";
+
+const pushMock = vi.fn();
+const refreshMock = vi.fn();
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({
+    push: pushMock,
+    refresh: refreshMock,
+  }),
+}));
+
+describe("RecipeAuthorForm", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    pushMock.mockReset();
+    refreshMock.mockReset();
+  });
+
+  it("shows inline validation errors when submitting missing required fields or negative manual macros", async () => {
+    const user = userEvent.setup();
+    render(<RecipeAuthorForm mode="create" />);
+
+    await user.click(screen.getByRole("button", { name: /save recipe/i }));
+
+    expect(
+      await screen.findByText(/title must be at least 2 characters/i),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/ingredient name is required/i),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/step instructions cannot be empty/i),
+    ).toBeInTheDocument();
+
+    const caloriesInput = screen.getByLabelText(/calories \(kcal\)/i);
+    await user.type(caloriesInput, "-50");
+    await user.tab();
+
+    expect(await screen.findByText(/must be 0 or greater/i)).toBeInTheDocument();
+    expect(caloriesInput).toHaveAttribute("aria-invalid", "true");
+  });
+
+  it("supports USDA ingredient autocomplete, cover photo upload, auto-computed nutrition, manual macro override, and create submit", async () => {
+    const user = userEvent.setup();
+
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(async (input, init) => {
+        const url = new URL(String(input), "http://localhost");
+
+        if (url.pathname === "/api/nutrition/search") {
+          return new Response(
+            JSON.stringify({
+              foods: [
+                {
+                  fdcId: 173904,
+                  description: "Oats, rolled, regular and quick, dry",
+                  dataType: "SR Legacy",
+                  nutrientsPer100g: {
+                    calories: 379,
+                    proteinG: 13.2,
+                    carbsG: 67.7,
+                    fatG: 6.5,
+                    sugarG: 1,
+                  },
+                },
+              ],
+            }),
+            { status: 200, headers: { "content-type": "application/json" } },
+          );
+        }
+
+        if (url.pathname === "/api/cookbook/image" && init?.method === "POST") {
+          return new Response(
+            JSON.stringify({
+              imageUrl: "/api/recipe-images/user-1/cover.png",
+            }),
+            { status: 201, headers: { "content-type": "application/json" } },
+          );
+        }
+
+        if (url.pathname === "/api/nutrition/compute" && init?.method === "POST") {
+          return new Response(
+            JSON.stringify({
+              nutritionPerServing: {
+                calories: 190,
+                proteinG: 6.6,
+                carbsG: 33.9,
+                fatG: 3.3,
+                sugarG: 0.5,
+                source: "usda",
+              },
+              resolvedIngredients: [
+                {
+                  index: 0,
+                  fdcId: 173904,
+                  description: "Oats, rolled, regular and quick, dry",
+                },
+              ],
+              unresolvedIngredients: [],
+            }),
+            { status: 200, headers: { "content-type": "application/json" } },
+          );
+        }
+
+        if (url.pathname === "/api/cookbook" && init?.method === "POST") {
+          const payload = JSON.parse(String(init.body));
+          return new Response(
+            JSON.stringify({
+              recipe: {
+                ...BASELINE_CATALOG_RECIPES[0],
+                id: "custom-new-1",
+                ownerId: "user-1",
+                source: "custom",
+                isPublic: false,
+                ...payload,
+              } satisfies Recipe,
+            }),
+            { status: 201, headers: { "content-type": "application/json" } },
+          );
+        }
+
+        throw new Error(`Unexpected fetch: ${url.pathname}`);
+      });
+
+    render(<RecipeAuthorForm mode="create" />);
+
+    await user.type(screen.getByLabelText(/^title$/i), "Warm Oat Porridge");
+    await user.type(
+      screen.getByLabelText(/^summary$/i),
+      "Creamy morning oats cooked gently.",
+    );
+    await user.type(screen.getByLabelText(/cuisines/i), "American");
+    await user.click(screen.getByRole("checkbox", { name: "Breakfast" }));
+    await user.click(screen.getByRole("checkbox", { name: "Vegetarian" }));
+
+    const prepInput = screen.getByLabelText(/prep time/i);
+    await user.clear(prepInput);
+    await user.type(prepInput, "15");
+
+    const servingsInput = screen.getByLabelText(/^servings$/i);
+    await user.clear(servingsInput);
+    await user.type(servingsInput, "2");
+
+    // Upload cover image
+    const fileInput = screen.getByLabelText(/cover photo/i);
+    const file = new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], "porridge.png", {
+      type: "image/png",
+    });
+    fireEvent.change(fileInput, { target: { files: [file] } });
+    expect(
+      await screen.findByRole("status"),
+    ).toHaveTextContent(/cover photo uploaded/i);
+
+    // Search and select USDA ingredient via accessible combobox/listbox
+    const ingName = screen.getByLabelText(/ingredient 1 name/i);
+    await user.type(ingName, "oats");
+    const option = await screen.findByRole("option", {
+      name: /oats, rolled, regular and quick, dry/i,
+    });
+    await user.click(option);
+    expect(ingName).toHaveValue("Oats, rolled, regular and quick, dry");
+
+    const ingAmount = screen.getByLabelText(/ingredient 1 amount/i);
+    await user.clear(ingAmount);
+    await user.type(ingAmount, "100");
+    const ingUnit = screen.getByLabelText(/ingredient 1 unit/i);
+    await user.clear(ingUnit);
+    await user.type(ingUnit, "g");
+
+    // Add step
+    await user.type(
+      screen.getByLabelText(/^step 1$/i),
+      "Simmer oats with water until creamy.",
+    );
+
+    // Compute USDA nutrition and review, then override calories manually
+    await user.click(
+      screen.getByRole("button", { name: /calculate usda nutrition/i }),
+    );
+    await waitFor(() => {
+      expect(screen.getByLabelText(/calories \(kcal\)/i)).toHaveValue(190);
+    });
+    expect(screen.getByText(/computed per-serving nutrition/i)).toBeInTheDocument();
+
+    const calField = screen.getByLabelText(/calories \(kcal\)/i);
+    await user.clear(calField);
+    await user.type(calField, "215");
+    expect(screen.getByText(/manual override/i)).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /save recipe/i }));
+
+    await waitFor(() => {
+      expect(pushMock).toHaveBeenCalledWith(
+        "/cookbook/custom-new-1?notice=created",
+      );
+      expect(refreshMock).toHaveBeenCalled();
+    });
+
+    const postCall = fetchSpy.mock.calls.find(
+      ([u, opts]) =>
+        String(u).endsWith("/api/cookbook") && opts?.method === "POST",
+    );
+    expect(postCall).toBeDefined();
+    const sentBody = JSON.parse(String(postCall![1]?.body));
+    expect(sentBody.ingredients[0].usdaFdcId).toBe(173904);
+    expect(sentBody.imageUrl).toBe("/api/recipe-images/user-1/cover.png");
+    expect(sentBody.nutritionPerServing).toEqual({
+      calories: 215,
+      proteinG: 6.6,
+      carbsG: 33.9,
+      fatG: 3.3,
+      sugarG: 0.5,
+      source: "manual",
+    });
+  });
+
+  it("prefills existing Recipe fields in edit mode and submits PATCH /api/cookbook/[id]", async () => {
+    const user = userEvent.setup();
+    const existing: Recipe = {
+      ...BASELINE_CATALOG_RECIPES[0],
+      id: "custom-edit-1",
+      ownerId: "user-1",
+      source: "custom",
+      isPublic: false,
+      title: "Original Oats",
+    };
+
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          recipe: { ...existing, title: "Updated Oats" },
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      ),
+    );
+
+    render(<RecipeAuthorForm mode="edit" initialRecipe={existing} />);
+
+    const titleInput = screen.getByLabelText(/^title$/i);
+    expect(titleInput).toHaveValue("Original Oats");
+    await user.clear(titleInput);
+    await user.type(titleInput, "Updated Oats");
+
+    await user.click(screen.getByRole("button", { name: /save changes/i }));
+
+    await waitFor(() => {
+      expect(pushMock).toHaveBeenCalledWith(
+        "/cookbook/custom-edit-1?notice=updated",
+      );
+    });
+  });
+});

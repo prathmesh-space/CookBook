@@ -17,15 +17,22 @@ import type {
   NutritionPerServing,
   ProfileUpdateInput,
   Recipe,
+  RecipeAuthorInput,
   RecipeIngredient,
   RecipeInstruction,
   RecipeSource,
   SignInInput,
   SignUpInput,
   SignUpResult,
+  UploadRecipeImageInput,
   UserProfile,
   UserSession,
 } from "@/lib/domain/types";
+import {
+  parseRecipeAuthorInput,
+  validateRecipeImageUpload,
+  type ValidatedRecipeAuthorInput,
+} from "@/lib/recipes/authoring";
 import {
   CANONICAL_DIET_TAGS,
   CANONICAL_INTOLERANCES,
@@ -88,6 +95,25 @@ function escapePostgresLike(value: string): string {
 function formatPostgresArrayLiteral(values: readonly string[]): string {
   const escaped = values.map((v) => `"${v.replace(/["\\]/g, "")}"`);
   return `{${escaped.join(",")}}`;
+}
+
+function mapAuthorInputToRowColumns(data: ValidatedRecipeAuthorInput) {
+  return {
+    title: data.title,
+    summary: data.summary,
+    cuisines: [...data.cuisines],
+    meal_slots: [...data.mealSlots],
+    diet_tags: [...data.dietTags],
+    intolerances: [...data.intolerances],
+    servings: data.servings,
+    prep_minutes: data.prepMinutes,
+    image_url: data.imageUrl,
+    ingredients: data.ingredients.map((item) => ({ ...item })),
+    instructions: data.instructions.map((step) => ({ ...step })),
+    nutrition_per_serving: data.nutritionPerServing
+      ? { ...data.nutritionPerServing }
+      : null,
+  };
 }
 
 function mapRecipeRow(row: RecipeRow): Recipe {
@@ -1073,6 +1099,116 @@ export function createSupabaseAppBackend(supabase: SupabaseClient): AppBackend {
       }
 
       return { ok: true, data: mapRecipeRow(inserted) };
+    },
+
+    async createCustomRecipe(
+      input: RecipeAuthorInput,
+    ): Promise<BackendResult<Recipe>> {
+      const auth = await requireAuthenticatedUser("create custom recipes");
+      if (!auth.ok) return auth;
+
+      const parsed = parseRecipeAuthorInput(input);
+      if (!parsed.ok) return parsed;
+
+      const profileResult = await ensureProfileForUser(supabase, auth.data);
+      const authorName = profileResult.ok
+        ? profileResult.data.displayName
+        : resolveDisplayNameFromUser(auth.data);
+
+      const { data: inserted, error } = await supabase
+        .from("recipes")
+        .insert({
+          owner_id: auth.data.id,
+          source: "custom",
+          is_public: false,
+          source_recipe_id: null,
+          author_name: authorName,
+          is_favorite: false,
+          ...mapAuthorInputToRowColumns(parsed.data),
+        })
+        .select(RECIPE_SELECT_COLUMNS)
+        .single<RecipeRow>();
+
+      if (error || !inserted) {
+        return {
+          ok: false,
+          error: {
+            code: "backend_error",
+            message: error?.message || "Unable to create custom recipe.",
+          },
+        };
+      }
+
+      return { ok: true, data: mapRecipeRow(inserted) };
+    },
+
+    async updateCookbookRecipe(
+      recipeId: string,
+      input: RecipeAuthorInput,
+    ): Promise<BackendResult<Recipe>> {
+      const owned = await requireOwnedRecipeRow(
+        recipeId,
+        "update Cookbook recipes",
+      );
+      if (!owned.ok) return owned;
+
+      const parsed = parseRecipeAuthorInput(input);
+      if (!parsed.ok) return parsed;
+
+      const { data: updated, error } = await supabase
+        .from("recipes")
+        .update(mapAuthorInputToRowColumns(parsed.data))
+        .eq("id", owned.data.recipeId)
+        .eq("owner_id", owned.data.user.id)
+        .select(RECIPE_SELECT_COLUMNS)
+        .single<RecipeRow>();
+
+      if (error || !updated) {
+        return {
+          ok: false,
+          error: {
+            code: "backend_error",
+            message: error?.message || "Unable to update recipe.",
+          },
+        };
+      }
+
+      return { ok: true, data: mapRecipeRow(updated) };
+    },
+
+    async uploadRecipeImage(
+      input: UploadRecipeImageInput,
+    ): Promise<BackendResult<{ imageUrl: string }>> {
+      const auth = await requireAuthenticatedUser(
+        "upload recipe cover images",
+      );
+      if (!auth.ok) return auth;
+
+      const validated = validateRecipeImageUpload(input);
+      if (!validated.ok) return validated;
+
+      const objectPath = `${auth.data.id}/${crypto.randomUUID()}.${validated.data.extension}`;
+      const bucket = supabase.storage.from("recipe-images");
+      const { error } = await bucket.upload(objectPath, validated.data.bytes, {
+        contentType: validated.data.contentType,
+        upsert: true,
+      });
+
+      if (error) {
+        return {
+          ok: false,
+          error: {
+            code: "backend_error",
+            message: error.message || "Unable to upload recipe cover image.",
+          },
+        };
+      }
+
+      const { data: urlData } = bucket.getPublicUrl(objectPath);
+      return {
+        ok: true,
+        data: { imageUrl: urlData.publicUrl },
+      };
     },
 
     async setRecipeFavorite(

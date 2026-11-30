@@ -141,6 +141,9 @@ describe("RecipeDetailView", () => {
     expect(screen.queryByText(/add to cart/i)).not.toBeInTheDocument();
     expect(screen.getByText("Saved Copy")).toBeInTheDocument();
     expect(screen.getByText(/by cookbook test kitchen/i)).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: /edit recipe/i }),
+    ).toHaveAttribute("href", `/cookbook/${savedCopy.id}/edit`);
 
     const favButton = screen.getByRole("button", {
       name: /add to favorites/i,

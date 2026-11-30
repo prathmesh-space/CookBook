@@ -7,6 +7,7 @@ import {
   Clock,
   Heart,
   Loader2,
+  Plus,
   Search,
   Trash2,
   X,
@@ -254,13 +255,22 @@ export function CookbookBrowser({
             Recipes, and AI Chef creations.
           </p>
         </div>
-        <Link
-          href="/catalog"
-          className={buttonVariants({ variant: "outline", size: "sm" })}
-        >
-          Browse Catalog
-          <ArrowRight className="h-4 w-4" aria-hidden="true" />
-        </Link>
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href="/cookbook/new"
+            className={buttonVariants({ variant: "default", size: "sm" })}
+          >
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            New Recipe
+          </Link>
+          <Link
+            href="/catalog"
+            className={buttonVariants({ variant: "outline", size: "sm" })}
+          >
+            Browse Catalog
+            <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          </Link>
+        </div>
       </header>
 
       <section
@@ -388,13 +398,22 @@ export function CookbookBrowser({
               Save any curated or Published Recipe from the Catalog to build your
               personal snapshot library.
             </p>
-            <Link
-              href="/catalog"
-              className={buttonVariants({ variant: "default" })}
-            >
-              Browse Catalog
-              <ArrowRight className="h-4 w-4" aria-hidden="true" />
-            </Link>
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              <Link
+                href="/cookbook/new"
+                className={buttonVariants({ variant: "default" })}
+              >
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                New Recipe
+              </Link>
+              <Link
+                href="/catalog"
+                className={buttonVariants({ variant: "outline" })}
+              >
+                Browse Catalog
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </Link>
+            </div>
           </div>
         </Card>
       ) : result.items.length === 0 ? (

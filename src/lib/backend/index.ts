@@ -4,6 +4,7 @@ import {
   createInMemoryAppBackend,
   createInMemoryStore,
   type InMemoryStore,
+  type StoredRecipeImage,
 } from "@/lib/backend/in-memory";
 import type { AppBackend } from "@/lib/backend/port";
 import { BASELINE_CATALOG_RECIPES } from "@/lib/backend/seed";
@@ -35,6 +36,25 @@ export function hasValidInMemorySession(token: string | undefined): boolean {
   const store = getSharedInMemoryStore();
   const userId = store.sessions.get(token);
   return Boolean(userId && store.accountsById.has(userId));
+}
+
+export function getInMemoryRecipeImage(
+  userId: string,
+  filename: string,
+): StoredRecipeImage | null {
+  if (getSupabaseConfigStatus().configured) {
+    return null;
+  }
+  return getSharedInMemoryStore().recipeImages.get(`${userId}/${filename}`) ?? null;
+}
+
+export async function createSupabaseReaderClient() {
+  const cookieStore = await safeReadCookiesStore();
+  return createSupabaseServerClientFromBridge({
+    getAll() {
+      return cookieStore ? cookieStore.getAll() : [];
+    },
+  });
 }
 
 async function safeReadCookiesStore() {
@@ -146,6 +166,9 @@ export function getAppBackend(): AppBackend {
     queryCookbookRecipes: forwardMethod("queryCookbookRecipes"),
     getCookbookRecipeById: forwardMethod("getCookbookRecipeById"),
     saveRecipeToCookbook: forwardMethod("saveRecipeToCookbook"),
+    createCustomRecipe: forwardMethod("createCustomRecipe"),
+    updateCookbookRecipe: forwardMethod("updateCookbookRecipe"),
+    uploadRecipeImage: forwardMethod("uploadRecipeImage"),
     setRecipeFavorite: forwardMethod("setRecipeFavorite"),
     deleteCookbookRecipe: forwardMethod("deleteCookbookRecipe"),
   };

@@ -761,4 +761,131 @@ describe("AppBackend (in-memory adapter)", () => {
     expect(removed).toEqual({ ok: true, data: undefined });
     expect((await backendAda.getCatalogRecipeById("pub-oats")).ok).toBe(true);
   });
+
+  it("creates and updates custom Cookbook recipes and user-scoped cover images with owner isolation", async () => {
+    const { createInMemoryStore } = await import("@/lib/backend/in-memory");
+    const sharedStore = createInMemoryStore();
+
+    let tokenA: string | null = null;
+    const backendA = createInMemoryAppBackend({
+      store: sharedStore,
+      getSessionToken: () => tokenA,
+      setSessionToken: (token) => {
+        tokenA = token;
+      },
+    });
+    let tokenB: string | null = null;
+    const backendB = createInMemoryAppBackend({
+      store: sharedStore,
+      getSessionToken: () => tokenB,
+      setSessionToken: (token) => {
+        tokenB = token;
+      },
+    });
+
+    const guestBackend = createInMemoryAppBackend({ store: sharedStore });
+    expect(
+      await guestBackend.createCustomRecipe({
+        title: "Guest Dish",
+        servings: 2,
+        ingredients: [{ name: "oats", amount: 1, unit: "cup" }],
+        instructions: [{ text: "Stir." }],
+      }),
+    ).toMatchObject({ ok: false, error: { code: "unauthorized" } });
+
+    await backendA.signUpWithEmail({
+      displayName: "Chef Ada",
+      email: "ada@example.com",
+      password: "password-123",
+    });
+    await backendB.signUpWithEmail({
+      displayName: "Chef Bob",
+      email: "bob@example.com",
+      password: "password-456",
+    });
+
+    const pngBytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x01]);
+    const uploadRes = await backendA.uploadRecipeImage({
+      fileName: "pasta.png",
+      contentType: "image/png",
+      bytes: pngBytes,
+    });
+    expect(uploadRes.ok).toBe(true);
+    if (!uploadRes.ok) return;
+    expect(uploadRes.data.imageUrl).toMatch(/^\/api\/recipe-images\/.+\.png$/);
+
+    const created = await backendA.createCustomRecipe({
+      title: "  Ada Herb Pasta  ",
+      summary: "Quick basil pasta",
+      cuisines: ["Italian"],
+      mealSlots: ["dinner"],
+      dietTags: ["Vegetarian"],
+      servings: 2,
+      prepMinutes: 20,
+      imageUrl: uploadRes.data.imageUrl,
+      ingredients: [{ name: "pasta", amount: 200, unit: "g", usdaFdcId: 168878 }],
+      instructions: [{ text: "Boil pasta and toss with herbs." }],
+      nutritionPerServing: {
+        calories: 371,
+        proteinG: 13,
+        carbsG: 74.7,
+        fatG: 1.5,
+        sugarG: 2.7,
+        source: "usda",
+      },
+    });
+    expect(created.ok).toBe(true);
+    if (!created.ok) return;
+
+    expect(created.data.source).toBe("custom");
+    expect(created.data.isPublic).toBe(false);
+    expect(created.data.authorName).toBe("Chef Ada");
+    expect(created.data.title).toBe("Ada Herb Pasta");
+
+    // Bob cannot update Ada's custom recipe
+    expect(
+      await backendB.updateCookbookRecipe(created.data.id, {
+        title: "Hacked Pasta",
+        servings: 2,
+        ingredients: [{ name: "pasta", amount: 200, unit: "g" }],
+        instructions: [{ text: "Boil." }],
+      }),
+    ).toMatchObject({ ok: false, error: { code: "not_found" } });
+
+    const updated = await backendA.updateCookbookRecipe(created.data.id, {
+      title: "Ada Lemon Herb Pasta",
+      summary: "Updated with lemon zest",
+      cuisines: ["Italian"],
+      mealSlots: ["dinner", "lunch"],
+      dietTags: ["vegetarian"],
+      servings: 3,
+      prepMinutes: 25,
+      imageUrl: uploadRes.data.imageUrl,
+      ingredients: [
+        { name: "pasta", amount: 300, unit: "g", usdaFdcId: 168878 },
+        { name: "lemon juice", amount: 2, unit: "tbsp" },
+      ],
+      instructions: [
+        { text: "Boil pasta." },
+        { text: "Toss with lemon juice." },
+      ],
+      nutritionPerServing: {
+        calories: 400,
+        proteinG: 13,
+        carbsG: 75,
+        fatG: 2,
+        sugarG: 3,
+        source: "manual",
+      },
+    });
+    expect(updated.ok).toBe(true);
+    if (!updated.ok) return;
+    expect(updated.data.title).toBe("Ada Lemon Herb Pasta");
+    expect(updated.data.servings).toBe(3);
+    expect(updated.data.instructions).toEqual([
+      { stepNumber: 1, text: "Boil pasta." },
+      { stepNumber: 2, text: "Toss with lemon juice." },
+    ]);
+    expect(updated.data.nutritionPerServing?.source).toBe("manual");
+  });
 });

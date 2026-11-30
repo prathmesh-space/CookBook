@@ -70,6 +70,9 @@ describe("CookbookBrowser", () => {
     expect(
       screen.getByRole("heading", { level: 1, name: "Cookbook" }),
     ).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: /new recipe/i }),
+    ).toHaveAttribute("href", "/cookbook/new");
     expect(screen.getByRole("link", { name: "Berry Overnight Oats" })).toHaveAttribute(
       "href",
       "/cookbook/saved-1",

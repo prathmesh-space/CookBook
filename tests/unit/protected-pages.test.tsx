@@ -41,6 +41,8 @@ vi.mock("@/lib/backend", () => ({
 
 import CookbookPage from "@/app/cookbook/page";
 import CookbookRecipeDetailPage from "@/app/cookbook/[id]/page";
+import NewCookbookRecipePage from "@/app/cookbook/new/page";
+import EditCookbookRecipePage from "@/app/cookbook/[id]/edit/page";
 import AiChefPage from "@/app/ai-chef/page";
 import PlannerPage from "@/app/planner/page";
 import GroceryListPage from "@/app/grocery-list/page";
@@ -58,6 +60,12 @@ describe("Personal route server-side guards", () => {
     await expect(
       CookbookRecipeDetailPage({ params: Promise.resolve({ id: "saved-1" }) }),
     ).rejects.toThrow("NEXT_REDIRECT:/login?next=%2Fcookbook%2Fsaved-1");
+    await expect(NewCookbookRecipePage()).rejects.toThrow(
+      "NEXT_REDIRECT:/login?next=%2Fcookbook%2Fnew",
+    );
+    await expect(
+      EditCookbookRecipePage({ params: Promise.resolve({ id: "saved-1" }) }),
+    ).rejects.toThrow("NEXT_REDIRECT:/login?next=%2Fcookbook%2Fsaved-1%2Fedit");
     await expect(AiChefPage()).rejects.toThrow(
       "NEXT_REDIRECT:/login?next=%2Fai-chef",
     );
@@ -101,8 +109,12 @@ describe("Personal route server-side guards", () => {
     });
 
     await expect(CookbookPage()).resolves.toBeTruthy();
+    await expect(NewCookbookRecipePage()).resolves.toBeTruthy();
     await expect(
       CookbookRecipeDetailPage({ params: Promise.resolve({ id: "saved-1" }) }),
+    ).resolves.toBeTruthy();
+    await expect(
+      EditCookbookRecipePage({ params: Promise.resolve({ id: "saved-1" }) }),
     ).resolves.toBeTruthy();
 
     getCookbookRecipeByIdMock.mockResolvedValue({
@@ -111,6 +123,9 @@ describe("Personal route server-side guards", () => {
     });
     await expect(
       CookbookRecipeDetailPage({ params: Promise.resolve({ id: "missing" }) }),
+    ).rejects.toThrow("NEXT_NOT_FOUND");
+    await expect(
+      EditCookbookRecipePage({ params: Promise.resolve({ id: "missing" }) }),
     ).rejects.toThrow("NEXT_NOT_FOUND");
 
     getSessionMock.mockResolvedValue(null);

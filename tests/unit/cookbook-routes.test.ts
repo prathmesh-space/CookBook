@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { NextResponse } from "next/server";
 import { describe, expect, it } from "vitest";
 import { createCookbookHandlers } from "@/app/api/cookbook/route";
@@ -58,6 +59,17 @@ describe("Cookbook API Route Handlers", () => {
     ).toBe(401);
     expect(
       (
+        await cookbookHandlers.POST(
+          new Request("http://localhost/api/cookbook", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({}),
+          }),
+        )
+      ).status,
+    ).toBe(401);
+    expect(
+      (
         await item.GET(new Request(`http://localhost/api/cookbook/${catalogId}`), {
           params: Promise.resolve({ id: catalogId }),
         })
@@ -70,6 +82,18 @@ describe("Cookbook API Route Handlers", () => {
             method: "PATCH",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ isFavorite: true }),
+          }),
+          { params: Promise.resolve({ id: catalogId }) },
+        )
+      ).status,
+    ).toBe(401);
+    expect(
+      (
+        await item.PATCH(
+          new Request(`http://localhost/api/cookbook/${catalogId}`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({}),
           }),
           { params: Promise.resolve({ id: catalogId }) },
         )
@@ -178,5 +202,114 @@ describe("Cookbook API Route Handlers", () => {
       { params: Promise.resolve({ id: savedBody.recipe.id }) },
     );
     expect(afterDelete.status).toBe(404);
+  });
+
+  it("creates and updates custom recipes and handles cover image upload and serving", async () => {
+    const store = createInMemoryStore({ recipes: BASELINE_CATALOG_RECIPES });
+    const adaCtx = () => Promise.resolve(makeContextForUser(store, ada));
+    const cookbookHandlers = createCookbookHandlers(adaCtx);
+    const item = createCookbookItemHandlers(adaCtx);
+
+    const { createCookbookImageHandlers } = await import(
+      "@/app/api/cookbook/image/route"
+    );
+    const { createRecipeImageGetHandler } = await import(
+      "@/app/api/recipe-images/[userId]/[filename]/route"
+    );
+
+    const imageHandlers = createCookbookImageHandlers(adaCtx);
+    const guestImageHandlers = createCookbookImageHandlers(() =>
+      Promise.resolve(makeContextForUser(store)),
+    );
+
+    const pngBytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x02]);
+    const makeImageReq = () => {
+      const form = new FormData();
+      form.append(
+        "file",
+        new File([pngBytes], "dish.png", { type: "image/png" }),
+      );
+      return new Request("http://localhost/api/cookbook/image", {
+        method: "POST",
+        body: form,
+      });
+    };
+
+    expect((await guestImageHandlers.POST(makeImageReq())).status).toBe(401);
+
+    const uploadRes = await imageHandlers.POST(makeImageReq());
+    expect(uploadRes.status).toBe(201);
+    const { imageUrl } = (await uploadRes.json()) as { imageUrl: string };
+    expect(imageUrl).toMatch(/^\/api\/recipe-images\/user-ada\/.+\.png$/);
+
+    const [, , , userId, filename] = imageUrl.split("/");
+    const getImageHandler = createRecipeImageGetHandler(
+      (u, f) => store.recipeImages.get(`${u}/${f}`) ?? null,
+    );
+    const served = await getImageHandler(
+      new Request(`http://localhost${imageUrl}`),
+      { params: Promise.resolve({ userId, filename }) },
+    );
+    expect(served.status).toBe(200);
+    expect(served.headers.get("content-type")).toBe("image/png");
+
+    const createRes = await cookbookHandlers.POST(
+      new Request("http://localhost/api/cookbook", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: "Custom Berry Oats",
+          summary: "Protein-packed morning oats",
+          cuisines: ["American"],
+          mealSlots: ["breakfast"],
+          dietTags: ["vegetarian"],
+          servings: 2,
+          prepMinutes: 10,
+          imageUrl,
+          ingredients: [{ name: "rolled oats", amount: 1, unit: "cup" }],
+          instructions: [{ text: "Stir and chill." }],
+          nutritionPerServing: {
+            calories: 320,
+            proteinG: 14,
+            carbsG: 48,
+            fatG: 7,
+            sugarG: 6,
+            source: "manual",
+          },
+        }),
+      }),
+    );
+    expect(createRes.status).toBe(201);
+    const createdBody = (await createRes.json()) as { recipe: Recipe };
+    expect(createdBody.recipe.source).toBe("custom");
+    expect(createdBody.recipe.imageUrl).toBe(imageUrl);
+
+    const invalidPatch = await item.PATCH(
+      new Request(`http://localhost/api/cookbook/${createdBody.recipe.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ isFavorite: "yes" }),
+      }),
+      { params: Promise.resolve({ id: createdBody.recipe.id }) },
+    );
+    expect(invalidPatch.status).toBe(400);
+
+    const updateRes = await item.PATCH(
+      new Request(`http://localhost/api/cookbook/${createdBody.recipe.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: "Custom Berry Oats v2",
+          servings: 4,
+          ingredients: [{ name: "rolled oats", amount: 2, unit: "cups" }],
+          instructions: [{ text: "Mix and chill overnight." }],
+        }),
+      }),
+      { params: Promise.resolve({ id: createdBody.recipe.id }) },
+    );
+    expect(updateRes.status).toBe(200);
+    const updatedBody = (await updateRes.json()) as { recipe: Recipe };
+    expect(updatedBody.recipe.title).toBe("Custom Berry Oats v2");
+    expect(updatedBody.recipe.servings).toBe(4);
   });
 });

@@ -14,6 +14,27 @@ export interface RecipeInstruction {
   text: string;
 }
 
+export interface RecipeAuthorInput {
+  title: string;
+  summary?: string;
+  cuisines?: string[];
+  mealSlots?: MealSlot[];
+  dietTags?: string[];
+  intolerances?: string[];
+  servings: number;
+  prepMinutes?: number | null;
+  imageUrl?: string | null;
+  ingredients: RecipeIngredient[];
+  instructions: Array<{ stepNumber?: number; text: string }>;
+  nutritionPerServing?: NutritionPerServing | null;
+}
+
+export interface UploadRecipeImageInput {
+  fileName: string;
+  contentType: string;
+  bytes: Uint8Array;
+}
+
 export interface NutritionPerServing {
   calories: number;
   proteinG: number;
@@ -21,6 +42,33 @@ export interface NutritionPerServing {
   fatG: number;
   sugarG: number;
   source: "usda" | "manual" | "estimated";
+}
+
+export interface UsdaNutrientsPer100g {
+  calories: number;
+  proteinG: number;
+  carbsG: number;
+  fatG: number;
+  sugarG: number;
+}
+
+export interface UsdaFoodProfile {
+  fdcId: number;
+  description: string;
+  dataType?: string;
+  nutrientsPer100g: UsdaNutrientsPer100g;
+}
+
+export interface ResolvedNutritionIngredient {
+  index: number;
+  fdcId: number;
+  description: string;
+}
+
+export interface ComputeNutritionResult {
+  nutritionPerServing: NutritionPerServing | null;
+  resolvedIngredients: ResolvedNutritionIngredient[];
+  unresolvedIngredients: string[];
 }
 
 export interface Recipe {

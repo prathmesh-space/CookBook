@@ -5,19 +5,35 @@ import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { requireServerSession } from "@/lib/auth/session";
 import { getAppBackend } from "@/lib/backend";
+import { readSingleSearchParam } from "@/lib/recipes/catalog";
 
 export const dynamic = "force-dynamic";
 
 export interface CookbookRecipeDetailPageProps {
   params: Promise<{ id: string }>;
+  searchParams?: Promise<Record<string, string | string[] | undefined>>;
 }
+
+const NOTICE_MESSAGES: Record<string, string> = {
+  created: "Recipe created in your Cookbook.",
+  updated: "Recipe changes saved.",
+};
 
 export default async function CookbookRecipeDetailPage({
   params,
+  searchParams,
 }: CookbookRecipeDetailPageProps) {
   const { id } = await params;
   await requireServerSession(`/cookbook/${id}`);
-  const result = await getAppBackend().getCookbookRecipeById(id);
+  const [result, resolvedSearchParams] = await Promise.all([
+    getAppBackend().getCookbookRecipeById(id),
+    searchParams ? searchParams : Promise.resolve({}),
+  ]);
+  const noticeKey = readSingleSearchParam(resolvedSearchParams, "notice");
+  const initialNotice =
+    noticeKey && Object.hasOwn(NOTICE_MESSAGES, noticeKey)
+      ? NOTICE_MESSAGES[noticeKey]
+      : null;
 
   if (!result.ok) {
     if (result.error.code === "not_found") {
@@ -56,6 +72,7 @@ export default async function CookbookRecipeDetailPage({
       backHref="/cookbook"
       backLabel="Back to Cookbook"
       isAuthenticated={true}
+      initialNotice={initialNotice}
     />
   );
 }

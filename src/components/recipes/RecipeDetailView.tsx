@@ -10,6 +10,7 @@ import {
   Clock,
   Heart,
   Minus,
+  Pencil,
   Plus,
   RotateCcw,
   Trash2,
@@ -21,6 +22,11 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  createToastId,
+  type ToastNotification,
+  ToastRegion,
+} from "@/components/ui/toast";
 import { buildLoginRedirectUrl } from "@/lib/auth/routes";
 import type { Recipe } from "@/lib/domain/types";
 import {
@@ -50,6 +56,7 @@ export interface RecipeDetailViewProps {
   mode?: "catalog" | "cookbook";
   isAuthenticated?: boolean;
   initialSavedRecipeId?: string | null;
+  initialNotice?: string | null;
 }
 
 export function RecipeDetailView({
@@ -59,6 +66,7 @@ export function RecipeDetailView({
   mode = "catalog",
   isAuthenticated = false,
   initialSavedRecipeId = null,
+  initialNotice = null,
 }: RecipeDetailViewProps) {
   const router = useRouter();
   const baseServings = clampServings(recipe.servings);
@@ -74,6 +82,11 @@ export function RecipeDetailView({
   );
   const [isMutating, setIsMutating] = React.useState(false);
   const [feedback, setFeedback] = React.useState<RecipeFeedback | null>(null);
+  const [toasts, setToasts] = React.useState<ToastNotification[]>(() =>
+    initialNotice
+      ? [{ id: createToastId(), kind: "success", message: initialNotice }]
+      : [],
+  );
 
   const scaledIngredients = React.useMemo(
     () => scaleIngredients(recipe.ingredients, baseServings, targetServings),
@@ -244,33 +257,33 @@ export function RecipeDetailView({
 
           {(recipe.dietTags.length > 0 ||
             (recipe.intolerances && recipe.intolerances.length > 0)) && (
-            <div className="space-y-2 pt-1">
-              {recipe.dietTags.length > 0 && (
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="text-xs font-medium text-muted-foreground">
-                    Diets:
-                  </span>
-                  {recipe.dietTags.map((diet) => (
-                    <Badge key={diet} variant="secondary">
-                      {formatCatalogTagLabel(diet)}
-                    </Badge>
-                  ))}
-                </div>
-              )}
-              {recipe.intolerances && recipe.intolerances.length > 0 && (
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="text-xs font-medium text-muted-foreground">
-                    Contains:
-                  </span>
-                  {recipe.intolerances.map((allergen) => (
-                    <Badge key={allergen} variant="outline">
-                      {formatCatalogTagLabel(allergen)}
-                    </Badge>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
+              <div className="space-y-2 pt-1">
+                {recipe.dietTags.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-xs font-medium text-muted-foreground">
+                      Diets:
+                    </span>
+                    {recipe.dietTags.map((diet) => (
+                      <Badge key={diet} variant="secondary">
+                        {formatCatalogTagLabel(diet)}
+                      </Badge>
+                    ))}
+                  </div>
+                )}
+                {recipe.intolerances && recipe.intolerances.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-xs font-medium text-muted-foreground">
+                      Contains:
+                    </span>
+                    {recipe.intolerances.map((allergen) => (
+                      <Badge key={allergen} variant="outline">
+                        {formatCatalogTagLabel(allergen)}
+                      </Badge>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
 
           <div className="flex flex-wrap items-center gap-2 pt-2">
             {mode === "catalog" ? (
@@ -304,6 +317,13 @@ export function RecipeDetailView({
               </>
             ) : (
               <>
+                <Link
+                  href={`/cookbook/${recipe.id}/edit`}
+                  className={buttonVariants({ variant: "outline" })}
+                >
+                  <Pencil className="h-4 w-4" aria-hidden="true" />
+                  Edit Recipe
+                </Link>
                 <Button
                   type="button"
                   variant={isFavorite ? "secondary" : "outline"}
@@ -580,6 +600,12 @@ export function RecipeDetailView({
           </CardContent>
         </Card>
       </div>
+      <ToastRegion
+        toasts={toasts}
+        onDismiss={(id) =>
+          setToasts((prev) => prev.filter((item) => item.id !== id))
+        }
+      />
     </article>
   );
 }

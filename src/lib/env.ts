@@ -31,6 +31,16 @@ export function getSupabasePublicEnv(): SupabasePublicEnv | null {
   };
 }
 
+export function getSupabaseServiceRoleKey(): string | null {
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
+  return key || null;
+}
+
+export function getUsdaFdcApiKey(): string | null {
+  const key = process.env.USDA_FDC_API_KEY?.trim();
+  return key || null;
+}
+
 /**
  * Checks whether baseline Supabase public configuration env vars are present and valid
  * without exposing credential values.

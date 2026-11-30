@@ -15,12 +15,19 @@ import type {
   CookbookResult,
   ProfileUpdateInput,
   Recipe,
+  RecipeAuthorInput,
   SignInInput,
   SignUpInput,
   SignUpResult,
+  UploadRecipeImageInput,
   UserProfile,
   UserSession,
 } from "@/lib/domain/types";
+import type { UsdaFoodProfile } from "@/lib/nutrition/providers";
+import {
+  parseRecipeAuthorInput,
+  validateRecipeImageUpload,
+} from "@/lib/recipes/authoring";
 import { queryCatalogRecipes as filterAndPaginateCatalog } from "@/lib/recipes/catalog";
 import { queryCookbookRecipes as filterAndCountCookbook } from "@/lib/recipes/cookbook";
 
@@ -41,11 +48,19 @@ export interface InMemoryOAuthConfig {
   codes: Record<string, InMemoryOAuthUserSeed>;
 }
 
+export interface StoredRecipeImage {
+  ownerId: string;
+  contentType: string;
+  bytes: Uint8Array;
+}
+
 export interface InMemoryStore {
   accountsById: Map<string, StoredAccount>;
   userIdByEmail: Map<string, string>;
   sessions: Map<string, string>;
   recipes: Recipe[];
+  recipeImages: Map<string, StoredRecipeImage>;
+  usdaFoodCache: Map<number, UsdaFoodProfile>;
   oauthCodes: Map<string, InMemoryOAuthUserSeed>;
   googleAuthUrl: string | null;
 }
@@ -95,6 +110,8 @@ export function createInMemoryStore(
     userIdByEmail: new Map(),
     sessions: new Map(),
     recipes: structuredClone(initial.recipes ?? []),
+    recipeImages: new Map(),
+    usdaFoodCache: new Map(),
     oauthCodes,
     googleAuthUrl: initial.oauthConfig?.googleAuthUrl ?? null,
   };
@@ -585,6 +602,80 @@ export function createInMemoryAppBackend(
       return {
         ok: true,
         data: structuredClone(snapshot),
+      };
+    },
+
+    async createCustomRecipe(
+      input: RecipeAuthorInput,
+    ): Promise<BackendResult<Recipe>> {
+      const actor = requireAuthenticatedAccount("create custom recipes");
+      if (!actor.ok) return actor;
+
+      const parsed = parseRecipeAuthorInput(input);
+      if (!parsed.ok) return parsed;
+
+      const now = new Date().toISOString();
+      const recipe: Recipe = {
+        id: randomUUID(),
+        ownerId: actor.data.profile.id,
+        source: "custom",
+        isPublic: false,
+        sourceRecipeId: null,
+        authorName: actor.data.profile.displayName,
+        ...parsed.data,
+        isFavorite: false,
+        createdAt: now,
+        updatedAt: now,
+      };
+
+      store.recipes.push(recipe);
+      return {
+        ok: true,
+        data: structuredClone(recipe),
+      };
+    },
+
+    async updateCookbookRecipe(
+      recipeId: string,
+      input: RecipeAuthorInput,
+    ): Promise<BackendResult<Recipe>> {
+      const owned = requireOwnedRecipe(recipeId, "update Cookbook recipes");
+      if (!owned.ok) return owned;
+
+      const parsed = parseRecipeAuthorInput(input);
+      if (!parsed.ok) return parsed;
+
+      Object.assign(owned.data.recipe, parsed.data, {
+        updatedAt: new Date().toISOString(),
+      });
+
+      return {
+        ok: true,
+        data: structuredClone(owned.data.recipe),
+      };
+    },
+
+    async uploadRecipeImage(
+      input: UploadRecipeImageInput,
+    ): Promise<BackendResult<{ imageUrl: string }>> {
+      const actor = requireAuthenticatedAccount("upload recipe cover images");
+      if (!actor.ok) return actor;
+
+      const validated = validateRecipeImageUpload(input);
+      if (!validated.ok) return validated;
+
+      const userId = actor.data.profile.id;
+      const fileName = `${randomUUID()}.${validated.data.extension}`;
+      const key = `${userId}/${fileName}`;
+      store.recipeImages.set(key, {
+        ownerId: userId,
+        contentType: validated.data.contentType,
+        bytes: new Uint8Array(validated.data.bytes),
+      });
+
+      return {
+        ok: true,
+        data: { imageUrl: `/api/recipe-images/${key}` },
       };
     },
 

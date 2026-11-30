@@ -29,6 +29,13 @@ function roundToTwoDecimals(value: number): number {
   return Math.round((value + Number.EPSILON) * 100) / 100;
 }
 
+export function roundToOneDecimal(value: number): number {
+  if (!Number.isFinite(value) || value <= 0) {
+    return 0;
+  }
+  return Math.round((value + Number.EPSILON) * 10) / 10;
+}
+
 /**
  * Formats a scaled ingredient quantity cleanly without trailing zeroes.
  */

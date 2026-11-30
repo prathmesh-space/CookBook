@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { jsonBackendError, readValidatedJsonBody } from "@/lib/auth/http";
+import { jsonBackendError, readJsonBody } from "@/lib/auth/http";
+import { parseWithValidation } from "@/lib/auth/validation";
 import { createRouteAppBackend, type RouteBackendContext } from "@/lib/backend";
+import { parseRecipeAuthorInput } from "@/lib/recipes/authoring";
 import { parseCookbookSearchParams } from "@/lib/recipes/cookbook";
 
 const saveRecipeRequestSchema = z.object({
@@ -27,29 +29,60 @@ export function createCookbookHandlers(
 
   async function POST(request: Request) {
     const context = await resolveContext(request);
-    const parsed = await readValidatedJsonBody(
-      request,
-      saveRecipeRequestSchema,
-      "Invalid save recipe payload.",
-      "Please specify a valid Recipe to save.",
-      context,
-    );
-    if (!parsed.ok) {
-      return parsed.response;
+    const session = await context.backend.getSession();
+    if (!session) {
+      return jsonBackendError(
+        {
+          code: "unauthorized",
+          message: "Sign in to add recipes to your Cookbook.",
+        },
+        context,
+      );
     }
 
-    const result = await context.backend.saveRecipeToCookbook(
-      parsed.data.sourceRecipeId,
-    );
-    if (!result.ok) {
-      return jsonBackendError(result.error, context);
+    const body = await readJsonBody(request);
+    if (!body.ok) {
+      return jsonBackendError(
+        { code: "validation_error", message: "Invalid recipe payload." },
+        context,
+      );
     }
 
-    const response = NextResponse.json(
-      { recipe: result.data },
-      { status: 201 },
+    if (Object.hasOwn(body.data, "sourceRecipeId")) {
+      const parsedSave = parseWithValidation(
+        saveRecipeRequestSchema,
+        body.data,
+        "Please specify a valid Recipe to save.",
+      );
+      if (!parsedSave.ok) {
+        return jsonBackendError(parsedSave.error, context);
+      }
+
+      const saved = await context.backend.saveRecipeToCookbook(
+        parsedSave.data.sourceRecipeId,
+      );
+      if (!saved.ok) {
+        return jsonBackendError(saved.error, context);
+      }
+
+      return context.applyCookies(
+        NextResponse.json({ recipe: saved.data }, { status: 201 }),
+      );
+    }
+
+    const parsedRecipe = parseRecipeAuthorInput(body.data);
+    if (!parsedRecipe.ok) {
+      return jsonBackendError(parsedRecipe.error, context);
+    }
+
+    const created = await context.backend.createCustomRecipe(parsedRecipe.data);
+    if (!created.ok) {
+      return jsonBackendError(created.error, context);
+    }
+
+    return context.applyCookies(
+      NextResponse.json({ recipe: created.data }, { status: 201 }),
     );
-    return context.applyCookies(response);
   }
 
   return { GET, POST };
