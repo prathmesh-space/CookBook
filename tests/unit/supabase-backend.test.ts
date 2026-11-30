@@ -216,12 +216,27 @@ function createFakeSupabaseClient(initial: {
         rangeBounds = { from, to };
         return builder;
       },
+      neq(col: keyof RecipeRow, val: unknown) {
+        predicates.push((row) => row[col] !== val);
+        return builder;
+      },
       async maybeSingle() {
         const result = executeList();
         if (result.error) {
           return { data: null, error: result.error };
         }
         const first = result.data?.[0] ?? null;
+        return { data: first, error: null };
+      },
+      async single() {
+        const result = executeList();
+        if (result.error) {
+          return { data: null, error: result.error };
+        }
+        const first = result.data?.[0] ?? null;
+        if (!first) {
+          return { data: null, error: { message: "Row not found" } };
+        }
         return { data: first, error: null };
       },
       then<TResult1 = ReturnType<typeof executeList>>(
@@ -232,6 +247,107 @@ function createFakeSupabaseClient(initial: {
     };
 
     void cols;
+    return builder;
+  }
+
+  function createRecipesInsert(payload: Partial<RecipeRow>) {
+    return {
+      select() {
+        return {
+          async single() {
+            if (initial.recipeQueryError) {
+              return { data: null, error: initial.recipeQueryError };
+            }
+            if (
+              !currentUser ||
+              payload.owner_id !== currentUser.id ||
+              payload.source === "curated" ||
+              (payload.source === "saved_copy" && payload.is_public)
+            ) {
+              return { data: null, error: { message: "RLS policy violation" } };
+            }
+            const now = "2026-11-30T00:00:00.000Z";
+            const row = makeRecipeRow({
+              ...payload,
+              id: `20000000-0000-4000-8000-${String(recipes.length + 1).padStart(12, "0")}`,
+              created_at: now,
+              updated_at: now,
+            });
+            recipes.push(row);
+            return { data: structuredClone(row), error: null };
+          },
+        };
+      },
+    };
+  }
+
+  function createRecipesUpdate(patch: Partial<RecipeRow>) {
+    const filters: Array<(row: RecipeRow) => boolean> = [];
+    const builder = {
+      eq(col: keyof RecipeRow, val: unknown) {
+        filters.push((row) => row[col] === val);
+        return builder;
+      },
+      select() {
+        return {
+          async single() {
+            if (initial.recipeQueryError) {
+              return { data: null, error: initial.recipeQueryError };
+            }
+            const target = recipes.find(
+              (row) =>
+                currentUser &&
+                row.owner_id === currentUser.id &&
+                filters.every((fn) => fn(row)),
+            );
+            if (!target) {
+              return { data: null, error: { message: "Row not found or forbidden" } };
+            }
+            Object.assign(target, patch, {
+              updated_at: "2026-11-30T01:00:00.000Z",
+            });
+            return { data: structuredClone(target), error: null };
+          },
+        };
+      },
+    };
+    return builder;
+  }
+
+  function createRecipesDelete() {
+    const filters: Array<(row: RecipeRow) => boolean> = [];
+    const executeDelete = () => {
+      if (initial.recipeQueryError) {
+        return { error: initial.recipeQueryError };
+      }
+      const idx = recipes.findIndex(
+        (row) =>
+          currentUser &&
+          row.owner_id === currentUser.id &&
+          filters.every((fn) => fn(row)),
+      );
+      if (idx >= 0) {
+        const deletedId = recipes[idx].id;
+        recipes.splice(idx, 1);
+        for (const row of recipes) {
+          if (row.source_recipe_id === deletedId) {
+            row.source_recipe_id = null;
+          }
+        }
+      }
+      return { error: null };
+    };
+    const builder = {
+      eq(col: keyof RecipeRow, val: unknown) {
+        filters.push((row) => row[col] === val);
+        return builder;
+      },
+      then<TResult1 = ReturnType<typeof executeDelete>>(
+        onfulfilled?: ((value: ReturnType<typeof executeDelete>) => TResult1 | PromiseLike<TResult1>) | null,
+      ) {
+        return Promise.resolve(executeDelete()).then(onfulfilled);
+      },
+    };
     return builder;
   }
 
@@ -352,6 +468,15 @@ function createFakeSupabaseClient(initial: {
         return {
           select(cols?: string, opts?: { head?: boolean; count?: string }) {
             return createRecipesQuery(cols, opts);
+          },
+          insert(payload: Partial<RecipeRow>) {
+            return createRecipesInsert(payload);
+          },
+          update(patch: Partial<RecipeRow>) {
+            return createRecipesUpdate(patch);
+          },
+          delete() {
+            return createRecipesDelete();
           },
         };
       }
@@ -689,6 +814,88 @@ describe("SupabaseAppBackend", () => {
         code: "backend_error",
         message: "relation public.recipes does not exist",
       },
+    });
+  });
+
+  it("saves snapshot copies, queries Cookbook, toggles favorites, and enforces ownership in SupabaseAppBackend", async () => {
+    const catalogSoup = makeRecipeRow({
+      id: "10000000-0000-4000-8000-000000000020",
+      title: "Tuscan Bean Soup",
+      author_name: "Chef Elena",
+      is_public: true,
+    });
+    const ownCustom = makeRecipeRow({
+      id: "10000000-0000-4000-8000-000000000021",
+      owner_id: "supa-user-1",
+      source: "custom",
+      is_public: false,
+      author_name: "Chef Ada",
+      title: "Ada Custom Focaccia",
+    });
+    const otherPrivate = makeRecipeRow({
+      id: "10000000-0000-4000-8000-000000000022",
+      owner_id: "other-user",
+      source: "custom",
+      is_public: false,
+      title: "Bob Secret",
+    });
+
+    const { client } = createFakeSupabaseClient({
+      user: {
+        id: "supa-user-1",
+        email: "ada@example.com",
+      } as unknown as User,
+      recipes: [catalogSoup, ownCustom, otherPrivate],
+    });
+    const backend = createSupabaseAppBackend(client);
+
+    const saved = await backend.saveRecipeToCookbook(catalogSoup.id);
+    expect(saved.ok).toBe(true);
+    if (!saved.ok) return;
+    expect(saved.data.source).toBe("saved_copy");
+    expect(saved.data.isPublic).toBe(false);
+    expect(saved.data.sourceRecipeId).toBe(catalogSoup.id);
+    expect(saved.data.authorName).toBe("Chef Elena");
+
+    // Idempotent save returns the same saved copy
+    const reSaved = await backend.saveRecipeToCookbook(catalogSoup.id);
+    expect(reSaved.ok && reSaved.data.id).toBe(saved.data.id);
+
+    const cookbook = await backend.queryCookbookRecipes();
+    expect(cookbook.ok).toBe(true);
+    if (!cookbook.ok) return;
+    expect(cookbook.data.counts).toEqual({
+      all: 2,
+      savedCopy: 1,
+      custom: 1,
+      ai: 0,
+      favorites: 0,
+    });
+
+    const favorited = await backend.setRecipeFavorite(saved.data.id, true);
+    expect(favorited.ok && favorited.data.isFavorite).toBe(true);
+
+    // Forbidden to modify public curated/other user's recipe; not_found for other user's private recipe
+    expect(
+      await backend.setRecipeFavorite(catalogSoup.id, true),
+    ).toMatchObject({
+      ok: false,
+      error: { code: "forbidden" },
+    });
+    expect(
+      await backend.deleteCookbookRecipe(otherPrivate.id),
+    ).toMatchObject({
+      ok: false,
+      error: { code: "not_found" },
+    });
+
+    const deleted = await backend.deleteCookbookRecipe(saved.data.id);
+    expect(deleted).toEqual({ ok: true, data: undefined });
+    expect(
+      await backend.getCookbookRecipeById(saved.data.id),
+    ).toMatchObject({
+      ok: false,
+      error: { code: "not_found" },
     });
   });
 });

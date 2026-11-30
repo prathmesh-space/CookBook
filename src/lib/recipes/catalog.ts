@@ -153,6 +153,15 @@ function buildSearchHaystack(recipe: Recipe): string {
     .toLowerCase();
 }
 
+export function recipeMatchesSearchTokens(
+  recipe: Recipe,
+  tokens: readonly string[],
+): boolean {
+  if (tokens.length === 0) return true;
+  const haystack = buildSearchHaystack(recipe);
+  return tokens.every((token) => haystack.includes(token));
+}
+
 export function compareCatalogRecipes(a: Recipe, b: Recipe): number {
   const timeDiff = Date.parse(b.createdAt) - Date.parse(a.createdAt);
   if (Number.isFinite(timeDiff) && timeDiff !== 0) {
@@ -175,11 +184,8 @@ export function filterCatalogRecipes(
     .filter((recipe) => {
       if (!recipe.isPublic) return false;
 
-      if (tokens.length > 0) {
-        const haystack = buildSearchHaystack(recipe);
-        if (!tokens.every((token) => haystack.includes(token))) {
-          return false;
-        }
+      if (!recipeMatchesSearchTokens(recipe, tokens)) {
+        return false;
       }
 
       if (normalized.diets.length > 0) {
@@ -258,7 +264,7 @@ export function queryCatalogRecipes(
   };
 }
 
-type SearchParamsInput =
+export type SearchParamsInput =
   | URLSearchParams
   | Record<string, string | string[] | undefined>;
 
@@ -279,7 +285,7 @@ function readParamValues(input: SearchParamsInput, key: string): string[] {
     .filter(Boolean);
 }
 
-function readSingleParam(
+export function readSingleSearchParam(
   input: SearchParamsInput,
   key: string,
 ): string | undefined {
@@ -293,9 +299,9 @@ function readSingleParam(
 export function parseCatalogSearchParams(
   input: SearchParamsInput,
 ): Required<CatalogQuery> {
-  const rawQuery = readSingleParam(input, "q");
-  const rawPage = Number.parseInt(readSingleParam(input, "page") ?? "", 10);
-  const rawSize = Number.parseInt(readSingleParam(input, "pageSize") ?? "", 10);
+  const rawQuery = readSingleSearchParam(input, "q");
+  const rawPage = Number.parseInt(readSingleSearchParam(input, "page") ?? "", 10);
+  const rawSize = Number.parseInt(readSingleSearchParam(input, "pageSize") ?? "", 10);
 
   const diets = readParamValues(input, "diet");
   const intolerances = readParamValues(input, "exclude");

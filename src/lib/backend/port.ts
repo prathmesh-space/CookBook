@@ -2,6 +2,8 @@ import type {
   BackendResult,
   CatalogPageResult,
   CatalogQuery,
+  CookbookQuery,
+  CookbookResult,
   ProfileUpdateInput,
   Recipe,
   SignInInput,
@@ -40,4 +42,14 @@ export interface AppBackend {
     query?: CatalogQuery,
   ): Promise<BackendResult<CatalogPageResult>>;
   getCatalogRecipeById(recipeId: string): Promise<BackendResult<Recipe>>;
+  queryCookbookRecipes(
+    query?: CookbookQuery,
+  ): Promise<BackendResult<CookbookResult>>;
+  getCookbookRecipeById(recipeId: string): Promise<BackendResult<Recipe>>;
+  saveRecipeToCookbook(sourceRecipeId: string): Promise<BackendResult<Recipe>>;
+  setRecipeFavorite(
+    recipeId: string,
+    isFavorite: boolean,
+  ): Promise<BackendResult<Recipe>>;
+  deleteCookbookRecipe(recipeId: string): Promise<BackendResult<void>>;
 }

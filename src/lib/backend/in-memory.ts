@@ -11,6 +11,8 @@ import type {
   BackendResult,
   CatalogPageResult,
   CatalogQuery,
+  CookbookQuery,
+  CookbookResult,
   ProfileUpdateInput,
   Recipe,
   SignInInput,
@@ -20,6 +22,7 @@ import type {
   UserSession,
 } from "@/lib/domain/types";
 import { queryCatalogRecipes as filterAndPaginateCatalog } from "@/lib/recipes/catalog";
+import { queryCookbookRecipes as filterAndCountCookbook } from "@/lib/recipes/cookbook";
 
 interface StoredAccount {
   profile: UserProfile;
@@ -151,11 +154,10 @@ export function createInMemoryAppBackend(
     return { user: structuredClone(account.profile) };
   }
 
-  function validateTargetOwnership(
-    account: StoredAccount | null,
-    targetId: string | undefined,
+  function requireAuthenticatedAccount(
     actionDescription: string,
   ): BackendResult<StoredAccount> {
+    const account = resolveAuthenticatedAccount();
     if (!account) {
       return {
         ok: false,
@@ -165,8 +167,17 @@ export function createInMemoryAppBackend(
         },
       };
     }
+    return { ok: true, data: account };
+  }
 
-    if (targetId && targetId !== account.profile.id) {
+  function validateTargetOwnership(
+    targetId: string | undefined,
+    actionDescription: string,
+  ): BackendResult<StoredAccount> {
+    const actor = requireAuthenticatedAccount(actionDescription);
+    if (!actor.ok) return actor;
+
+    if (targetId && targetId !== actor.data.profile.id) {
       return {
         ok: false,
         error: {
@@ -176,7 +187,47 @@ export function createInMemoryAppBackend(
       };
     }
 
-    return { ok: true, data: account };
+    return actor;
+  }
+
+  function requireOwnedRecipe(
+    recipeId: string,
+    actionDescription: string,
+  ): BackendResult<{ account: StoredAccount; index: number; recipe: Recipe }> {
+    const actor = requireAuthenticatedAccount(actionDescription);
+    if (!actor.ok) return actor;
+
+    const trimmedId = recipeId.trim();
+    const index = trimmedId
+      ? store.recipes.findIndex(
+          (item) =>
+            item.id === trimmedId &&
+            (item.isPublic || item.ownerId === actor.data.profile.id),
+        )
+      : -1;
+
+    if (index < 0) {
+      return {
+        ok: false,
+        error: {
+          code: "not_found",
+          message: "Recipe not found.",
+        },
+      };
+    }
+
+    const recipe = store.recipes[index];
+    if (recipe.ownerId !== actor.data.profile.id) {
+      return {
+        ok: false,
+        error: {
+          code: "forbidden",
+          message: "You can only modify recipes in your own Cookbook.",
+        },
+      };
+    }
+
+    return { ok: true, data: { account: actor.data, index, recipe } };
   }
 
   return {
@@ -346,11 +397,7 @@ export function createInMemoryAppBackend(
     },
 
     async getProfile(profileId?: string): Promise<BackendResult<UserProfile>> {
-      const ownership = validateTargetOwnership(
-        resolveAuthenticatedAccount(),
-        profileId,
-        "view your profile",
-      );
+      const ownership = validateTargetOwnership(profileId, "view your profile");
       if (!ownership.ok) return ownership;
 
       return {
@@ -363,7 +410,6 @@ export function createInMemoryAppBackend(
       input: ProfileUpdateInput & { profileId?: string },
     ): Promise<BackendResult<UserProfile>> {
       const ownership = validateTargetOwnership(
-        resolveAuthenticatedAccount(),
         input.profileId,
         "update your profile",
       );
@@ -435,6 +481,149 @@ export function createInMemoryAppBackend(
         ok: true,
         data: structuredClone(recipe),
       };
+    },
+
+    async queryCookbookRecipes(
+      query?: CookbookQuery,
+    ): Promise<BackendResult<CookbookResult>> {
+      const actor = requireAuthenticatedAccount("view your Cookbook");
+      if (!actor.ok) return actor;
+
+      const ownedRecipes = store.recipes.filter(
+        (recipe) =>
+          recipe.ownerId === actor.data.profile.id &&
+          recipe.source !== "curated",
+      );
+
+      return {
+        ok: true,
+        data: structuredClone(filterAndCountCookbook(ownedRecipes, query)),
+      };
+    },
+
+    async getCookbookRecipeById(
+      recipeId: string,
+    ): Promise<BackendResult<Recipe>> {
+      const actor = requireAuthenticatedAccount("view Cookbook recipes");
+      if (!actor.ok) return actor;
+
+      const trimmedId = recipeId.trim();
+      const recipe = trimmedId
+        ? store.recipes.find(
+            (item) =>
+              item.id === trimmedId &&
+              item.ownerId === actor.data.profile.id &&
+              item.source !== "curated",
+          )
+        : undefined;
+
+      if (!recipe) {
+        return {
+          ok: false,
+          error: {
+            code: "not_found",
+            message: "Recipe not found.",
+          },
+        };
+      }
+
+      return {
+        ok: true,
+        data: structuredClone(recipe),
+      };
+    },
+
+    async saveRecipeToCookbook(
+      sourceRecipeId: string,
+    ): Promise<BackendResult<Recipe>> {
+      const actor = requireAuthenticatedAccount("save recipes to your Cookbook");
+      if (!actor.ok) return actor;
+
+      const trimmedId = sourceRecipeId.trim();
+      const source = trimmedId
+        ? store.recipes.find((item) => item.id === trimmedId && item.isPublic)
+        : undefined;
+
+      if (!source) {
+        return {
+          ok: false,
+          error: {
+            code: "not_found",
+            message: "Recipe not found.",
+          },
+        };
+      }
+
+      const existing = store.recipes.find(
+        (item) =>
+          item.ownerId === actor.data.profile.id &&
+          item.source === "saved_copy" &&
+          item.sourceRecipeId === source.id,
+      );
+      if (existing) {
+        return {
+          ok: true,
+          data: structuredClone(existing),
+        };
+      }
+
+      const now = new Date().toISOString();
+      const snapshot: Recipe = {
+        ...structuredClone(source),
+        id: randomUUID(),
+        ownerId: actor.data.profile.id,
+        source: "saved_copy",
+        isPublic: false,
+        sourceRecipeId: source.id,
+        authorName: source.authorName ?? null,
+        isFavorite: false,
+        createdAt: now,
+        updatedAt: now,
+      };
+
+      store.recipes.push(snapshot);
+      return {
+        ok: true,
+        data: structuredClone(snapshot),
+      };
+    },
+
+    async setRecipeFavorite(
+      recipeId: string,
+      isFavorite: boolean,
+    ): Promise<BackendResult<Recipe>> {
+      const owned = requireOwnedRecipe(recipeId, "update favorite recipes");
+      if (!owned.ok) return owned;
+
+      owned.data.recipe.isFavorite = Boolean(isFavorite);
+      owned.data.recipe.updatedAt = new Date().toISOString();
+
+      return {
+        ok: true,
+        data: structuredClone(owned.data.recipe),
+      };
+    },
+
+    async deleteCookbookRecipe(
+      recipeId: string,
+    ): Promise<BackendResult<void>> {
+      const owned = requireOwnedRecipe(
+        recipeId,
+        "remove recipes from your Cookbook",
+      );
+      if (!owned.ok) return owned;
+
+      const deletedId = owned.data.recipe.id;
+      store.recipes.splice(owned.data.index, 1);
+
+      // Match Postgres ON DELETE SET NULL: preserve saved snapshots while clearing deleted upstream FK
+      for (const item of store.recipes) {
+        if (item.sourceRecipeId === deletedId) {
+          item.sourceRecipeId = null;
+        }
+      }
+
+      return { ok: true, data: undefined };
     },
   };
 }

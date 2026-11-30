@@ -143,6 +143,11 @@ export function getAppBackend(): AppBackend {
     listCatalogRecipes: forwardMethod("listCatalogRecipes"),
     queryCatalogRecipes: forwardMethod("queryCatalogRecipes"),
     getCatalogRecipeById: forwardMethod("getCatalogRecipeById"),
+    queryCookbookRecipes: forwardMethod("queryCookbookRecipes"),
+    getCookbookRecipeById: forwardMethod("getCookbookRecipeById"),
+    saveRecipeToCookbook: forwardMethod("saveRecipeToCookbook"),
+    setRecipeFavorite: forwardMethod("setRecipeFavorite"),
+    deleteCookbookRecipe: forwardMethod("deleteCookbookRecipe"),
   };
 }
 

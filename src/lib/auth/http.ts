@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import type { z } from "zod";
+import { parseWithValidation } from "@/lib/auth/validation";
 import type { RouteBackendContext } from "@/lib/backend";
 import type { BackendError, BackendErrorCode } from "@/lib/domain/types";
 
@@ -67,4 +69,33 @@ export async function readJsonBody(
   } catch {
     return { ok: false };
   }
+}
+
+export async function readValidatedJsonBody<TOutput>(
+  request: Request,
+  schema: z.ZodType<TOutput>,
+  invalidJsonMessage: string,
+  validationMessage: string,
+  context?: RouteBackendContext,
+): Promise<{ ok: true; data: TOutput } | { ok: false; response: NextResponse }> {
+  const body = await readJsonBody(request);
+  if (!body.ok) {
+    return {
+      ok: false,
+      response: jsonBackendError(
+        { code: "validation_error", message: invalidJsonMessage },
+        context,
+      ),
+    };
+  }
+
+  const parsed = parseWithValidation(schema, body.data, validationMessage);
+  if (!parsed.ok) {
+    return {
+      ok: false,
+      response: jsonBackendError(parsed.error, context),
+    };
+  }
+
+  return { ok: true, data: parsed.data };
 }

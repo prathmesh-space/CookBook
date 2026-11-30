@@ -73,6 +73,27 @@ export interface CatalogPageResult {
   facets: CatalogFacets;
 }
 
+export type CookbookSourceFilter = "all" | "saved_copy" | "custom" | "ai";
+
+export interface CookbookQuery {
+  query?: string;
+  source?: CookbookSourceFilter;
+  favoritesOnly?: boolean;
+}
+
+export interface CookbookCounts {
+  all: number;
+  savedCopy: number;
+  custom: number;
+  ai: number;
+  favorites: number;
+}
+
+export interface CookbookResult {
+  items: Recipe[];
+  counts: CookbookCounts;
+}
+
 export interface UserProfile {
   id: string;
   email: string;

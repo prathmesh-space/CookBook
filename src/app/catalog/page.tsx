@@ -2,8 +2,10 @@ import Link from "next/link";
 import { CatalogBrowser } from "@/components/catalog/CatalogBrowser";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { getServerSession } from "@/lib/auth/session";
 import { getAppBackend } from "@/lib/backend";
 import { parseCatalogSearchParams } from "@/lib/recipes/catalog";
+import { loadSavedCatalogMap } from "@/lib/recipes/cookbook";
 
 export const dynamic = "force-dynamic";
 
@@ -16,7 +18,15 @@ export default async function CatalogPage(props?: CatalogPageProps) {
     ? await props.searchParams
     : {};
   const initialQuery = parseCatalogSearchParams(resolvedSearchParams);
-  const result = await getAppBackend().queryCatalogRecipes(initialQuery);
+  const backend = getAppBackend();
+  const [session, result] = await Promise.all([
+    getServerSession(),
+    backend.queryCatalogRecipes(initialQuery),
+  ]);
+
+  const initialSavedMap = session
+    ? await loadSavedCatalogMap(backend)
+    : {};
 
   if (!result.ok) {
     return (
@@ -43,6 +53,11 @@ export default async function CatalogPage(props?: CatalogPageProps) {
   }
 
   return (
-    <CatalogBrowser initialResult={result.data} initialQuery={initialQuery} />
+    <CatalogBrowser
+      initialResult={result.data}
+      initialQuery={initialQuery}
+      isAuthenticated={Boolean(session)}
+      initialSavedMap={initialSavedMap}
+    />
   );
 }

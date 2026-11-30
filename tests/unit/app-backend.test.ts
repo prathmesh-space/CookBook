@@ -478,4 +478,287 @@ describe("AppBackend (in-memory adapter)", () => {
       error: { code: "not_found" },
     });
   });
+
+  it("rejects guest Cookbook mutations and queries with unauthorized", async () => {
+    const guestBackend = createInMemoryAppBackend({
+      recipes: [makeRecipe({ id: "pub-1", isPublic: true })],
+    });
+
+    expect(await guestBackend.queryCookbookRecipes()).toMatchObject({
+      ok: false,
+      error: { code: "unauthorized" },
+    });
+    expect(await guestBackend.getCookbookRecipeById("pub-1")).toMatchObject({
+      ok: false,
+      error: { code: "unauthorized" },
+    });
+    expect(await guestBackend.saveRecipeToCookbook("pub-1")).toMatchObject({
+      ok: false,
+      error: { code: "unauthorized" },
+    });
+    expect(await guestBackend.setRecipeFavorite("pub-1", true)).toMatchObject({
+      ok: false,
+      error: { code: "unauthorized" },
+    });
+    expect(await guestBackend.deleteCookbookRecipe("pub-1")).toMatchObject({
+      ok: false,
+      error: { code: "unauthorized" },
+    });
+  });
+
+  it("creates an independent snapshot copy on save and isolates it when the original is edited, unpublished, or deleted", async () => {
+    const { createInMemoryStore } = await import("@/lib/backend/in-memory");
+    const sharedStore = createInMemoryStore({
+      recipes: [
+        makeRecipe({
+          id: "published-by-bob",
+          ownerId: "user-bob",
+          source: "custom",
+          isPublic: true,
+          authorName: "Chef Bob",
+          title: "Bob's Herb Risotto",
+          summary: "Creamy Arborio rice with fresh thyme.",
+          ingredients: [{ name: "arborio rice", amount: 1.5, unit: "cups" }],
+          instructions: [{ stepNumber: 1, text: "Toast rice with shallots." }],
+          nutritionPerServing: {
+            calories: 420,
+            proteinG: 11,
+            carbsG: 68,
+            fatG: 10,
+            sugarG: 3,
+            source: "manual",
+          },
+        }),
+        makeRecipe({
+          id: "private-by-bob",
+          ownerId: "user-bob",
+          source: "custom",
+          isPublic: false,
+          authorName: "Chef Bob",
+          title: "Bob's Secret Sauce",
+        }),
+      ],
+    });
+
+    let tokenA: string | null = null;
+    const backendA = createInMemoryAppBackend({
+      store: sharedStore,
+      getSessionToken: () => tokenA,
+      setSessionToken: (token) => {
+        tokenA = token;
+      },
+    });
+    let tokenB: string | null = null;
+    const backendB = createInMemoryAppBackend({
+      store: sharedStore,
+      getSessionToken: () => tokenB,
+      setSessionToken: (token) => {
+        tokenB = token;
+      },
+    });
+
+    await backendA.signUpWithEmail({
+      displayName: "Chef Ada",
+      email: "ada@example.com",
+      password: "password-123",
+    });
+
+    // Manually attach Bob's account to match ownerId "user-bob"
+    sharedStore.accountsById.set("user-bob", {
+      profile: {
+        id: "user-bob",
+        email: "bob@example.com",
+        displayName: "Chef Bob",
+        avatarUrl: null,
+        dietaryPreferences: [],
+      },
+      passwordHash: null,
+    });
+    sharedStore.sessions.set("bob-token", "user-bob");
+    tokenB = "bob-token";
+
+    // Cannot snapshot another user's private recipe
+    const privateSave = await backendA.saveRecipeToCookbook("private-by-bob");
+    expect(privateSave).toMatchObject({
+      ok: false,
+      error: { code: "not_found" },
+    });
+
+    // Save Bob's published recipe
+    const saved = await backendA.saveRecipeToCookbook("published-by-bob");
+    expect(saved.ok).toBe(true);
+    if (!saved.ok) return;
+
+    expect(saved.data.id).not.toBe("published-by-bob");
+    expect(saved.data.source).toBe("saved_copy");
+    expect(saved.data.isPublic).toBe(false);
+    expect(saved.data.sourceRecipeId).toBe("published-by-bob");
+    expect(saved.data.authorName).toBe("Chef Bob");
+    expect(saved.data.title).toBe("Bob's Herb Risotto");
+
+    // Re-saving the same Catalog recipe is idempotent
+    const savedAgain = await backendA.saveRecipeToCookbook("published-by-bob");
+    expect(savedAgain.ok && savedAgain.data.id).toBe(saved.data.id);
+
+    // 1) Upstream edit does NOT alter Ada's snapshot copy
+    const original = sharedStore.recipes.find((r) => r.id === "published-by-bob")!;
+    original.title = "Bob's Spicy Tomato Risotto (Edited)";
+    original.summary = "Completely changed recipe";
+    original.ingredients[0].name = "chili flakes";
+    original.instructions[0].text = "Stir in chili paste.";
+    original.nutritionPerServing!.calories = 999;
+
+    const afterEdit = await backendA.getCookbookRecipeById(saved.data.id);
+    expect(afterEdit.ok).toBe(true);
+    if (!afterEdit.ok) return;
+    expect(afterEdit.data.title).toBe("Bob's Herb Risotto");
+    expect(afterEdit.data.summary).toBe("Creamy Arborio rice with fresh thyme.");
+    expect(afterEdit.data.ingredients[0].name).toBe("arborio rice");
+    expect(afterEdit.data.instructions[0].text).toBe("Toast rice with shallots.");
+    expect(afterEdit.data.nutritionPerServing?.calories).toBe(420);
+
+    // 2) Upstream unpublish removes it from public Catalog while preserving Ada's copy
+    original.isPublic = false;
+    expect(await backendA.getCatalogRecipeById("published-by-bob")).toMatchObject({
+      ok: false,
+      error: { code: "not_found" },
+    });
+    const afterUnpublish = await backendA.queryCookbookRecipes();
+    expect(afterUnpublish.ok && afterUnpublish.data.items.map((r) => r.id)).toEqual([
+      saved.data.id,
+    ]);
+
+    // 3) Upstream delete clears sourceRecipeId (like ON DELETE SET NULL) while keeping snapshot & attribution
+    const deletedOriginal = await backendB.deleteCookbookRecipe("published-by-bob");
+    expect(deletedOriginal).toEqual({ ok: true, data: undefined });
+
+    const afterDelete = await backendA.getCookbookRecipeById(saved.data.id);
+    expect(afterDelete.ok).toBe(true);
+    if (!afterDelete.ok) return;
+    expect(afterDelete.data.title).toBe("Bob's Herb Risotto");
+    expect(afterDelete.data.authorName).toBe("Chef Bob");
+    expect(afterDelete.data.sourceRecipeId).toBeNull();
+  });
+
+  it("unifies saved, custom, and AI recipes in Cookbook with search, source filter, favorites, removal, and owner isolation", async () => {
+    const { createInMemoryStore } = await import("@/lib/backend/in-memory");
+    const sharedStore = createInMemoryStore({
+      recipes: [
+        makeRecipe({
+          id: "pub-oats",
+          isPublic: true,
+          title: "Berry Overnight Oats",
+        }),
+        makeRecipe({
+          id: "ada-custom",
+          ownerId: "user-ada",
+          source: "custom",
+          isPublic: false,
+          authorName: "Chef Ada",
+          title: "Ada Sourdough Pizza",
+          updatedAt: "2026-11-28T00:00:00.000Z",
+        }),
+        makeRecipe({
+          id: "ada-ai",
+          ownerId: "user-ada",
+          source: "ai",
+          isPublic: false,
+          authorName: "AI Chef",
+          title: "AI Miso Eggplant",
+          updatedAt: "2026-11-27T00:00:00.000Z",
+        }),
+        makeRecipe({
+          id: "bob-custom",
+          ownerId: "user-bob",
+          source: "custom",
+          isPublic: false,
+          authorName: "Chef Bob",
+          title: "Bob Private Chili",
+        }),
+      ],
+    });
+
+    sharedStore.accountsById.set("user-ada", {
+      profile: {
+        id: "user-ada",
+        email: "ada@example.com",
+        displayName: "Chef Ada",
+        avatarUrl: null,
+        dietaryPreferences: [],
+      },
+      passwordHash: null,
+    });
+    sharedStore.accountsById.set("user-bob", {
+      profile: {
+        id: "user-bob",
+        email: "bob@example.com",
+        displayName: "Chef Bob",
+        avatarUrl: null,
+        dietaryPreferences: [],
+      },
+      passwordHash: null,
+    });
+    sharedStore.sessions.set("ada-token", "user-ada");
+    sharedStore.sessions.set("bob-token", "user-bob");
+
+    const backendAda = createInMemoryAppBackend({
+      store: sharedStore,
+      getSessionToken: () => "ada-token",
+    });
+    const backendBob = createInMemoryAppBackend({
+      store: sharedStore,
+      getSessionToken: () => "bob-token",
+    });
+
+    const savedOats = await backendAda.saveRecipeToCookbook("pub-oats");
+    expect(savedOats.ok).toBe(true);
+    if (!savedOats.ok) return;
+
+    const favorited = await backendAda.setRecipeFavorite("ada-ai", true);
+    expect(favorited.ok && favorited.data.isFavorite).toBe(true);
+
+    const unified = await backendAda.queryCookbookRecipes();
+    expect(unified.ok).toBe(true);
+    if (!unified.ok) return;
+    expect(unified.data.counts).toEqual({
+      all: 3,
+      savedCopy: 1,
+      custom: 1,
+      ai: 1,
+      favorites: 1,
+    });
+    expect(unified.data.items.map((r) => r.id)).not.toContain("bob-custom");
+
+    const aiOnlyFav = await backendAda.queryCookbookRecipes({
+      source: "ai",
+      favoritesOnly: true,
+      query: "miso",
+    });
+    expect(aiOnlyFav.ok && aiOnlyFav.data.items.map((r) => r.id)).toEqual([
+      "ada-ai",
+    ]);
+
+    // Cross-user isolation on read, favorite, and delete
+    expect(await backendBob.getCookbookRecipeById("ada-custom")).toMatchObject({
+      ok: false,
+      error: { code: "not_found" },
+    });
+    expect(
+      await backendBob.setRecipeFavorite("pub-oats", true),
+    ).toMatchObject({
+      ok: false,
+      error: { code: "forbidden" },
+    });
+    expect(
+      await backendBob.deleteCookbookRecipe("ada-custom"),
+    ).toMatchObject({
+      ok: false,
+      error: { code: "not_found" },
+    });
+
+    // Ada can remove her saved copy without affecting the Catalog recipe
+    const removed = await backendAda.deleteCookbookRecipe(savedOats.data.id);
+    expect(removed).toEqual({ ok: true, data: undefined });
+    expect((await backendAda.getCatalogRecipeById("pub-oats")).ok).toBe(true);
+  });
 });

@@ -11,6 +11,8 @@ import type {
   CatalogFacets,
   CatalogPageResult,
   CatalogQuery,
+  CookbookQuery,
+  CookbookResult,
   MealSlot,
   NutritionPerServing,
   ProfileUpdateInput,
@@ -33,6 +35,7 @@ import {
   normalizeCatalogTag,
   tokenizeSearchQuery,
 } from "@/lib/recipes/catalog";
+import { queryCookbookRecipes as filterAndCountCookbook } from "@/lib/recipes/cookbook";
 
 interface ProfileRow {
   id: string;
@@ -293,10 +296,9 @@ export function createSupabaseAppBackend(supabase: SupabaseClient): AppBackend {
     return data.user;
   }
 
-  async function requireOwnedProfile(
-    targetProfileId: string | undefined,
+  async function requireAuthenticatedUser(
     actionDescription: string,
-  ): Promise<BackendResult<{ user: User; profile: UserProfile }>> {
+  ): Promise<BackendResult<User>> {
     const user = await getAuthenticatedUser();
     if (!user) {
       return {
@@ -307,8 +309,17 @@ export function createSupabaseAppBackend(supabase: SupabaseClient): AppBackend {
         },
       };
     }
+    return { ok: true, data: user };
+  }
 
-    if (targetProfileId && targetProfileId !== user.id) {
+  async function requireOwnedProfile(
+    targetProfileId: string | undefined,
+    actionDescription: string,
+  ): Promise<BackendResult<{ user: User; profile: UserProfile }>> {
+    const auth = await requireAuthenticatedUser(actionDescription);
+    if (!auth.ok) return auth;
+
+    if (targetProfileId && targetProfileId !== auth.data.id) {
       return {
         ok: false,
         error: {
@@ -318,10 +329,61 @@ export function createSupabaseAppBackend(supabase: SupabaseClient): AppBackend {
       };
     }
 
-    const profileResult = await ensureProfileForUser(supabase, user);
+    const profileResult = await ensureProfileForUser(supabase, auth.data);
     if (!profileResult.ok) return profileResult;
 
-    return { ok: true, data: { user, profile: profileResult.data } };
+    return { ok: true, data: { user: auth.data, profile: profileResult.data } };
+  }
+
+  async function requireOwnedRecipeRow(
+    recipeId: string,
+    actionDescription: string,
+  ): Promise<BackendResult<{ user: User; recipeId: string }>> {
+    const auth = await requireAuthenticatedUser(actionDescription);
+    if (!auth.ok) return auth;
+
+    const trimmedId = recipeId.trim();
+    if (!UUID_PATTERN.test(trimmedId)) {
+      return {
+        ok: false,
+        error: { code: "not_found", message: "Recipe not found." },
+      };
+    }
+
+    const { data: existing, error } = await supabase
+      .from("recipes")
+      .select("id, owner_id")
+      .eq("id", trimmedId)
+      .maybeSingle<{ id: string; owner_id: string | null }>();
+
+    if (error) {
+      return {
+        ok: false,
+        error: {
+          code: "backend_error",
+          message: error.message || "Unable to verify recipe ownership.",
+        },
+      };
+    }
+
+    if (!existing) {
+      return {
+        ok: false,
+        error: { code: "not_found", message: "Recipe not found." },
+      };
+    }
+
+    if (existing.owner_id !== auth.data.id) {
+      return {
+        ok: false,
+        error: {
+          code: "forbidden",
+          message: "You can only modify recipes in your own Cookbook.",
+        },
+      };
+    }
+
+    return { ok: true, data: { user: auth.data, recipeId: trimmedId } };
   }
 
   return {
@@ -821,6 +883,255 @@ export function createSupabaseAppBackend(supabase: SupabaseClient): AppBackend {
         ok: true,
         data: mapRecipeRow(data),
       };
+    },
+
+    async queryCookbookRecipes(
+      query?: CookbookQuery,
+    ): Promise<BackendResult<CookbookResult>> {
+      const auth = await requireAuthenticatedUser("view your Cookbook");
+      if (!auth.ok) return auth;
+
+      const { data, error } = await supabase
+        .from("recipes")
+        .select(RECIPE_SELECT_COLUMNS)
+        .eq("owner_id", auth.data.id)
+        .neq("source", "curated")
+        .order("updated_at", { ascending: false })
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: true });
+
+      if (error) {
+        return {
+          ok: false,
+          error: {
+            code: "backend_error",
+            message: error.message || "Unable to load your Cookbook.",
+          },
+        };
+      }
+
+      const mapped = ((data ?? []) as RecipeRow[]).map(mapRecipeRow);
+      return {
+        ok: true,
+        data: filterAndCountCookbook(mapped, query),
+      };
+    },
+
+    async getCookbookRecipeById(
+      recipeId: string,
+    ): Promise<BackendResult<Recipe>> {
+      const auth = await requireAuthenticatedUser("view Cookbook recipes");
+      if (!auth.ok) return auth;
+
+      const trimmedId = recipeId.trim();
+      if (!UUID_PATTERN.test(trimmedId)) {
+        return {
+          ok: false,
+          error: { code: "not_found", message: "Recipe not found." },
+        };
+      }
+
+      const { data, error } = await supabase
+        .from("recipes")
+        .select(RECIPE_SELECT_COLUMNS)
+        .eq("id", trimmedId)
+        .eq("owner_id", auth.data.id)
+        .neq("source", "curated")
+        .maybeSingle<RecipeRow>();
+
+      if (error) {
+        return {
+          ok: false,
+          error: {
+            code: "backend_error",
+            message: error.message || "Unable to load Cookbook recipe.",
+          },
+        };
+      }
+
+      if (!data) {
+        return {
+          ok: false,
+          error: { code: "not_found", message: "Recipe not found." },
+        };
+      }
+
+      return {
+        ok: true,
+        data: mapRecipeRow(data),
+      };
+    },
+
+    async saveRecipeToCookbook(
+      sourceRecipeId: string,
+    ): Promise<BackendResult<Recipe>> {
+      const auth = await requireAuthenticatedUser(
+        "save recipes to your Cookbook",
+      );
+      if (!auth.ok) return auth;
+
+      const trimmedId = sourceRecipeId.trim();
+      if (!UUID_PATTERN.test(trimmedId)) {
+        return {
+          ok: false,
+          error: { code: "not_found", message: "Recipe not found." },
+        };
+      }
+
+      const { data: sourceRow, error: sourceError } = await supabase
+        .from("recipes")
+        .select(RECIPE_SELECT_COLUMNS)
+        .eq("id", trimmedId)
+        .eq("is_public", true)
+        .maybeSingle<RecipeRow>();
+
+      if (sourceError) {
+        return {
+          ok: false,
+          error: {
+            code: "backend_error",
+            message: sourceError.message || "Unable to load Catalog recipe.",
+          },
+        };
+      }
+
+      if (!sourceRow) {
+        return {
+          ok: false,
+          error: { code: "not_found", message: "Recipe not found." },
+        };
+      }
+
+      const { data: existing, error: existingError } = await supabase
+        .from("recipes")
+        .select(RECIPE_SELECT_COLUMNS)
+        .eq("owner_id", auth.data.id)
+        .eq("source", "saved_copy")
+        .eq("source_recipe_id", sourceRow.id)
+        .maybeSingle<RecipeRow>();
+
+      if (existingError) {
+        return {
+          ok: false,
+          error: {
+            code: "backend_error",
+            message: existingError.message || "Unable to check Cookbook.",
+          },
+        };
+      }
+
+      if (existing) {
+        return { ok: true, data: mapRecipeRow(existing) };
+      }
+
+      const { data: inserted, error: insertError } = await supabase
+        .from("recipes")
+        .insert({
+          owner_id: auth.data.id,
+          source: "saved_copy",
+          is_public: false,
+          source_recipe_id: sourceRow.id,
+          author_name: sourceRow.author_name,
+          title: sourceRow.title,
+          summary: sourceRow.summary ?? "",
+          cuisines: Array.isArray(sourceRow.cuisines) ? [...sourceRow.cuisines] : [],
+          meal_slots: Array.isArray(sourceRow.meal_slots)
+            ? [...sourceRow.meal_slots]
+            : [],
+          diet_tags: Array.isArray(sourceRow.diet_tags)
+            ? [...sourceRow.diet_tags]
+            : [],
+          intolerances: Array.isArray(sourceRow.intolerances)
+            ? [...sourceRow.intolerances]
+            : [],
+          servings: sourceRow.servings,
+          prep_minutes: sourceRow.prep_minutes,
+          image_url: sourceRow.image_url,
+          ingredients: Array.isArray(sourceRow.ingredients)
+            ? sourceRow.ingredients.map((item) => ({ ...item }))
+            : [],
+          instructions: Array.isArray(sourceRow.instructions)
+            ? sourceRow.instructions.map((step) => ({ ...step }))
+            : [],
+          nutrition_per_serving: sourceRow.nutrition_per_serving
+            ? { ...sourceRow.nutrition_per_serving }
+            : null,
+          is_favorite: false,
+        })
+        .select(RECIPE_SELECT_COLUMNS)
+        .single<RecipeRow>();
+
+      if (insertError || !inserted) {
+        return {
+          ok: false,
+          error: {
+            code: "backend_error",
+            message:
+              insertError?.message || "Unable to save recipe to Cookbook.",
+          },
+        };
+      }
+
+      return { ok: true, data: mapRecipeRow(inserted) };
+    },
+
+    async setRecipeFavorite(
+      recipeId: string,
+      isFavorite: boolean,
+    ): Promise<BackendResult<Recipe>> {
+      const owned = await requireOwnedRecipeRow(
+        recipeId,
+        "update favorite recipes",
+      );
+      if (!owned.ok) return owned;
+
+      const { data: updated, error } = await supabase
+        .from("recipes")
+        .update({ is_favorite: Boolean(isFavorite) })
+        .eq("id", owned.data.recipeId)
+        .eq("owner_id", owned.data.user.id)
+        .select(RECIPE_SELECT_COLUMNS)
+        .single<RecipeRow>();
+
+      if (error || !updated) {
+        return {
+          ok: false,
+          error: {
+            code: "backend_error",
+            message: error?.message || "Unable to update favorite status.",
+          },
+        };
+      }
+
+      return { ok: true, data: mapRecipeRow(updated) };
+    },
+
+    async deleteCookbookRecipe(
+      recipeId: string,
+    ): Promise<BackendResult<void>> {
+      const owned = await requireOwnedRecipeRow(
+        recipeId,
+        "remove recipes from your Cookbook",
+      );
+      if (!owned.ok) return owned;
+
+      const { error } = await supabase
+        .from("recipes")
+        .delete()
+        .eq("id", owned.data.recipeId)
+        .eq("owner_id", owned.data.user.id);
+
+      if (error) {
+        return {
+          ok: false,
+          error: {
+            code: "backend_error",
+            message: error.message || "Unable to remove recipe from Cookbook.",
+          },
+        };
+      }
+
+      return { ok: true, data: undefined };
     },
   };
 }

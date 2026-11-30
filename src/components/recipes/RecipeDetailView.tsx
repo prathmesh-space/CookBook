@@ -2,18 +2,39 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { ArrowLeft, Clock, Minus, Plus, RotateCcw, Users } from "lucide-react";
+import { useRouter } from "next/navigation";
+import {
+  ArrowLeft,
+  Bookmark,
+  BookmarkCheck,
+  Clock,
+  Heart,
+  Minus,
+  Plus,
+  RotateCcw,
+  Trash2,
+  Users,
+} from "lucide-react";
 import { RecipeCoverImage } from "@/components/recipes/RecipeCoverImage";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { buildLoginRedirectUrl } from "@/lib/auth/routes";
 import type { Recipe } from "@/lib/domain/types";
 import {
   formatCatalogTagLabel,
   MEAL_SLOT_LABELS,
 } from "@/lib/recipes/catalog";
+import { getRecipeSourceLabel } from "@/lib/recipes/cookbook";
+import {
+  feedbackFromFailure,
+  type RecipeFeedback,
+  removeCookbookRecipeRequest,
+  setCookbookFavoriteRequest,
+  toggleCatalogSaveRequest,
+} from "@/lib/recipes/cookbook-client";
 import {
   clampServings,
   MAX_SERVINGS,
@@ -26,18 +47,33 @@ export interface RecipeDetailViewProps {
   recipe: Recipe;
   backHref?: string;
   backLabel?: string;
+  mode?: "catalog" | "cookbook";
+  isAuthenticated?: boolean;
+  initialSavedRecipeId?: string | null;
 }
 
 export function RecipeDetailView({
   recipe,
   backHref = "/catalog",
   backLabel = "Back to Catalog",
+  mode = "catalog",
+  isAuthenticated = false,
+  initialSavedRecipeId = null,
 }: RecipeDetailViewProps) {
+  const router = useRouter();
   const baseServings = clampServings(recipe.servings);
   const [targetServings, setTargetServings] = React.useState<number>(baseServings);
   const [checkedIndices, setCheckedIndices] = React.useState<Set<number>>(
     () => new Set(),
   );
+  const [savedRecipeId, setSavedRecipeId] = React.useState<string | null>(
+    initialSavedRecipeId,
+  );
+  const [isFavorite, setIsFavorite] = React.useState<boolean>(
+    Boolean(recipe.isFavorite),
+  );
+  const [isMutating, setIsMutating] = React.useState(false);
+  const [feedback, setFeedback] = React.useState<RecipeFeedback | null>(null);
 
   const scaledIngredients = React.useMemo(
     () => scaleIngredients(recipe.ingredients, baseServings, targetServings),
@@ -73,12 +109,72 @@ export function RecipeDetailView({
   }
 
   const nutrition = recipe.nutritionPerServing;
-  const sourceLabel =
-    recipe.source === "curated"
-      ? "Curated Recipe"
-      : recipe.isPublic
-        ? "Published Recipe"
-        : "Private Recipe";
+  const sourceLabel = getRecipeSourceLabel(recipe);
+  const currentPath =
+    mode === "cookbook" ? `/cookbook/${recipe.id}` : `/catalog/${recipe.id}`;
+  const signInHref = buildLoginRedirectUrl(currentPath);
+
+  function requireSignedIn(actionMessage: string): boolean {
+    if (isAuthenticated) return true;
+    setFeedback({ kind: "auth", message: actionMessage });
+    return false;
+  }
+
+  async function handleToggleCatalogSave() {
+    if (!requireSignedIn("Sign in to save recipes to your Cookbook.")) return;
+
+    setIsMutating(true);
+    setFeedback(null);
+
+    const outcome = await toggleCatalogSaveRequest(recipe, savedRecipeId);
+    setIsMutating(false);
+    setFeedback(outcome.feedback);
+    if (outcome.ok) {
+      setSavedRecipeId(outcome.nextSavedId);
+    }
+  }
+
+  async function handleToggleFavorite() {
+    if (!requireSignedIn("Sign in to update favorite recipes.")) return;
+
+    const nextFavorite = !isFavorite;
+    setIsMutating(true);
+    setFeedback(null);
+
+    const res = await setCookbookFavoriteRequest(recipe.id, nextFavorite);
+    setIsMutating(false);
+    if (!res.ok) {
+      setFeedback(feedbackFromFailure(res));
+      return;
+    }
+
+    setIsFavorite(Boolean(res.data.recipe.isFavorite));
+    setFeedback({
+      kind: "success",
+      message: nextFavorite
+        ? `Favorited "${recipe.title}".`
+        : `Removed "${recipe.title}" from favorites.`,
+    });
+  }
+
+  async function handleRemoveFromCookbook() {
+    if (!requireSignedIn("Sign in to remove recipes from your Cookbook.")) {
+      return;
+    }
+
+    setIsMutating(true);
+    setFeedback(null);
+
+    const res = await removeCookbookRecipeRequest(recipe.id);
+    if (!res.ok) {
+      setIsMutating(false);
+      setFeedback(feedbackFromFailure(res));
+      return;
+    }
+
+    router.push("/cookbook");
+    router.refresh();
+  }
 
   return (
     <article className="space-y-8">
@@ -173,6 +269,92 @@ export function RecipeDetailView({
                   ))}
                 </div>
               )}
+            </div>
+          )}
+
+          <div className="flex flex-wrap items-center gap-2 pt-2">
+            {mode === "catalog" ? (
+              <>
+                <Button
+                  type="button"
+                  variant={savedRecipeId ? "secondary" : "default"}
+                  aria-pressed={Boolean(savedRecipeId)}
+                  disabled={isMutating}
+                  onClick={() => void handleToggleCatalogSave()}
+                >
+                  {savedRecipeId ? (
+                    <BookmarkCheck className="h-4 w-4" aria-hidden="true" />
+                  ) : (
+                    <Bookmark className="h-4 w-4" aria-hidden="true" />
+                  )}
+                  {isMutating
+                    ? "Updating..."
+                    : savedRecipeId
+                      ? "Saved in Cookbook"
+                      : "Save to Cookbook"}
+                </Button>
+                {savedRecipeId && (
+                  <Link
+                    href={`/cookbook/${savedRecipeId}`}
+                    className={buttonVariants({ variant: "outline" })}
+                  >
+                    View in Cookbook
+                  </Link>
+                )}
+              </>
+            ) : (
+              <>
+                <Button
+                  type="button"
+                  variant={isFavorite ? "secondary" : "outline"}
+                  aria-pressed={isFavorite}
+                  disabled={isMutating}
+                  onClick={() => void handleToggleFavorite()}
+                >
+                  <Heart
+                    className={
+                      isFavorite ? "h-4 w-4 fill-current" : "h-4 w-4"
+                    }
+                    aria-hidden="true"
+                  />
+                  {isFavorite ? "Favorited" : "Add to favorites"}
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={isMutating}
+                  onClick={() => void handleRemoveFromCookbook()}
+                >
+                  <Trash2 className="h-4 w-4" aria-hidden="true" />
+                  Remove from Cookbook
+                </Button>
+              </>
+            )}
+          </div>
+
+          {feedback && feedback.kind !== "success" && (
+            <div
+              role="alert"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-muted/60 px-3 py-2 text-sm text-foreground"
+            >
+              <span>{feedback.message}</span>
+              {feedback.kind === "auth" && (
+                <Link
+                  href={signInHref}
+                  className={buttonVariants({ size: "sm" })}
+                >
+                  Sign in
+                </Link>
+              )}
+            </div>
+          )}
+
+          {feedback && feedback.kind === "success" && (
+            <div
+              role="status"
+              className="rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm text-emerald-900"
+            >
+              {feedback.message}
             </div>
           )}
         </div>

@@ -8,6 +8,8 @@ const {
   getSessionMock,
   queryCatalogMock,
   getCatalogRecipeByIdMock,
+  queryCookbookMock,
+  getCookbookRecipeByIdMock,
 } = vi.hoisted(() => ({
   redirectMock: vi.fn((url: string) => {
     throw new Error(`NEXT_REDIRECT:${url}`);
@@ -18,6 +20,8 @@ const {
   getSessionMock: vi.fn(),
   queryCatalogMock: vi.fn(),
   getCatalogRecipeByIdMock: vi.fn(),
+  queryCookbookMock: vi.fn(),
+  getCookbookRecipeByIdMock: vi.fn(),
 }));
 
 vi.mock("next/navigation", () => ({
@@ -30,10 +34,13 @@ vi.mock("@/lib/backend", () => ({
     getSession: getSessionMock,
     queryCatalogRecipes: queryCatalogMock,
     getCatalogRecipeById: getCatalogRecipeByIdMock,
+    queryCookbookRecipes: queryCookbookMock,
+    getCookbookRecipeById: getCookbookRecipeByIdMock,
   }),
 }));
 
 import CookbookPage from "@/app/cookbook/page";
+import CookbookRecipeDetailPage from "@/app/cookbook/[id]/page";
 import AiChefPage from "@/app/ai-chef/page";
 import PlannerPage from "@/app/planner/page";
 import GroceryListPage from "@/app/grocery-list/page";
@@ -48,6 +55,9 @@ describe("Personal route server-side guards", () => {
     await expect(CookbookPage()).rejects.toThrow(
       "NEXT_REDIRECT:/login?next=%2Fcookbook",
     );
+    await expect(
+      CookbookRecipeDetailPage({ params: Promise.resolve({ id: "saved-1" }) }),
+    ).rejects.toThrow("NEXT_REDIRECT:/login?next=%2Fcookbook%2Fsaved-1");
     await expect(AiChefPage()).rejects.toThrow(
       "NEXT_REDIRECT:/login?next=%2Fai-chef",
     );
@@ -72,8 +82,36 @@ describe("Personal route server-side guards", () => {
         dietaryPreferences: [],
       },
     });
+    queryCookbookMock.mockResolvedValue({
+      ok: true,
+      data: {
+        items: [],
+        counts: { all: 0, savedCopy: 0, custom: 0, ai: 0, favorites: 0 },
+      },
+    });
+    getCookbookRecipeByIdMock.mockResolvedValue({
+      ok: true,
+      data: {
+        ...BASELINE_CATALOG_RECIPES[0],
+        id: "saved-1",
+        ownerId: "user-1",
+        source: "saved_copy",
+        isPublic: false,
+      },
+    });
 
     await expect(CookbookPage()).resolves.toBeTruthy();
+    await expect(
+      CookbookRecipeDetailPage({ params: Promise.resolve({ id: "saved-1" }) }),
+    ).resolves.toBeTruthy();
+
+    getCookbookRecipeByIdMock.mockResolvedValue({
+      ok: false,
+      error: { code: "not_found", message: "Recipe not found." },
+    });
+    await expect(
+      CookbookRecipeDetailPage({ params: Promise.resolve({ id: "missing" }) }),
+    ).rejects.toThrow("NEXT_NOT_FOUND");
 
     getSessionMock.mockResolvedValue(null);
     queryCatalogMock.mockResolvedValue({

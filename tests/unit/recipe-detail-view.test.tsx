@@ -1,10 +1,25 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { RecipeDetailView } from "@/components/recipes/RecipeDetailView";
 import { BASELINE_CATALOG_RECIPES } from "@/lib/backend/seed";
 
+const pushMock = vi.fn();
+const refreshMock = vi.fn();
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({
+    push: pushMock,
+    refresh: refreshMock,
+  }),
+}));
+
 describe("RecipeDetailView", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    pushMock.mockReset();
+    refreshMock.mockReset();
+  });
   it("renders cover photo, metadata, steps, and per-serving nutrition", () => {
     const oats = BASELINE_CATALOG_RECIPES[0];
     render(<RecipeDetailView recipe={oats} />);
@@ -72,5 +87,116 @@ describe("RecipeDetailView", () => {
     await user.click(screen.getByRole("button", { name: /reset/i }));
     expect(screen.getByLabelText(/^servings$/i)).toHaveValue(2);
     expect(screen.getByText(/1 cup rolled oats/i)).toBeInTheDocument();
+  });
+
+  it("prompts guests to sign in on Save and supports favorite and remove actions in Cookbook mode without cart actions", async () => {
+    const user = userEvent.setup();
+    const oats = BASELINE_CATALOG_RECIPES[0];
+
+    const { unmount } = render(
+      <RecipeDetailView recipe={oats} isAuthenticated={false} />,
+    );
+    await user.click(
+      screen.getByRole("button", { name: /save to cookbook/i }),
+    );
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      /sign in to save recipes/i,
+    );
+    unmount();
+
+    const savedCopy = {
+      ...oats,
+      id: "saved-oats-1",
+      ownerId: "user-1",
+      source: "saved_copy" as const,
+      isPublic: false,
+      sourceRecipeId: oats.id,
+      isFavorite: false,
+    };
+
+    vi.spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({ recipe: { ...savedCopy, isFavorite: true } }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        ),
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ deletedId: savedCopy.id }), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        }),
+      );
+
+    render(
+      <RecipeDetailView
+        recipe={savedCopy}
+        mode="cookbook"
+        backHref="/cookbook"
+        backLabel="Back to Cookbook"
+        isAuthenticated={true}
+      />,
+    );
+
+    expect(screen.queryByText(/add to cart/i)).not.toBeInTheDocument();
+    expect(screen.getByText("Saved Copy")).toBeInTheDocument();
+    expect(screen.getByText(/by cookbook test kitchen/i)).toBeInTheDocument();
+
+    const favButton = screen.getByRole("button", {
+      name: /add to favorites/i,
+    });
+    await user.click(favButton);
+    await waitFor(() => {
+      expect(
+        screen.getByRole("button", { name: /favorited/i }),
+      ).toHaveAttribute("aria-pressed", "true");
+    });
+
+    await user.click(
+      screen.getByRole("button", { name: /remove from cookbook/i }),
+    );
+    await waitFor(() => {
+      expect(pushMock).toHaveBeenCalledWith("/cookbook");
+      expect(refreshMock).toHaveBeenCalled();
+    });
+  });
+
+  it("uses the Cookbook detail path for sign-in prompt when unauthorized in Cookbook mode", async () => {
+    const user = userEvent.setup();
+    const savedCopy = {
+      ...BASELINE_CATALOG_RECIPES[0],
+      id: "saved-oats-1",
+      ownerId: "user-1",
+      source: "saved_copy" as const,
+      isPublic: false,
+      sourceRecipeId: BASELINE_CATALOG_RECIPES[0].id,
+      isFavorite: false,
+    };
+
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          error: { code: "unauthorized", message: "Sign in to update favorite recipes." },
+        }),
+        { status: 401, headers: { "content-type": "application/json" } },
+      ),
+    );
+
+    render(
+      <RecipeDetailView
+        recipe={savedCopy}
+        mode="cookbook"
+        backHref="/cookbook"
+        backLabel="Back to Cookbook"
+        isAuthenticated={true}
+      />,
+    );
+
+    await user.click(screen.getByRole("button", { name: /add to favorites/i }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(/sign in/i);
+    expect(screen.getByRole("link", { name: /^sign in$/i })).toHaveAttribute(
+      "href",
+      "/login?next=%2Fcookbook%2Fsaved-oats-1",
+    );
   });
 });

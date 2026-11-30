@@ -230,4 +230,85 @@ describe("CatalogBrowser", () => {
       expect(screen.getByText("Berry Overnight Oats")).toBeInTheDocument();
     });
   });
+
+  it("prompts guests to sign in when clicking Save and lets signed-in users save and unsave with feedback", async () => {
+    const user = userEvent.setup();
+    const initialResult = queryCatalogRecipes(BASELINE_CATALOG_RECIPES, {
+      page: 1,
+      pageSize: 6,
+    });
+
+    const { unmount } = render(
+      <CatalogBrowser
+        initialResult={initialResult}
+        initialQuery={normalizeCatalogQuery({ page: 1, pageSize: 6 })}
+        isAuthenticated={false}
+      />,
+    );
+
+    await user.click(
+      screen.getByRole("button", { name: /save berry overnight oats/i }),
+    );
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent(/sign in to save recipes/i);
+    expect(
+      screen.getByRole("link", { name: /^sign in$/i }),
+    ).toHaveAttribute("href", "/login?next=%2Fcatalog");
+    unmount();
+
+    const oatsId = BASELINE_CATALOG_RECIPES[0].id;
+    const savedCopy = {
+      ...BASELINE_CATALOG_RECIPES[0],
+      id: "saved-copy-oats",
+      ownerId: "user-1",
+      source: "saved_copy" as const,
+      isPublic: false,
+      sourceRecipeId: oatsId,
+    };
+
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ recipe: savedCopy }), {
+          status: 201,
+          headers: { "content-type": "application/json" },
+        }),
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ deletedId: "saved-copy-oats" }), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        }),
+      );
+
+    render(
+      <CatalogBrowser
+        initialResult={initialResult}
+        initialQuery={normalizeCatalogQuery({ page: 1, pageSize: 6 })}
+        isAuthenticated={true}
+      />,
+    );
+
+    await user.click(
+      screen.getByRole("button", { name: /save berry overnight oats/i }),
+    );
+
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      /saved "berry overnight oats" to your cookbook/i,
+    );
+    expect(
+      screen.getByRole("button", { name: /saved berry overnight oats/i }),
+    ).toHaveAttribute("aria-pressed", "true");
+
+    await user.click(
+      screen.getByRole("button", { name: /saved berry overnight oats/i }),
+    );
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      /removed "berry overnight oats" from your cookbook/i,
+    );
+    expect(
+      screen.getByRole("button", { name: /save berry overnight oats/i }),
+    ).toHaveAttribute("aria-pressed", "false");
+    expect(fetchSpy).toHaveBeenCalledTimes(2);
+  });
 });

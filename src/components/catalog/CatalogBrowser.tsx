@@ -2,10 +2,18 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { ArrowRight, Clock, Loader2, Search, X } from "lucide-react";
+import {
+  ArrowRight,
+  Bookmark,
+  BookmarkCheck,
+  Clock,
+  Loader2,
+  Search,
+  X,
+} from "lucide-react";
 import { RecipeCoverImage } from "@/components/recipes/RecipeCoverImage";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import {
   Card,
   CardContent,
@@ -14,10 +22,12 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { buildLoginRedirectUrl } from "@/lib/auth/routes";
 import type {
   CatalogPageResult,
   CatalogQuery,
   MealSlot,
+  Recipe,
 } from "@/lib/domain/types";
 import {
   buildCatalogSearchParams,
@@ -25,11 +35,17 @@ import {
   formatCatalogTagLabel,
   MEAL_SLOT_LABELS,
 } from "@/lib/recipes/catalog";
+import {
+  type RecipeFeedback,
+  toggleCatalogSaveRequest,
+} from "@/lib/recipes/cookbook-client";
 import { cn } from "@/lib/utils";
 
 export interface CatalogBrowserProps {
   initialResult: CatalogPageResult;
   initialQuery: Required<CatalogQuery>;
+  isAuthenticated?: boolean;
+  initialSavedMap?: Record<string, string>;
 }
 
 interface CheckboxChipGroupProps<T extends string> {
@@ -91,12 +107,20 @@ function toggleArrayValue<T extends string>(items: readonly T[], value: T): T[] 
 export function CatalogBrowser({
   initialResult,
   initialQuery,
+  isAuthenticated = false,
+  initialSavedMap = {},
 }: CatalogBrowserProps) {
   const [result, setResult] = React.useState<CatalogPageResult>(initialResult);
   const [query, setQuery] = React.useState<Required<CatalogQuery>>(initialQuery);
   const [searchInput, setSearchInput] = React.useState(initialQuery.query);
   const [isLoading, setIsLoading] = React.useState(false);
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
+  const [savedMap, setSavedMap] =
+    React.useState<Record<string, string>>(initialSavedMap);
+  const [savingIds, setSavingIds] = React.useState<Record<string, boolean>>({});
+  const [saveFeedback, setSaveFeedback] = React.useState<RecipeFeedback | null>(
+    null,
+  );
 
   const abortRef = React.useRef<AbortController | null>(null);
   const debounceRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -267,6 +291,40 @@ export function CatalogBrowser({
     result.totalCount === 0 ? 0 : (result.page - 1) * result.pageSize + 1;
   const endItem = Math.min(result.totalCount, result.page * result.pageSize);
   const selectedCuisine = query.cuisines[0] ?? "";
+  const currentCatalogQueryString = buildCatalogSearchParams(query).toString();
+  const currentCatalogPath = currentCatalogQueryString
+    ? `/catalog?${currentCatalogQueryString}`
+    : "/catalog";
+  const signInHref = buildLoginRedirectUrl(currentCatalogPath);
+
+  async function handleToggleSave(recipe: Recipe) {
+    if (!isAuthenticated) {
+      setSaveFeedback({
+        kind: "auth",
+        message: "Sign in to save recipes to your Cookbook.",
+      });
+      return;
+    }
+
+    setSavingIds((prev) => ({ ...prev, [recipe.id]: true }));
+    setSaveFeedback(null);
+
+    const outcome = await toggleCatalogSaveRequest(recipe, savedMap[recipe.id]);
+    setSavingIds((prev) => ({ ...prev, [recipe.id]: false }));
+    setSaveFeedback(outcome.feedback);
+
+    if (outcome.ok) {
+      setSavedMap((prev) => {
+        const next = { ...prev };
+        if (outcome.nextSavedId) {
+          next[recipe.id] = outcome.nextSavedId;
+        } else {
+          delete next[recipe.id];
+        }
+        return next;
+      });
+    }
+  }
 
   return (
     <div className="space-y-6">
@@ -403,6 +461,35 @@ export function CatalogBrowser({
         </div>
       )}
 
+      {!isLoading && saveFeedback && saveFeedback.kind !== "success" && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-muted/60 px-4 py-3 text-sm text-foreground"
+        >
+          <span>{saveFeedback.message}</span>
+          {saveFeedback.kind === "auth" && (
+            <Link href={signInHref} className={buttonVariants({ size: "sm" })}>
+              Sign in
+            </Link>
+          )}
+        </div>
+      )}
+
+      {!isLoading && saveFeedback && saveFeedback.kind === "success" && (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm text-emerald-900"
+        >
+          <span>{saveFeedback.message}</span>
+          <Link
+            href="/cookbook"
+            className="font-medium underline underline-offset-4"
+          >
+            View Cookbook
+          </Link>
+        </div>
+      )}
+
       <div aria-busy={isLoading}>
         {isLoading ? (
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
@@ -442,6 +529,8 @@ export function CatalogBrowser({
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {result.items.map((recipe) => {
               const detailHref = `/catalog/${recipe.id}`;
+              const isSaved = Boolean(savedMap[recipe.id]);
+              const isSaving = Boolean(savingIds[recipe.id]);
               return (
                 <Card
                   key={recipe.id}
@@ -498,7 +587,7 @@ export function CatalogBrowser({
                       ))}
                     </div>
 
-                    <div className="flex items-center justify-between gap-2 border-t border-border pt-3 text-xs text-muted-foreground">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3 text-xs text-muted-foreground">
                       <span className="truncate">
                         {recipe.nutritionPerServing
                           ? `${recipe.nutritionPerServing.calories} kcal / serving`
@@ -506,10 +595,37 @@ export function CatalogBrowser({
                             ? `By ${recipe.authorName}`
                             : "Curated Recipe"}
                       </span>
-                      <span className="inline-flex items-center gap-1 font-medium text-foreground">
-                        View Recipe
-                        <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                      </span>
+                      <div className="relative z-10 flex items-center gap-2">
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant={isSaved ? "secondary" : "outline"}
+                          aria-label={`${isSaved ? "Saved" : "Save"} ${recipe.title}`}
+                          aria-pressed={isSaved}
+                          disabled={isSaving}
+                          className="h-7 px-2.5 text-xs"
+                          onClick={() => void handleToggleSave(recipe)}
+                        >
+                          {isSaved ? (
+                            <BookmarkCheck
+                              className="h-3.5 w-3.5"
+                              aria-hidden="true"
+                            />
+                          ) : (
+                            <Bookmark
+                              className="h-3.5 w-3.5"
+                              aria-hidden="true"
+                            />
+                          )}
+                          <span>
+                            {isSaving ? "Saving..." : isSaved ? "Saved" : "Save"}
+                          </span>
+                        </Button>
+                        <span className="inline-flex items-center gap-1 font-medium text-foreground">
+                          View
+                          <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                        </span>
+                      </div>
                     </div>
                   </CardContent>
                 </Card>

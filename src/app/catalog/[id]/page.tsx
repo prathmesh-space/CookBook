@@ -3,7 +3,9 @@ import { notFound } from "next/navigation";
 import { RecipeDetailView } from "@/components/recipes/RecipeDetailView";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { getServerSession } from "@/lib/auth/session";
 import { getAppBackend } from "@/lib/backend";
+import { loadSavedCatalogMap } from "@/lib/recipes/cookbook";
 
 export const dynamic = "force-dynamic";
 
@@ -15,7 +17,11 @@ export default async function CatalogRecipeDetailPage({
   params,
 }: CatalogRecipeDetailPageProps) {
   const { id } = await params;
-  const result = await getAppBackend().getCatalogRecipeById(id);
+  const backend = getAppBackend();
+  const [session, result] = await Promise.all([
+    getServerSession(),
+    backend.getCatalogRecipeById(id),
+  ]);
 
   if (!result.ok) {
     if (result.error.code === "not_found") {
@@ -47,5 +53,16 @@ export default async function CatalogRecipeDetailPage({
     );
   }
 
-  return <RecipeDetailView recipe={result.data} />;
+  const initialSavedRecipeId = session
+    ? ((await loadSavedCatalogMap(backend))[result.data.id] ?? null)
+    : null;
+
+  return (
+    <RecipeDetailView
+      recipe={result.data}
+      mode="catalog"
+      isAuthenticated={Boolean(session)}
+      initialSavedRecipeId={initialSavedRecipeId}
+    />
+  );
 }
