@@ -35,6 +35,7 @@ export interface Recipe {
   cuisines: string[];
   mealSlots: MealSlot[];
   dietTags: string[];
+  intolerances?: string[];
   servings: number;
   prepMinutes: number | null;
   imageUrl: string | null;
@@ -44,6 +45,32 @@ export interface Recipe {
   isFavorite?: boolean;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface CatalogQuery {
+  query?: string;
+  diets?: string[];
+  intolerances?: string[];
+  cuisines?: string[];
+  mealSlots?: MealSlot[];
+  page?: number;
+  pageSize?: number;
+}
+
+export interface CatalogFacets {
+  diets: string[];
+  intolerances: string[];
+  cuisines: string[];
+  mealSlots: MealSlot[];
+}
+
+export interface CatalogPageResult {
+  items: Recipe[];
+  totalCount: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+  facets: CatalogFacets;
 }
 
 export interface UserProfile {

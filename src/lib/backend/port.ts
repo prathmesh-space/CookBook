@@ -1,5 +1,7 @@
 import type {
   BackendResult,
+  CatalogPageResult,
+  CatalogQuery,
   ProfileUpdateInput,
   Recipe,
   SignInInput,
@@ -34,4 +36,8 @@ export interface AppBackend {
     input: ProfileUpdateInput & { profileId?: string },
   ): Promise<BackendResult<UserProfile>>;
   listCatalogRecipes(): Promise<Recipe[]>;
+  queryCatalogRecipes(
+    query?: CatalogQuery,
+  ): Promise<BackendResult<CatalogPageResult>>;
+  getCatalogRecipeById(recipeId: string): Promise<BackendResult<Recipe>>;
 }

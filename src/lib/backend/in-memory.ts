@@ -9,6 +9,8 @@ import {
 import type { AppBackend, BackendHealthStatus } from "@/lib/backend/port";
 import type {
   BackendResult,
+  CatalogPageResult,
+  CatalogQuery,
   ProfileUpdateInput,
   Recipe,
   SignInInput,
@@ -17,6 +19,7 @@ import type {
   UserProfile,
   UserSession,
 } from "@/lib/domain/types";
+import { queryCatalogRecipes as filterAndPaginateCatalog } from "@/lib/recipes/catalog";
 
 interface StoredAccount {
   profile: UserProfile;
@@ -398,6 +401,40 @@ export function createInMemoryAppBackend(
       return structuredClone(
         store.recipes.filter((recipe) => recipe.isPublic),
       );
+    },
+
+    async queryCatalogRecipes(
+      query?: CatalogQuery,
+    ): Promise<BackendResult<CatalogPageResult>> {
+      const result = filterAndPaginateCatalog(store.recipes, query);
+      return {
+        ok: true,
+        data: structuredClone(result),
+      };
+    },
+
+    async getCatalogRecipeById(
+      recipeId: string,
+    ): Promise<BackendResult<Recipe>> {
+      const trimmedId = recipeId.trim();
+      const recipe = trimmedId
+        ? store.recipes.find((item) => item.id === trimmedId && item.isPublic)
+        : undefined;
+
+      if (!recipe) {
+        return {
+          ok: false,
+          error: {
+            code: "not_found",
+            message: "Recipe not found.",
+          },
+        };
+      }
+
+      return {
+        ok: true,
+        data: structuredClone(recipe),
+      };
     },
   };
 }

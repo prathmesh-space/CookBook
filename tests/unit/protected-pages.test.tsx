@@ -1,19 +1,35 @@
 import { describe, expect, it, vi } from "vitest";
+import { BASELINE_CATALOG_RECIPES } from "@/lib/backend/seed";
+import { queryCatalogRecipes } from "@/lib/recipes/catalog";
 
-const { redirectMock, getSessionMock } = vi.hoisted(() => ({
+const {
+  redirectMock,
+  notFoundMock,
+  getSessionMock,
+  queryCatalogMock,
+  getCatalogRecipeByIdMock,
+} = vi.hoisted(() => ({
   redirectMock: vi.fn((url: string) => {
     throw new Error(`NEXT_REDIRECT:${url}`);
   }),
+  notFoundMock: vi.fn(() => {
+    throw new Error("NEXT_NOT_FOUND");
+  }),
   getSessionMock: vi.fn(),
+  queryCatalogMock: vi.fn(),
+  getCatalogRecipeByIdMock: vi.fn(),
 }));
 
 vi.mock("next/navigation", () => ({
   redirect: redirectMock,
+  notFound: notFoundMock,
 }));
 
 vi.mock("@/lib/backend", () => ({
   getAppBackend: () => ({
     getSession: getSessionMock,
+    queryCatalogRecipes: queryCatalogMock,
+    getCatalogRecipeById: getCatalogRecipeByIdMock,
   }),
 }));
 
@@ -23,6 +39,7 @@ import PlannerPage from "@/app/planner/page";
 import GroceryListPage from "@/app/grocery-list/page";
 import HealthPage from "@/app/health/page";
 import CatalogPage from "@/app/catalog/page";
+import CatalogRecipeDetailPage from "@/app/catalog/[id]/page";
 
 describe("Personal route server-side guards", () => {
   it("redirects unauthenticated requests from every personal route to /login with next param", async () => {
@@ -59,6 +76,30 @@ describe("Personal route server-side guards", () => {
     await expect(CookbookPage()).resolves.toBeTruthy();
 
     getSessionMock.mockResolvedValue(null);
-    expect(CatalogPage()).toBeTruthy();
+    queryCatalogMock.mockResolvedValue({
+      ok: true,
+      data: queryCatalogRecipes(BASELINE_CATALOG_RECIPES),
+    });
+    await expect(CatalogPage()).resolves.toBeTruthy();
+
+    getCatalogRecipeByIdMock.mockResolvedValue({
+      ok: true,
+      data: BASELINE_CATALOG_RECIPES[0],
+    });
+    await expect(
+      CatalogRecipeDetailPage({
+        params: Promise.resolve({ id: BASELINE_CATALOG_RECIPES[0].id }),
+      }),
+    ).resolves.toBeTruthy();
+
+    getCatalogRecipeByIdMock.mockResolvedValue({
+      ok: false,
+      error: { code: "not_found", message: "Recipe not found." },
+    });
+    await expect(
+      CatalogRecipeDetailPage({
+        params: Promise.resolve({ id: "missing-id" }),
+      }),
+    ).rejects.toThrow("NEXT_NOT_FOUND");
   });
 });

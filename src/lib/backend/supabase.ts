@@ -6,23 +6,151 @@ import {
   signUpSchema,
 } from "@/lib/auth/validation";
 import type { AppBackend, BackendHealthStatus } from "@/lib/backend/port";
-import { BASELINE_CATALOG_RECIPES } from "@/lib/backend/seed";
 import type {
   BackendResult,
+  CatalogFacets,
+  CatalogPageResult,
+  CatalogQuery,
+  MealSlot,
+  NutritionPerServing,
   ProfileUpdateInput,
   Recipe,
+  RecipeIngredient,
+  RecipeInstruction,
+  RecipeSource,
   SignInInput,
   SignUpInput,
   SignUpResult,
   UserProfile,
   UserSession,
 } from "@/lib/domain/types";
+import {
+  CANONICAL_DIET_TAGS,
+  CANONICAL_INTOLERANCES,
+  isMealSlot,
+  MEAL_SLOTS,
+  normalizeCatalogQuery,
+  normalizeCatalogTag,
+  tokenizeSearchQuery,
+} from "@/lib/recipes/catalog";
 
 interface ProfileRow {
   id: string;
   display_name: string | null;
   avatar_url: string | null;
   dietary_preferences: string[] | null;
+}
+
+interface RecipeRow {
+  id: string;
+  owner_id: string | null;
+  source: RecipeSource;
+  is_public: boolean;
+  source_recipe_id: string | null;
+  author_name: string | null;
+  title: string;
+  summary: string | null;
+  cuisines: string[] | null;
+  meal_slots: string[] | null;
+  diet_tags: string[] | null;
+  intolerances: string[] | null;
+  servings: number;
+  prep_minutes: number | null;
+  image_url: string | null;
+  ingredients: RecipeIngredient[] | null;
+  instructions: RecipeInstruction[] | null;
+  nutrition_per_serving: NutritionPerServing | null;
+  is_favorite: boolean | null;
+  created_at: string;
+  updated_at: string;
+}
+
+interface RecipeFacetRow {
+  cuisines: string[] | null;
+  meal_slots: string[] | null;
+  diet_tags: string[] | null;
+  intolerances: string[] | null;
+}
+
+const RECIPE_SELECT_COLUMNS =
+  "id, owner_id, source, is_public, source_recipe_id, author_name, title, summary, cuisines, meal_slots, diet_tags, intolerances, servings, prep_minutes, image_url, ingredients, instructions, nutrition_per_serving, is_favorite, created_at, updated_at";
+
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function escapePostgresLike(value: string): string {
+  return value.replace(/[\\%_]/g, "\\$&");
+}
+
+function formatPostgresArrayLiteral(values: readonly string[]): string {
+  const escaped = values.map((v) => `"${v.replace(/["\\]/g, "")}"`);
+  return `{${escaped.join(",")}}`;
+}
+
+function mapRecipeRow(row: RecipeRow): Recipe {
+  const mealSlots = (row.meal_slots ?? []).filter((slot): slot is MealSlot =>
+    isMealSlot(slot),
+  );
+
+  return {
+    id: row.id,
+    ownerId: row.owner_id,
+    source: row.source,
+    isPublic: Boolean(row.is_public),
+    sourceRecipeId: row.source_recipe_id,
+    authorName: row.author_name,
+    title: row.title,
+    summary: row.summary ?? "",
+    cuisines: Array.isArray(row.cuisines) ? [...row.cuisines] : [],
+    mealSlots,
+    dietTags: Array.isArray(row.diet_tags) ? [...row.diet_tags] : [],
+    intolerances: Array.isArray(row.intolerances)
+      ? [...row.intolerances]
+      : [],
+    servings: row.servings,
+    prepMinutes: row.prep_minutes,
+    imageUrl: row.image_url,
+    ingredients: Array.isArray(row.ingredients)
+      ? row.ingredients.map((item) => ({ ...item }))
+      : [],
+    instructions: Array.isArray(row.instructions)
+      ? row.instructions.map((step) => ({ ...step }))
+      : [],
+    nutritionPerServing: row.nutrition_per_serving
+      ? { ...row.nutrition_per_serving }
+      : null,
+    isFavorite: Boolean(row.is_favorite),
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+function extractFacetsFromRows(rows: readonly RecipeFacetRow[]): CatalogFacets {
+  const diets = new Set<string>(CANONICAL_DIET_TAGS);
+  const intolerances = new Set<string>(CANONICAL_INTOLERANCES);
+  const cuisines = new Set<string>();
+
+  for (const row of rows) {
+    for (const diet of row.diet_tags ?? []) {
+      const normalized = normalizeCatalogTag(diet);
+      if (normalized) diets.add(normalized);
+    }
+    for (const intolerance of row.intolerances ?? []) {
+      const normalized = normalizeCatalogTag(intolerance);
+      if (normalized) intolerances.add(normalized);
+    }
+    for (const cuisine of row.cuisines ?? []) {
+      const trimmed = cuisine.trim();
+      if (trimmed) cuisines.add(trimmed);
+    }
+  }
+
+  return {
+    diets: Array.from(diets).sort((a, b) => a.localeCompare(b)),
+    intolerances: Array.from(intolerances).sort((a, b) => a.localeCompare(b)),
+    cuisines: Array.from(cuisines).sort((a, b) => a.localeCompare(b)),
+    mealSlots: [...MEAL_SLOTS],
+  };
 }
 
 function readMetadataString(
@@ -201,25 +329,42 @@ export function createSupabaseAppBackend(supabase: SupabaseClient): AppBackend {
       let timer: ReturnType<typeof setTimeout> | undefined;
       try {
         const result = await Promise.race([
-          supabase.from("profiles").select("id", { head: true, count: "exact" }),
-          new Promise<{ error: { message: string } }>((resolve) => {
-            timer = setTimeout(
-              () => resolve({ error: { message: "Health check timed out" } }),
-              2500,
-            );
-          }),
+          Promise.all([
+            supabase
+              .from("profiles")
+              .select("id", { head: true, count: "exact" }),
+            supabase
+              .from("recipes")
+              .select("id", { head: true, count: "exact" })
+              .eq("is_public", true),
+          ]).then(([profilesRes, recipesRes]) => ({
+            error: profilesRes.error || recipesRes.error,
+            catalogCount: recipesRes.count ?? 0,
+          })),
+          new Promise<{ error: { message: string }; catalogCount: number }>(
+            (resolve) => {
+              timer = setTimeout(
+                () =>
+                  resolve({
+                    error: { message: "Health check timed out" },
+                    catalogCount: 0,
+                  }),
+                2500,
+              );
+            },
+          ),
         ]);
 
         return {
           status: result.error ? "degraded" : "ready",
           adapter: "supabase",
-          catalogCount: BASELINE_CATALOG_RECIPES.length,
+          catalogCount: result.catalogCount,
         };
       } catch {
         return {
           status: "degraded",
           adapter: "supabase",
-          catalogCount: BASELINE_CATALOG_RECIPES.length,
+          catalogCount: 0,
         };
       } finally {
         if (timer) clearTimeout(timer);
@@ -485,7 +630,197 @@ export function createSupabaseAppBackend(supabase: SupabaseClient): AppBackend {
     },
 
     async listCatalogRecipes(): Promise<Recipe[]> {
-      return structuredClone(BASELINE_CATALOG_RECIPES);
+      const { data, error } = await supabase
+        .from("recipes")
+        .select(RECIPE_SELECT_COLUMNS)
+        .eq("is_public", true)
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: true });
+
+      if (error || !data) {
+        return [];
+      }
+
+      return (data as RecipeRow[]).map(mapRecipeRow);
+    },
+
+    async queryCatalogRecipes(
+      query?: CatalogQuery,
+    ): Promise<BackendResult<CatalogPageResult>> {
+      const normalized = normalizeCatalogQuery(query);
+
+      const { data: facetData, error: facetError } = await supabase
+        .from("recipes")
+        .select("cuisines, meal_slots, diet_tags, intolerances")
+        .eq("is_public", true);
+
+      if (facetError) {
+        return {
+          ok: false,
+          error: {
+            code: "backend_error",
+            message: facetError.message || "Unable to load Catalog facets.",
+          },
+        };
+      }
+
+      const facets = extractFacetsFromRows(
+        (facetData ?? []) as RecipeFacetRow[],
+      );
+
+      const cuisineByLower = new Map(
+        facets.cuisines.map((item) => [item.toLowerCase(), item]),
+      );
+      const resolvedCuisines = normalized.cuisines
+        .map((c) => cuisineByLower.get(c.toLowerCase()))
+        .filter((c): c is string => Boolean(c));
+
+      if (normalized.cuisines.length > 0 && resolvedCuisines.length === 0) {
+        return {
+          ok: true,
+          data: {
+            items: [],
+            totalCount: 0,
+            page: 1,
+            pageSize: normalized.pageSize,
+            totalPages: 0,
+            facets,
+          },
+        };
+      }
+
+      const buildFilteredPageQuery = (pageNumber: number) => {
+        let q = supabase
+          .from("recipes")
+          .select(RECIPE_SELECT_COLUMNS, { count: "exact" })
+          .eq("is_public", true);
+
+        for (const token of tokenizeSearchQuery(normalized.query)) {
+          q = q.ilike("search_text", `%${escapePostgresLike(token)}%`);
+        }
+
+        if (normalized.diets.length > 0) {
+          q = q.contains("diet_tags", normalized.diets);
+        }
+
+        if (normalized.intolerances.length > 0) {
+          q = q.not(
+            "intolerances",
+            "ov",
+            formatPostgresArrayLiteral(normalized.intolerances),
+          );
+        }
+
+        if (resolvedCuisines.length > 0) {
+          q = q.overlaps("cuisines", resolvedCuisines);
+        }
+
+        if (normalized.mealSlots.length > 0) {
+          q = q.overlaps("meal_slots", normalized.mealSlots);
+        }
+
+        const start = (pageNumber - 1) * normalized.pageSize;
+        const end = start + normalized.pageSize - 1;
+
+        return q
+          .order("created_at", { ascending: false })
+          .order("id", { ascending: true })
+          .range(start, end);
+      };
+
+      const initialResult = await buildFilteredPageQuery(normalized.page);
+      if (initialResult.error) {
+        return {
+          ok: false,
+          error: {
+            code: "backend_error",
+            message:
+              initialResult.error.message || "Unable to query Catalog recipes.",
+          },
+        };
+      }
+
+      const totalCount = initialResult.count ?? 0;
+      const totalPages =
+        totalCount === 0 ? 0 : Math.ceil(totalCount / normalized.pageSize);
+      const effectivePage =
+        totalPages === 0 ? 1 : Math.min(totalPages, normalized.page);
+
+      let rows = (initialResult.data ?? []) as RecipeRow[];
+      if (totalPages > 0 && effectivePage !== normalized.page) {
+        const clampedResult = await buildFilteredPageQuery(effectivePage);
+        if (clampedResult.error) {
+          return {
+            ok: false,
+            error: {
+              code: "backend_error",
+              message:
+                clampedResult.error.message ||
+                "Unable to query Catalog recipes.",
+            },
+          };
+        }
+        rows = (clampedResult.data ?? []) as RecipeRow[];
+      }
+
+      return {
+        ok: true,
+        data: {
+          items: rows.map(mapRecipeRow),
+          totalCount,
+          page: effectivePage,
+          pageSize: normalized.pageSize,
+          totalPages,
+          facets,
+        },
+      };
+    },
+
+    async getCatalogRecipeById(
+      recipeId: string,
+    ): Promise<BackendResult<Recipe>> {
+      const trimmedId = recipeId.trim();
+      if (!UUID_PATTERN.test(trimmedId)) {
+        return {
+          ok: false,
+          error: {
+            code: "not_found",
+            message: "Recipe not found.",
+          },
+        };
+      }
+
+      const { data, error } = await supabase
+        .from("recipes")
+        .select(RECIPE_SELECT_COLUMNS)
+        .eq("id", trimmedId)
+        .eq("is_public", true)
+        .maybeSingle<RecipeRow>();
+
+      if (error) {
+        return {
+          ok: false,
+          error: {
+            code: "backend_error",
+            message: error.message || "Unable to load recipe details.",
+          },
+        };
+      }
+
+      if (!data) {
+        return {
+          ok: false,
+          error: {
+            code: "not_found",
+            message: "Recipe not found.",
+          },
+        };
+      }
+
+      return {
+        ok: true,
+        data: mapRecipeRow(data),
+      };
     },
   };
 }

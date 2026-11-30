@@ -381,4 +381,101 @@ describe("AppBackend (in-memory adapter)", () => {
       },
     });
   });
+
+  it("queries public Catalog with combined filters and pagination while keeping private recipes hidden", async () => {
+    const backend = createInMemoryAppBackend({
+      session: {
+        user: {
+          id: "user-1",
+          email: "ada@example.com",
+          displayName: "Chef Ada",
+          avatarUrl: null,
+          dietaryPreferences: [],
+        },
+      },
+      recipes: [
+        makeRecipe({
+          id: "pub-oats",
+          title: "Berry Oats",
+          cuisines: ["American"],
+          mealSlots: ["breakfast"],
+          dietTags: ["vegetarian"],
+          intolerances: ["dairy"],
+          createdAt: "2026-11-15T00:00:00.000Z",
+        }),
+        makeRecipe({
+          id: "pub-soup",
+          title: "Tuscan Bean Soup",
+          cuisines: ["Italian"],
+          mealSlots: ["lunch", "dinner"],
+          dietTags: ["vegan", "gluten-free"],
+          intolerances: [],
+          createdAt: "2026-11-14T00:00:00.000Z",
+        }),
+        makeRecipe({
+          id: "pub-bowl",
+          title: "Chickpea Tahini Bowl",
+          cuisines: ["Mediterranean"],
+          mealSlots: ["lunch"],
+          dietTags: ["vegan", "gluten-free"],
+          intolerances: ["sesame"],
+          createdAt: "2026-11-13T00:00:00.000Z",
+        }),
+        makeRecipe({
+          id: "priv-owned",
+          ownerId: "user-1",
+          source: "custom",
+          isPublic: false,
+          title: "Ada Secret Pasta",
+          cuisines: ["Italian"],
+          mealSlots: ["dinner"],
+          dietTags: ["vegetarian"],
+          intolerances: ["gluten"],
+          createdAt: "2026-11-16T00:00:00.000Z",
+        }),
+      ],
+    });
+
+    const filtered = await backend.queryCatalogRecipes({
+      diets: ["vegan", "gluten-free"],
+      intolerances: ["sesame"],
+      mealSlots: ["lunch"],
+      page: 1,
+      pageSize: 2,
+    });
+    expect(filtered.ok).toBe(true);
+    if (!filtered.ok) return;
+    expect(filtered.data.items.map((r) => r.id)).toEqual(["pub-soup"]);
+    expect(filtered.data.totalCount).toBe(1);
+
+    const paged = await backend.queryCatalogRecipes({ page: 2, pageSize: 2 });
+    expect(paged.ok).toBe(true);
+    if (!paged.ok) return;
+    expect(paged.data.items.map((r) => r.id)).toEqual(["pub-bowl"]);
+    expect(paged.data.totalPages).toBe(2);
+
+    // Public detail succeeds and returns an isolated copy
+    const publicDetail = await backend.getCatalogRecipeById("pub-soup");
+    expect(publicDetail.ok).toBe(true);
+    if (!publicDetail.ok) return;
+    expect(publicDetail.data.title).toBe("Tuscan Bean Soup");
+    publicDetail.data.title = "Mutated";
+    const refetchedDetail = await backend.getCatalogRecipeById("pub-soup");
+    expect(refetchedDetail.ok && refetchedDetail.data.title).toBe(
+      "Tuscan Bean Soup",
+    );
+
+    // Private and unknown recipes are never exposed on the public Catalog detail seam
+    const privateDetail = await backend.getCatalogRecipeById("priv-owned");
+    expect(privateDetail).toMatchObject({
+      ok: false,
+      error: { code: "not_found" },
+    });
+
+    const missingDetail = await backend.getCatalogRecipeById("does-not-exist");
+    expect(missingDetail).toMatchObject({
+      ok: false,
+      error: { code: "not_found" },
+    });
+  });
 });

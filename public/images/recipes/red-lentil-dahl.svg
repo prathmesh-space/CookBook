@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" width="800" height="500" role="img" aria-label="Red Lentil Coconut Dahl">
+  <rect width="800" height="500" fill="#fffbeb"/>
+  <circle cx="110" cy="90" r="95" fill="#f59e0b" opacity="0.1"/>
+  <circle cx="710" cy="410" r="120" fill="#f59e0b" opacity="0.1"/>
+  
+      <circle cx="400" cy="205" r="118" fill="#ffffff" stroke="#f59e0b" stroke-width="6" opacity="0.95"/>
+      <circle cx="400" cy="205" r="88" fill="#fffbeb"/>
+      <circle cx="372" cy="188" r="24" fill="#f59e0b" opacity="0.75"/>
+      <circle cx="428" cy="194" r="20" fill="#78350f" opacity="0.45"/>
+      <circle cx="398" cy="228" r="26" fill="#f59e0b" opacity="0.55"/>
+    
+  <rect x="56" y="374" width="688" height="86" rx="16" fill="#ffffff" fill-opacity="0.92"/>
+  <text x="84" y="408" font-family="system-ui, -apple-system, sans-serif" font-size="16" font-weight="600" fill="#f59e0b" letter-spacing="1.2">DINNER · INDIAN</text>
+  <text x="84" y="442" font-family="system-ui, -apple-system, sans-serif" font-size="26" font-weight="700" fill="#78350f">Red Lentil Coconut Dahl</text>
+</svg>

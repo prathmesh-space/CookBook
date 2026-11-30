@@ -1,0 +1,157 @@
+import { expect, test } from "@playwright/test";
+
+function uniqueEmail(prefix: string): string {
+  const rand = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  return `${prefix}-${rand}@example.com`;
+}
+
+test.describe("Public Catalog discovery and Recipe detail view", () => {
+  test("allows anonymous visitors to paginate, filter, search, and inspect/scale Recipe details on desktop and mobile", async ({
+    page,
+  }) => {
+    const pageErrors: string[] = [];
+    const errors: string[] = [];
+    page.on("pageerror", (err) => {
+      pageErrors.push(err.message);
+      errors.push(err.message);
+    });
+    page.on("console", (msg) => {
+      if (msg.type() === "error") {
+        errors.push(msg.text());
+      }
+    });
+
+    await page.goto("/catalog");
+
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Catalog" }),
+    ).toBeVisible();
+    await expect(page.getByText(/Showing 1–6 of 15 Recipes/i)).toBeVisible();
+    await expect(page.getByText("Berry Overnight Oats")).toBeVisible();
+
+    const hasHorizontalOverflow = await page.evaluate(
+      () => document.documentElement.scrollWidth > window.innerWidth,
+    );
+    expect(hasHorizontalOverflow).toBe(false);
+
+    // Pagination moves cleanly to page 2
+    await page.getByRole("button", { name: /^next$/i }).click();
+    await expect(page).toHaveURL(/\/catalog\?page=2$/);
+    await expect(page.getByText(/Showing 7–12 of 15 Recipes/i)).toBeVisible();
+    await expect(page.getByText("Tuscan White Bean & Kale Soup")).toBeVisible();
+
+    // Combine keyword search with diet, intolerance exclusion, cuisine, and Meal Slot filters
+    await page.getByRole("checkbox", { name: /^dinner$/i }).click();
+    await page.getByRole("checkbox", { name: /^vegan$/i }).click();
+    await page.getByRole("checkbox", { name: /^dairy$/i }).click();
+    await page.getByLabel(/^cuisine$/i).selectOption("Indian");
+    await page.getByLabel(/search catalog/i).fill("lentil");
+    await page.getByRole("button", { name: /^search$/i }).click();
+
+    await expect(
+      page.getByText("Spiced Red Lentil Coconut Dahl"),
+    ).toBeVisible();
+    await expect(page.getByText(/Showing 1–1 of 1 Recipes/i)).toBeVisible();
+
+    // Reloading preserves exact SSR filtered state from URL
+    await page.reload();
+    await expect(
+      page.getByText("Spiced Red Lentil Coconut Dahl"),
+    ).toBeVisible();
+
+    // Empty state + Reset filters restores Catalog
+    await page.getByLabel(/search catalog/i).fill("nonexistent-xyz-dish");
+    await page.getByRole("button", { name: /^search$/i }).click();
+    await expect(
+      page.getByText(/no catalog recipes match your current filters/i),
+    ).toBeVisible();
+
+    await page.getByRole("button", { name: /reset filters/i }).click();
+    await expect(page.getByText("Berry Overnight Oats")).toBeVisible();
+
+    // Open Recipe detail view and verify cover photo, metadata, scaling, checkboxes, steps, and nutrition
+    await page.getByRole("link", { name: "Berry Overnight Oats" }).click();
+    await expect(page).toHaveURL(
+      /\/catalog\/10000000-0000-4000-8000-000000000001$/,
+    );
+
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Berry Overnight Oats" }),
+    ).toBeVisible();
+
+    const coverImage = page.getByRole("img", { name: "Berry Overnight Oats" });
+    await expect(coverImage).toBeVisible();
+    const imageLoaded = await coverImage.evaluate(
+      (el: HTMLImageElement) => el.complete && el.naturalWidth > 0,
+    );
+    expect(imageLoaded).toBe(true);
+
+    await expect(page.getByText(/10 min prep/i)).toBeVisible();
+    await expect(page.getByText("American", { exact: true })).toBeVisible();
+    await expect(page.getByText("Breakfast", { exact: true })).toBeVisible();
+    await expect(page.getByText(/290 kcal/i)).toBeVisible();
+    await expect(
+      page.getByText(/Chill overnight for at least 6 hours/i),
+    ).toBeVisible();
+
+    // Scale servings from 2 -> 4
+    await page.getByRole("button", { name: /increase servings/i }).click();
+    await page.getByRole("button", { name: /increase servings/i }).click();
+    await expect(page.getByLabel(/^servings$/i)).toHaveValue("4");
+    await expect(page.getByText(/2 cup rolled oats/i)).toBeVisible();
+    await expect(page.getByText(/1\.5 cup plain yogurt/i)).toBeVisible();
+
+    // Check an ingredient
+    const oatsCheckbox = page.getByRole("checkbox", { name: /rolled oats/i });
+    await oatsCheckbox.check();
+    await expect(oatsCheckbox).toBeChecked();
+    await expect(page.getByText(/1 of 5 checked/i)).toBeVisible();
+
+    const detailOverflow = await page.evaluate(
+      () => document.documentElement.scrollWidth > window.innerWidth,
+    );
+    expect(detailOverflow).toBe(false);
+
+    expect(errors).toEqual([]);
+
+    // Unknown Recipe ID returns clean 404 state
+    const notFoundResponse = await page.goto("/catalog/non-existent-recipe");
+    expect(notFoundResponse?.status()).toBe(404);
+    await expect(
+      page.getByRole("heading", { level: 1, name: /recipe not found/i }),
+    ).toBeVisible();
+
+    expect(pageErrors).toEqual([]);
+  });
+
+  test("allows signed-in users to browse Catalog and inspect Recipe details with active session", async ({
+    page,
+  }) => {
+    const email = uniqueEmail("catalog-user");
+
+    await page.goto("/signup");
+    await page.getByLabel(/display name/i).fill("Chef Catalog");
+    await page.getByLabel(/email/i).fill(email);
+    await page.getByLabel(/password/i).fill("password-123");
+    await page.getByRole("button", { name: /create account/i }).click();
+    await expect(page).toHaveURL(/\/$/);
+    await expect(page.getByRole("link", { name: "Chef Catalog" })).toBeVisible();
+
+    await page.goto("/catalog");
+    await expect(page.getByRole("link", { name: "Chef Catalog" })).toBeVisible();
+    await expect(
+      page.getByText("Mediterranean Chickpea Herb Bowl"),
+    ).toBeVisible();
+
+    await page
+      .getByRole("link", { name: "Mediterranean Chickpea Herb Bowl" })
+      .click();
+    await expect(
+      page.getByRole("heading", {
+        level: 1,
+        name: "Mediterranean Chickpea Herb Bowl",
+      }),
+    ).toBeVisible();
+    await expect(page.getByRole("link", { name: "Chef Catalog" })).toBeVisible();
+  });
+});

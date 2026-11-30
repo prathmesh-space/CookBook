@@ -12,14 +12,16 @@ import {
 import { isPersonalWorkspacePath } from "@/lib/auth/routes";
 import { getServerSession } from "@/lib/auth/session";
 import { getAppBackend } from "@/lib/backend";
+import { MEAL_SLOT_LABELS } from "@/lib/recipes/catalog";
 import { WORKSPACE_SECTIONS } from "@/lib/navigation";
 
 export default async function HomePage() {
   const backend = getAppBackend();
-  const [session, catalogRecipes] = await Promise.all([
+  const [session, catalogResult] = await Promise.all([
     getServerSession(),
-    backend.listCatalogRecipes(),
+    backend.queryCatalogRecipes({ page: 1, pageSize: 3 }),
   ]);
+  const previewRecipes = catalogResult.ok ? catalogResult.data.items : [];
 
   return (
     <div className="space-y-12">
@@ -114,13 +116,16 @@ export default async function HomePage() {
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {catalogRecipes.map((recipe) => (
-            <Card key={recipe.id}>
+          {previewRecipes.map((recipe) => (
+            <Card
+              key={recipe.id}
+              className="relative transition-shadow hover:shadow-sm"
+            >
               <CardHeader>
                 <div className="flex flex-wrap items-center gap-2">
                   {recipe.mealSlots.map((slot) => (
                     <Badge key={slot} variant="secondary">
-                      {slot}
+                      {MEAL_SLOT_LABELS[slot]}
                     </Badge>
                   ))}
                   {recipe.prepMinutes !== null && (
@@ -130,7 +135,14 @@ export default async function HomePage() {
                     </span>
                   )}
                 </div>
-                <CardTitle className="pt-1">{recipe.title}</CardTitle>
+                <CardTitle className="pt-1">
+                  <Link
+                    href={`/catalog/${recipe.id}`}
+                    className="after:absolute after:inset-0 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    {recipe.title}
+                  </Link>
+                </CardTitle>
                 <CardDescription>{recipe.summary}</CardDescription>
               </CardHeader>
             </Card>

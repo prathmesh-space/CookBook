@@ -1,6 +1,12 @@
 import type { SupabaseClient, User } from "@supabase/supabase-js";
 import { describe, expect, it } from "vitest";
 import { createSupabaseAppBackend } from "@/lib/backend/supabase";
+import type {
+  NutritionPerServing,
+  RecipeIngredient,
+  RecipeInstruction,
+  RecipeSource,
+} from "@/lib/domain/types";
 
 interface ProfileRow {
   id: string;
@@ -9,16 +15,224 @@ interface ProfileRow {
   dietary_preferences: string[];
 }
 
+interface RecipeRow {
+  id: string;
+  owner_id: string | null;
+  source: RecipeSource;
+  is_public: boolean;
+  source_recipe_id: string | null;
+  author_name: string | null;
+  title: string;
+  summary: string;
+  cuisines: string[];
+  meal_slots: string[];
+  diet_tags: string[];
+  intolerances: string[];
+  servings: number;
+  prep_minutes: number | null;
+  image_url: string | null;
+  ingredients: RecipeIngredient[];
+  instructions: RecipeInstruction[];
+  nutrition_per_serving: NutritionPerServing | null;
+  is_favorite: boolean;
+  search_text?: string;
+  created_at: string;
+  updated_at: string;
+}
+
+function makeRecipeRow(overrides: Partial<RecipeRow> = {}): RecipeRow {
+  const title = overrides.title ?? "Curated Oats";
+  const summary = overrides.summary ?? "Simple oats";
+  const ingredients = overrides.ingredients ?? [
+    { name: "rolled oats", amount: 1, unit: "cup" },
+  ];
+  const cuisines = overrides.cuisines ?? ["American"];
+  const dietTags = overrides.diet_tags ?? ["vegetarian"];
+
+  return {
+    id: "10000000-0000-4000-8000-000000000001",
+    owner_id: null,
+    source: "curated",
+    is_public: true,
+    source_recipe_id: null,
+    author_name: "CookBook Test Kitchen",
+    title,
+    summary,
+    cuisines,
+    meal_slots: ["breakfast"],
+    diet_tags: dietTags,
+    intolerances: [],
+    servings: 2,
+    prep_minutes: 10,
+    image_url: "/images/recipes/berry-overnight-oats.svg",
+    ingredients,
+    instructions: [{ stepNumber: 1, text: "Mix and serve." }],
+    nutrition_per_serving: {
+      calories: 250,
+      proteinG: 10,
+      carbsG: 35,
+      fatG: 7,
+      sugarG: 4,
+      source: "estimated",
+    },
+    is_favorite: false,
+    created_at: "2026-11-10T00:00:00.000Z",
+    updated_at: "2026-11-10T00:00:00.000Z",
+    ...overrides,
+    search_text:
+      overrides.search_text ??
+      [
+        title,
+        summary,
+        overrides.author_name ?? "CookBook Test Kitchen",
+        ...cuisines,
+        ...dietTags,
+        ...ingredients.map((i) => i.name),
+      ]
+        .join(" ")
+        .toLowerCase(),
+  };
+}
+
+function parsePgArrayLiteral(literal: string): string[] {
+  const inner = literal.trim().replace(/^\{|\}$/g, "");
+  if (!inner) return [];
+  return inner
+    .split(",")
+    .map((item) => item.trim().replace(/^"|"$/g, ""))
+    .filter(Boolean);
+}
+
 function createFakeSupabaseClient(initial: {
   user?: User | null;
   profiles?: ProfileRow[];
+  recipes?: RecipeRow[];
   healthError?: { message: string } | null;
   profileReadError?: { message: string } | null;
+  recipeQueryError?: { message: string } | null;
 } = {}) {
   let currentUser: User | null = initial.user ?? null;
   const profiles = new Map<string, ProfileRow>();
   for (const row of initial.profiles ?? []) {
     profiles.set(row.id, structuredClone(row));
+  }
+  const recipes: RecipeRow[] = (initial.recipes ?? []).map((row) =>
+    structuredClone(row),
+  );
+
+  function createRecipesQuery(cols?: string, opts?: { head?: boolean; count?: string }) {
+    const predicates: Array<(row: RecipeRow) => boolean> = [];
+    const orders: Array<{ column: keyof RecipeRow; ascending: boolean }> = [];
+    let rangeBounds: { from: number; to: number } | null = null;
+
+    const executeList = () => {
+      if (opts?.head && initial.healthError) {
+        return { data: null, error: initial.healthError, count: null };
+      }
+      if (!opts?.head && initial.recipeQueryError) {
+        return { data: null, error: initial.recipeQueryError, count: null };
+      }
+
+      // Simulate RLS visibility + predicates
+      let matched = recipes.filter(
+        (row) => row.is_public || (currentUser && row.owner_id === currentUser.id),
+      );
+      matched = matched.filter((row) => predicates.every((fn) => fn(row)));
+
+      if (orders.length > 0) {
+        matched.sort((a, b) => {
+          for (const ord of orders) {
+            const va = String(a[ord.column] ?? "");
+            const vb = String(b[ord.column] ?? "");
+            const cmp = va.localeCompare(vb);
+            if (cmp !== 0) return ord.ascending ? cmp : -cmp;
+          }
+          return 0;
+        });
+      }
+
+      const totalCount = matched.length;
+      if (opts?.head) {
+        return { data: null, error: null, count: totalCount };
+      }
+
+      const sliced = rangeBounds
+        ? matched.slice(rangeBounds.from, rangeBounds.to + 1)
+        : matched;
+
+      return {
+        data: structuredClone(sliced),
+        error: null,
+        count: opts?.count === "exact" ? totalCount : null,
+      };
+    };
+
+    const builder = {
+      eq(col: keyof RecipeRow, val: unknown) {
+        predicates.push((row) => row[col] === val);
+        return builder;
+      },
+      contains(col: keyof RecipeRow, vals: string[]) {
+        predicates.push((row) => {
+          const arr = Array.isArray(row[col]) ? (row[col] as string[]) : [];
+          return vals.every((v) => arr.includes(v));
+        });
+        return builder;
+      },
+      overlaps(col: keyof RecipeRow, vals: string[]) {
+        predicates.push((row) => {
+          const arr = Array.isArray(row[col]) ? (row[col] as string[]) : [];
+          return vals.some((v) => arr.includes(v));
+        });
+        return builder;
+      },
+      not(col: keyof RecipeRow, op: string, rawVal: string) {
+        if (op === "ov") {
+          const excluded = parsePgArrayLiteral(rawVal);
+          predicates.push((row) => {
+            const arr = Array.isArray(row[col]) ? (row[col] as string[]) : [];
+            return !arr.some((v) => excluded.includes(v));
+          });
+        }
+        return builder;
+      },
+      ilike(col: keyof RecipeRow, pattern: string) {
+        const needle = pattern
+          .replace(/^%|%$/g, "")
+          .replace(/\\([%_\\])/g, "$1")
+          .toLowerCase();
+        predicates.push((row) =>
+          String(row[col] ?? "")
+            .toLowerCase()
+            .includes(needle),
+        );
+        return builder;
+      },
+      order(column: keyof RecipeRow, options?: { ascending?: boolean }) {
+        orders.push({ column, ascending: options?.ascending ?? true });
+        return builder;
+      },
+      range(from: number, to: number) {
+        rangeBounds = { from, to };
+        return builder;
+      },
+      async maybeSingle() {
+        const result = executeList();
+        if (result.error) {
+          return { data: null, error: result.error };
+        }
+        const first = result.data?.[0] ?? null;
+        return { data: first, error: null };
+      },
+      then<TResult1 = ReturnType<typeof executeList>>(
+        onfulfilled?: ((value: ReturnType<typeof executeList>) => TResult1 | PromiseLike<TResult1>) | null,
+      ) {
+        return Promise.resolve(executeList()).then(onfulfilled);
+      },
+    };
+
+    void cols;
+    return builder;
   }
 
   const fakeClient = {
@@ -134,6 +348,13 @@ function createFakeSupabaseClient(initial: {
       },
     },
     from(table: string) {
+      if (table === "recipes") {
+        return {
+          select(cols?: string, opts?: { head?: boolean; count?: string }) {
+            return createRecipesQuery(cols, opts);
+          },
+        };
+      }
       if (table !== "profiles") {
         throw new Error(`Unexpected table ${table}`);
       }
@@ -356,6 +577,117 @@ describe("SupabaseAppBackend", () => {
       error: {
         code: "backend_error",
         message: "permission denied for table profiles",
+      },
+    });
+  });
+
+  it("queries public Catalog recipes with filters and pagination while hiding private recipes", async () => {
+    const publicSoup = makeRecipeRow({
+      id: "10000000-0000-4000-8000-000000000010",
+      title: "Tuscan White Bean Soup",
+      summary: "Cannellini beans and kale",
+      cuisines: ["Italian"],
+      meal_slots: ["lunch", "dinner"],
+      diet_tags: ["vegan", "gluten-free"],
+      intolerances: [],
+      created_at: "2026-11-14T00:00:00.000Z",
+    });
+    const publicBowl = makeRecipeRow({
+      id: "10000000-0000-4000-8000-000000000011",
+      title: "Mediterranean Chickpea Bowl",
+      summary: "Chickpeas and sesame tahini",
+      cuisines: ["Mediterranean"],
+      meal_slots: ["lunch"],
+      diet_tags: ["vegan", "gluten-free"],
+      intolerances: ["sesame"],
+      created_at: "2026-11-15T00:00:00.000Z",
+    });
+    const privateDraft = makeRecipeRow({
+      id: "10000000-0000-4000-8000-000000000012",
+      owner_id: "supa-user-1",
+      source: "custom",
+      is_public: false,
+      title: "Private Family Pasta",
+      cuisines: ["Italian"],
+      meal_slots: ["dinner"],
+      diet_tags: ["vegetarian"],
+      intolerances: ["gluten"],
+      created_at: "2026-11-16T00:00:00.000Z",
+    });
+
+    const { client } = createFakeSupabaseClient({
+      user: {
+        id: "supa-user-1",
+        email: "ada@example.com",
+      } as unknown as User,
+      recipes: [publicSoup, publicBowl, privateDraft],
+    });
+    const backend = createSupabaseAppBackend(client);
+
+    const queried = await backend.queryCatalogRecipes({
+      query: "beans",
+      diets: ["vegan", "gluten-free"],
+      intolerances: ["sesame"],
+      cuisines: ["italian"],
+      mealSlots: ["lunch"],
+      page: 1,
+      pageSize: 6,
+    });
+    expect(queried.ok).toBe(true);
+    if (!queried.ok) return;
+    expect(queried.data.items.map((r) => r.id)).toEqual([publicSoup.id]);
+    expect(queried.data.totalCount).toBe(1);
+
+    // Out-of-range page clamps to last page
+    const outOfRange = await backend.queryCatalogRecipes({
+      page: 5,
+      pageSize: 1,
+    });
+    expect(outOfRange.ok).toBe(true);
+    if (!outOfRange.ok) return;
+    expect(outOfRange.data.page).toBe(2);
+    expect(outOfRange.data.totalPages).toBe(2);
+    expect(outOfRange.data.items.map((r) => r.id)).toEqual([publicSoup.id]);
+
+    // Single public detail succeeds; private or invalid UUIDs return not_found
+    const detail = await backend.getCatalogRecipeById(publicBowl.id);
+    expect(detail.ok).toBe(true);
+    if (!detail.ok) return;
+    expect(detail.data.title).toBe("Mediterranean Chickpea Bowl");
+
+    expect(await backend.getCatalogRecipeById(privateDraft.id)).toMatchObject({
+      ok: false,
+      error: { code: "not_found" },
+    });
+    expect(await backend.getCatalogRecipeById("not-a-uuid")).toMatchObject({
+      ok: false,
+      error: { code: "not_found" },
+    });
+  });
+
+  it("propagates database errors when Catalog queries fail", async () => {
+    const { client } = createFakeSupabaseClient({
+      recipeQueryError: { message: "relation public.recipes does not exist" },
+    });
+    const backend = createSupabaseAppBackend(client);
+
+    const queryErr = await backend.queryCatalogRecipes();
+    expect(queryErr).toMatchObject({
+      ok: false,
+      error: {
+        code: "backend_error",
+        message: "relation public.recipes does not exist",
+      },
+    });
+
+    const detailErr = await backend.getCatalogRecipeById(
+      "10000000-0000-4000-8000-000000000010",
+    );
+    expect(detailErr).toMatchObject({
+      ok: false,
+      error: {
+        code: "backend_error",
+        message: "relation public.recipes does not exist",
       },
     });
   });

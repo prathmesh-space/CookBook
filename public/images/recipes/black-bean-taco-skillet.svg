@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" width="800" height="500" role="img" aria-label="Black Bean Taco Skillet">
+  <rect width="800" height="500" fill="#fef2f2"/>
+  <circle cx="110" cy="90" r="95" fill="#ef4444" opacity="0.1"/>
+  <circle cx="710" cy="410" r="120" fill="#ef4444" opacity="0.1"/>
+  
+      <rect x="495" y="195" width="95" height="20" rx="10" fill="#7f1d1d" opacity="0.8"/>
+      <circle cx="385" cy="205" r="112" fill="#7f1d1d" opacity="0.9"/>
+      <circle cx="385" cy="205" r="90" fill="#fef2f2"/>
+      <circle cx="358" cy="186" r="20" fill="#ef4444" opacity="0.8"/>
+      <circle cx="412" cy="200" r="22" fill="#ef4444" opacity="0.6"/>
+      <circle cx="380" cy="230" r="18" fill="#7f1d1d" opacity="0.45"/>
+    
+  <rect x="56" y="374" width="688" height="86" rx="16" fill="#ffffff" fill-opacity="0.92"/>
+  <text x="84" y="408" font-family="system-ui, -apple-system, sans-serif" font-size="16" font-weight="600" fill="#ef4444" letter-spacing="1.2">DINNER · MEXICAN</text>
+  <text x="84" y="442" font-family="system-ui, -apple-system, sans-serif" font-size="26" font-weight="700" fill="#7f1d1d">Black Bean Taco Skillet</text>
+</svg>

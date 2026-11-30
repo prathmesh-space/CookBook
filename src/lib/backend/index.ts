@@ -141,6 +141,8 @@ export function getAppBackend(): AppBackend {
     getProfile: forwardMethod("getProfile"),
     updateProfile: forwardMethod("updateProfile"),
     listCatalogRecipes: forwardMethod("listCatalogRecipes"),
+    queryCatalogRecipes: forwardMethod("queryCatalogRecipes"),
+    getCatalogRecipeById: forwardMethod("getCatalogRecipeById"),
   };
 }
 

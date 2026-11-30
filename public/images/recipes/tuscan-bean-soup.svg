@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" width="800" height="500" role="img" aria-label="Tuscan White Bean Soup">
+  <rect width="800" height="500" fill="#fefce8"/>
+  <circle cx="110" cy="90" r="95" fill="#eab308" opacity="0.1"/>
+  <circle cx="710" cy="410" r="120" fill="#eab308" opacity="0.1"/>
+  
+      <circle cx="400" cy="205" r="118" fill="#ffffff" stroke="#eab308" stroke-width="6" opacity="0.95"/>
+      <circle cx="400" cy="205" r="88" fill="#fefce8"/>
+      <circle cx="372" cy="188" r="24" fill="#eab308" opacity="0.75"/>
+      <circle cx="428" cy="194" r="20" fill="#713f12" opacity="0.45"/>
+      <circle cx="398" cy="228" r="26" fill="#eab308" opacity="0.55"/>
+    
+  <rect x="56" y="374" width="688" height="86" rx="16" fill="#ffffff" fill-opacity="0.92"/>
+  <text x="84" y="408" font-family="system-ui, -apple-system, sans-serif" font-size="16" font-weight="600" fill="#eab308" letter-spacing="1.2">LUNCH · ITALIAN</text>
+  <text x="84" y="442" font-family="system-ui, -apple-system, sans-serif" font-size="26" font-weight="700" fill="#713f12">Tuscan White Bean Soup</text>
+</svg>

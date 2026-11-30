@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" width="800" height="500" role="img" aria-label="Yogurt Walnut Parfait">
+  <rect width="800" height="500" fill="#f5f3ff"/>
+  <circle cx="110" cy="90" r="95" fill="#8b5cf6" opacity="0.1"/>
+  <circle cx="710" cy="410" r="120" fill="#8b5cf6" opacity="0.1"/>
+  
+      <rect x="332" y="110" width="136" height="175" rx="28" fill="#ffffff" stroke="#8b5cf6" stroke-width="6"/>
+      <rect x="348" y="142" width="104" height="44" rx="12" fill="#f5f3ff"/>
+      <rect x="348" y="194" width="104" height="36" rx="12" fill="#8b5cf6" opacity="0.45"/>
+      <rect x="348" y="236" width="104" height="32" rx="12" fill="#4c1d95" opacity="0.2"/>
+    
+  <rect x="56" y="374" width="688" height="86" rx="16" fill="#ffffff" fill-opacity="0.92"/>
+  <text x="84" y="408" font-family="system-ui, -apple-system, sans-serif" font-size="16" font-weight="600" fill="#8b5cf6" letter-spacing="1.2">BREAKFAST · MEDITERRANEAN</text>
+  <text x="84" y="442" font-family="system-ui, -apple-system, sans-serif" font-size="26" font-weight="700" fill="#4c1d95">Yogurt Walnut Parfait</text>
+</svg>
