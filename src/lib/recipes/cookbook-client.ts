@@ -126,18 +126,41 @@ export function saveCatalogRecipeRequest(
   );
 }
 
-export function setCookbookFavoriteRequest(
+function patchCookbookRecipeRequest(
   recipeId: string,
-  isFavorite: boolean,
+  payload: Record<string, unknown>,
+  fallbackError: string,
 ): Promise<RecipeApiResult<{ recipe: Recipe }>> {
   return readRecipeApiJson<{ recipe: Recipe }>(
     `/api/cookbook/${encodeURIComponent(recipeId)}`,
     {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ isFavorite }),
+      body: JSON.stringify(payload),
     },
+    fallbackError,
+  );
+}
+
+export function setCookbookFavoriteRequest(
+  recipeId: string,
+  isFavorite: boolean,
+): Promise<RecipeApiResult<{ recipe: Recipe }>> {
+  return patchCookbookRecipeRequest(
+    recipeId,
+    { isFavorite },
     "Unable to update favorite status right now.",
+  );
+}
+
+export function setCookbookPublishedRequest(
+  recipeId: string,
+  isPublic: boolean,
+): Promise<RecipeApiResult<{ recipe: Recipe }>> {
+  return patchCookbookRecipeRequest(
+    recipeId,
+    { isPublic },
+    "Unable to update recipe publishing status right now.",
   );
 }
 

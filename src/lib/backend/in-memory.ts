@@ -29,7 +29,10 @@ import {
   validateRecipeImageUpload,
 } from "@/lib/recipes/authoring";
 import { queryCatalogRecipes as filterAndPaginateCatalog } from "@/lib/recipes/catalog";
-import { queryCookbookRecipes as filterAndCountCookbook } from "@/lib/recipes/cookbook";
+import {
+  getPublishForbiddenError,
+  queryCookbookRecipes as filterAndCountCookbook,
+} from "@/lib/recipes/cookbook";
 
 interface StoredAccount {
   profile: UserProfile;
@@ -692,6 +695,35 @@ export function createInMemoryAppBackend(
       return {
         ok: true,
         data: structuredClone(owned.data.recipe),
+      };
+    },
+
+    async setRecipePublished(
+      recipeId: string,
+      isPublic: boolean,
+    ): Promise<BackendResult<Recipe>> {
+      const owned = requireOwnedRecipe(
+        recipeId,
+        "publish recipes to the Catalog",
+      );
+      if (!owned.ok) return owned;
+
+      const { account, recipe } = owned.data;
+      const forbiddenError = getPublishForbiddenError(recipe.source);
+      if (forbiddenError) {
+        return { ok: false, error: forbiddenError };
+      }
+
+      const nextPublic = Boolean(isPublic);
+      recipe.isPublic = nextPublic;
+      if (nextPublic) {
+        recipe.authorName = account.profile.displayName;
+      }
+      recipe.updatedAt = new Date().toISOString();
+
+      return {
+        ok: true,
+        data: structuredClone(recipe),
       };
     },
 

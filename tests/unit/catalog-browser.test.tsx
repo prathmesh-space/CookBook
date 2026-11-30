@@ -311,4 +311,32 @@ describe("CatalogBrowser", () => {
     ).toHaveAttribute("aria-pressed", "false");
     expect(fetchSpy).toHaveBeenCalledTimes(2);
   });
+
+  it("displays Published Recipe badge and author attribution on Catalog cards even when nutrition is present", () => {
+    const publishedCommunity = {
+      ...BASELINE_CATALOG_RECIPES[0],
+      id: "community-ada-1",
+      ownerId: "user-ada",
+      source: "custom" as const,
+      isPublic: true,
+      authorName: "Chef Ada",
+      title: "Ada Herb Flatbread",
+      createdAt: "2026-11-30T00:00:00.000Z",
+    };
+    const initialResult = queryCatalogRecipes([publishedCommunity], {
+      page: 1,
+      pageSize: 6,
+    });
+
+    render(
+      <CatalogBrowser
+        initialResult={initialResult}
+        initialQuery={normalizeCatalogQuery({ page: 1, pageSize: 6 })}
+      />,
+    );
+
+    expect(screen.getByText("Published Recipe")).toBeInTheDocument();
+    expect(screen.getByText("By Chef Ada")).toBeInTheDocument();
+    expect(screen.getByText(/290 kcal \/ serving/i)).toBeInTheDocument();
+  });
 });

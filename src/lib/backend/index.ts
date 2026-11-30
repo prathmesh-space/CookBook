@@ -170,6 +170,7 @@ export function getAppBackend(): AppBackend {
     updateCookbookRecipe: forwardMethod("updateCookbookRecipe"),
     uploadRecipeImage: forwardMethod("uploadRecipeImage"),
     setRecipeFavorite: forwardMethod("setRecipeFavorite"),
+    setRecipePublished: forwardMethod("setRecipePublished"),
     deleteCookbookRecipe: forwardMethod("deleteCookbookRecipe"),
   };
 }

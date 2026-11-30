@@ -223,4 +223,86 @@ describe("CookbookBrowser", () => {
       "/login?next=%2Fcookbook",
     );
   });
+
+  it("toggles Publish/Unpublish on custom and AI cards while hiding publish controls for saved copies", async () => {
+    const user = userEvent.setup();
+    let recipes = makeCookbookFixtures();
+
+    vi.spyOn(globalThis, "fetch").mockImplementation((input, init) => {
+      const url = new URL(String(input), "http://localhost");
+      const method = init?.method ?? "GET";
+
+      if (method === "PATCH" && url.pathname.startsWith("/api/cookbook/")) {
+        const id = url.pathname.split("/").pop()!;
+        const body = JSON.parse(String(init?.body)) as { isPublic: boolean };
+        recipes = recipes.map((r) =>
+          r.id === id ? { ...r, isPublic: body.isPublic } : r,
+        );
+        const updated = recipes.find((r) => r.id === id)!;
+        return Promise.resolve(
+          new Response(JSON.stringify({ recipe: updated }), {
+            status: 200,
+            headers: { "content-type": "application/json" },
+          }),
+        );
+      }
+
+      return Promise.resolve(
+        new Response(JSON.stringify(queryCookbookRecipes(recipes)), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        }),
+      );
+    });
+
+    render(
+      <CookbookBrowser
+        initialResult={queryCookbookRecipes(recipes)}
+        initialQuery={normalizeCookbookQuery()}
+      />,
+    );
+
+    // Saved copy has no publish button
+    expect(
+      screen.queryByRole("button", { name: /publish berry overnight oats/i }),
+    ).not.toBeInTheDocument();
+
+    // Custom and AI recipes do have Publish buttons
+    const publishCustomBtn = screen.getByRole("button", {
+      name: /^publish ada chickpea herb bowl$/i,
+    });
+    expect(publishCustomBtn).toHaveAttribute("aria-pressed", "false");
+    expect(
+      screen.getByRole("button", {
+        name: /^publish ai ginger tofu stir-fry$/i,
+      }),
+    ).toBeInTheDocument();
+
+    await user.click(publishCustomBtn);
+
+    await waitFor(() => {
+      expect(screen.getByRole("status")).toHaveTextContent(
+        /published "ada chickpea herb bowl" to the public catalog/i,
+      );
+    });
+    expect(
+      screen.getByRole("button", {
+        name: /^unpublish ada chickpea herb bowl$/i,
+      }),
+    ).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByText("Published Recipe")).toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole("button", {
+        name: /^unpublish ada chickpea herb bowl$/i,
+      }),
+    );
+
+    await waitFor(() => {
+      expect(screen.getByRole("status")).toHaveTextContent(
+        /unpublished "ada chickpea herb bowl" from the public catalog/i,
+      );
+    });
+    expect(screen.queryByText("Published Recipe")).not.toBeInTheDocument();
+  });
 });

@@ -888,4 +888,164 @@ describe("AppBackend (in-memory adapter)", () => {
     ]);
     expect(updated.data.nutritionPerServing?.source).toBe("manual");
   });
+
+  it("publishes and unpublishes custom and AI Recipes with attribution while blocking non-owners and saved copies", async () => {
+    const { createInMemoryStore } = await import("@/lib/backend/in-memory");
+    const sharedStore = createInMemoryStore({
+      recipes: [
+        makeRecipe({
+          id: "curated-1",
+          ownerId: null,
+          source: "curated",
+          isPublic: true,
+          authorName: "CookBook Test Kitchen",
+          title: "Curated Baseline Oats",
+        }),
+        makeRecipe({
+          id: "ada-ai-1",
+          ownerId: "user-ada",
+          source: "ai",
+          isPublic: false,
+          authorName: null,
+          title: "Ada AI Ginger Noodles",
+          cuisines: ["Asian"],
+          mealSlots: ["dinner"],
+          dietTags: ["vegan"],
+        }),
+      ],
+    });
+
+    sharedStore.accountsById.set("user-ada", {
+      profile: {
+        id: "user-ada",
+        email: "ada@example.com",
+        displayName: "Chef Ada",
+        avatarUrl: null,
+        dietaryPreferences: [],
+      },
+      passwordHash: null,
+    });
+    sharedStore.accountsById.set("user-bob", {
+      profile: {
+        id: "user-bob",
+        email: "bob@example.com",
+        displayName: "Chef Bob",
+        avatarUrl: null,
+        dietaryPreferences: [],
+      },
+      passwordHash: null,
+    });
+    sharedStore.sessions.set("ada-token", "user-ada");
+    sharedStore.sessions.set("bob-token", "user-bob");
+
+    const guestBackend = createInMemoryAppBackend({ store: sharedStore });
+    const backendAda = createInMemoryAppBackend({
+      store: sharedStore,
+      getSessionToken: () => "ada-token",
+    });
+    const backendBob = createInMemoryAppBackend({
+      store: sharedStore,
+      getSessionToken: () => "bob-token",
+    });
+
+    // Guests cannot publish
+    expect(
+      await guestBackend.setRecipePublished("ada-ai-1", true),
+    ).toMatchObject({ ok: false, error: { code: "unauthorized" } });
+
+    const created = await backendAda.createCustomRecipe({
+      title: "Ada Herb Focaccia",
+      summary: "Crisp rosemary flatbread",
+      cuisines: ["Italian"],
+      mealSlots: ["dinner"],
+      dietTags: ["vegan"],
+      servings: 4,
+      ingredients: [{ name: "bread flour", amount: 500, unit: "g" }],
+      instructions: [{ text: "Bake until golden." }],
+    });
+    expect(created.ok).toBe(true);
+    if (!created.ok) return;
+
+    // Private recipes are hidden from public Catalog and unreachable by other users
+    expect(
+      await guestBackend.getCatalogRecipeById(created.data.id),
+    ).toMatchObject({ ok: false, error: { code: "not_found" } });
+    expect(
+      await backendBob.setRecipePublished(created.data.id, true),
+    ).toMatchObject({ ok: false, error: { code: "not_found" } });
+
+    // Ada publishes both her custom and AI recipes
+    const publishedCustom = await backendAda.setRecipePublished(
+      created.data.id,
+      true,
+    );
+    expect(publishedCustom.ok).toBe(true);
+    if (!publishedCustom.ok) return;
+    expect(publishedCustom.data.isPublic).toBe(true);
+    expect(publishedCustom.data.authorName).toBe("Chef Ada");
+
+    const publishedAi = await backendAda.setRecipePublished("ada-ai-1", true);
+    expect(publishedAi.ok).toBe(true);
+    if (!publishedAi.ok) return;
+    expect(publishedAi.data.isPublic).toBe(true);
+    expect(publishedAi.data.authorName).toBe("Chef Ada");
+
+    // Both appear in public Catalog search/filtering with attribution
+    const catalogSearch = await guestBackend.queryCatalogRecipes({
+      query: "Ada",
+      diets: ["vegan"],
+    });
+    expect(catalogSearch.ok).toBe(true);
+    if (!catalogSearch.ok) return;
+    expect(catalogSearch.data.items.map((r) => r.id)).toContain(created.data.id);
+    expect(catalogSearch.data.items.map((r) => r.id)).toContain("ada-ai-1");
+
+    // Bob cannot toggle Ada's published recipe or curated recipes
+    expect(
+      await backendBob.setRecipePublished(created.data.id, false),
+    ).toMatchObject({ ok: false, error: { code: "forbidden" } });
+    expect(
+      await backendBob.setRecipePublished("curated-1", false),
+    ).toMatchObject({ ok: false, error: { code: "forbidden" } });
+
+    // Bob saves Ada's Published Recipe as a snapshot copy, and cannot re-publish it
+    const bobSaved = await backendBob.saveRecipeToCookbook(created.data.id);
+    expect(bobSaved.ok).toBe(true);
+    if (!bobSaved.ok) return;
+    expect(bobSaved.data.source).toBe("saved_copy");
+    expect(bobSaved.data.isPublic).toBe(false);
+    expect(bobSaved.data.authorName).toBe("Chef Ada");
+
+    expect(
+      await backendBob.setRecipePublished(bobSaved.data.id, true),
+    ).toMatchObject({ ok: false, error: { code: "forbidden" } });
+
+    // Ada unpublishes her custom recipe: immediately gone from Catalog, preserved in Ada's Cookbook and Bob's snapshot
+    const unpublished = await backendAda.setRecipePublished(
+      created.data.id,
+      false,
+    );
+    expect(unpublished.ok && unpublished.data.isPublic).toBe(false);
+
+    expect(
+      await guestBackend.getCatalogRecipeById(created.data.id),
+    ).toMatchObject({ ok: false, error: { code: "not_found" } });
+    const afterUnpublishCatalog = await guestBackend.queryCatalogRecipes({
+      query: "Focaccia",
+    });
+    expect(
+      afterUnpublishCatalog.ok && afterUnpublishCatalog.data.items,
+    ).toEqual([]);
+
+    const adaCookbook = await backendAda.getCookbookRecipeById(created.data.id);
+    expect(adaCookbook.ok && adaCookbook.data.isPublic).toBe(false);
+
+    const bobCopyAfterUnpublish = await backendBob.getCookbookRecipeById(
+      bobSaved.data.id,
+    );
+    expect(bobCopyAfterUnpublish.ok).toBe(true);
+    if (!bobCopyAfterUnpublish.ok) return;
+    expect(bobCopyAfterUnpublish.data.title).toBe("Ada Herb Focaccia");
+    expect(bobCopyAfterUnpublish.data.authorName).toBe("Chef Ada");
+  });
 });

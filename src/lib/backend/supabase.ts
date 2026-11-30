@@ -42,7 +42,10 @@ import {
   normalizeCatalogTag,
   tokenizeSearchQuery,
 } from "@/lib/recipes/catalog";
-import { queryCookbookRecipes as filterAndCountCookbook } from "@/lib/recipes/cookbook";
+import {
+  getPublishForbiddenError,
+  queryCookbookRecipes as filterAndCountCookbook,
+} from "@/lib/recipes/cookbook";
 
 interface ProfileRow {
   id: string;
@@ -364,7 +367,13 @@ export function createSupabaseAppBackend(supabase: SupabaseClient): AppBackend {
   async function requireOwnedRecipeRow(
     recipeId: string,
     actionDescription: string,
-  ): Promise<BackendResult<{ user: User; recipeId: string }>> {
+  ): Promise<
+    BackendResult<{
+      user: User;
+      recipeId: string;
+      source: RecipeSource;
+    }>
+  > {
     const auth = await requireAuthenticatedUser(actionDescription);
     if (!auth.ok) return auth;
 
@@ -378,9 +387,13 @@ export function createSupabaseAppBackend(supabase: SupabaseClient): AppBackend {
 
     const { data: existing, error } = await supabase
       .from("recipes")
-      .select("id, owner_id")
+      .select("id, owner_id, source")
       .eq("id", trimmedId)
-      .maybeSingle<{ id: string; owner_id: string | null }>();
+      .maybeSingle<{
+        id: string;
+        owner_id: string | null;
+        source: RecipeSource;
+      }>();
 
     if (error) {
       return {
@@ -409,7 +422,14 @@ export function createSupabaseAppBackend(supabase: SupabaseClient): AppBackend {
       };
     }
 
-    return { ok: true, data: { user: auth.data, recipeId: trimmedId } };
+    return {
+      ok: true,
+      data: {
+        user: auth.data,
+        recipeId: trimmedId,
+        source: existing.source,
+      },
+    };
   }
 
   return {
@@ -1235,6 +1255,57 @@ export function createSupabaseAppBackend(supabase: SupabaseClient): AppBackend {
           error: {
             code: "backend_error",
             message: error?.message || "Unable to update favorite status.",
+          },
+        };
+      }
+
+      return { ok: true, data: mapRecipeRow(updated) };
+    },
+
+    async setRecipePublished(
+      recipeId: string,
+      isPublic: boolean,
+    ): Promise<BackendResult<Recipe>> {
+      const owned = await requireOwnedRecipeRow(
+        recipeId,
+        "publish recipes to the Catalog",
+      );
+      if (!owned.ok) return owned;
+
+      const forbiddenError = getPublishForbiddenError(owned.data.source);
+      if (forbiddenError) {
+        return { ok: false, error: forbiddenError };
+      }
+
+      const nextPublic = Boolean(isPublic);
+      const patch: { is_public: boolean; author_name?: string } = {
+        is_public: nextPublic,
+      };
+      if (nextPublic) {
+        const profileResult = await ensureProfileForUser(
+          supabase,
+          owned.data.user,
+        );
+        patch.author_name = profileResult.ok
+          ? profileResult.data.displayName
+          : resolveDisplayNameFromUser(owned.data.user);
+      }
+
+      const { data: updated, error } = await supabase
+        .from("recipes")
+        .update(patch)
+        .eq("id", owned.data.recipeId)
+        .eq("owner_id", owned.data.user.id)
+        .select(RECIPE_SELECT_COLUMNS)
+        .single<RecipeRow>();
+
+      if (error || !updated) {
+        return {
+          ok: false,
+          error: {
+            code: "backend_error",
+            message:
+              error?.message || "Unable to update recipe publish visibility.",
           },
         };
       }

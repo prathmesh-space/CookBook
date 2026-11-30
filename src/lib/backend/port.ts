@@ -61,5 +61,9 @@ export interface AppBackend {
     recipeId: string,
     isFavorite: boolean,
   ): Promise<BackendResult<Recipe>>;
+  setRecipePublished(
+    recipeId: string,
+    isPublic: boolean,
+  ): Promise<BackendResult<Recipe>>;
   deleteCookbookRecipe(recipeId: string): Promise<BackendResult<void>>;
 }

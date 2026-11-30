@@ -5,6 +5,7 @@ import Link from "next/link";
 import {
   ArrowRight,
   Clock,
+  Globe,
   Heart,
   Loader2,
   Plus,
@@ -33,16 +34,20 @@ import type {
 import { MEAL_SLOT_LABELS } from "@/lib/recipes/catalog";
 import {
   buildCookbookSearchParams,
+  canPublishRecipeSource,
   COOKBOOK_SOURCE_FILTER_LABELS,
   COOKBOOK_SOURCE_FILTERS,
+  formatPublishStatusMessage,
   getRecipeSourceLabel,
 } from "@/lib/recipes/cookbook";
 import {
   feedbackFromFailure,
   fetchCookbookRequest,
+  type RecipeApiResult,
   type RecipeFeedback,
   removeCookbookRecipeRequest,
   setCookbookFavoriteRequest,
+  setCookbookPublishedRequest,
 } from "@/lib/recipes/cookbook-client";
 
 export interface CookbookBrowserProps {
@@ -187,13 +192,16 @@ export function CookbookBrowser({
     });
   }
 
-  async function handleToggleFavorite(recipe: Recipe) {
-    const nextFavorite = !recipe.isFavorite;
-    setPendingIds((prev) => ({ ...prev, [recipe.id]: true }));
+  async function runRecipeMutation<T>(
+    recipeId: string,
+    mutate: () => Promise<RecipeApiResult<T>>,
+    successMessage: (data: T) => string,
+  ) {
+    setPendingIds((prev) => ({ ...prev, [recipeId]: true }));
     setFeedback(null);
 
-    const res = await setCookbookFavoriteRequest(recipe.id, nextFavorite);
-    setPendingIds((prev) => ({ ...prev, [recipe.id]: false }));
+    const res = await mutate();
+    setPendingIds((prev) => ({ ...prev, [recipeId]: false }));
 
     if (!res.ok) {
       setFeedback(feedbackFromFailure(res));
@@ -202,9 +210,7 @@ export function CookbookBrowser({
 
     setFeedback({
       kind: "success",
-      message: nextFavorite
-        ? `Favorited "${recipe.title}".`
-        : `Removed "${recipe.title}" from favorites.`,
+      message: successMessage(res.data),
     });
     await fetchCookbook(
       { ...query, query: searchInput.trim() },
@@ -212,25 +218,33 @@ export function CookbookBrowser({
     );
   }
 
-  async function handleRemoveRecipe(recipe: Recipe) {
-    setPendingIds((prev) => ({ ...prev, [recipe.id]: true }));
-    setFeedback(null);
+  function handleToggleFavorite(recipe: Recipe) {
+    const nextFavorite = !recipe.isFavorite;
+    return runRecipeMutation(
+      recipe.id,
+      () => setCookbookFavoriteRequest(recipe.id, nextFavorite),
+      () =>
+        nextFavorite
+          ? `Favorited "${recipe.title}".`
+          : `Removed "${recipe.title}" from favorites.`,
+    );
+  }
 
-    const res = await removeCookbookRecipeRequest(recipe.id);
-    setPendingIds((prev) => ({ ...prev, [recipe.id]: false }));
+  function handleTogglePublished(recipe: Recipe) {
+    const nextPublic = !recipe.isPublic;
+    return runRecipeMutation(
+      recipe.id,
+      () => setCookbookPublishedRequest(recipe.id, nextPublic),
+      (data) =>
+        formatPublishStatusMessage(recipe.title, Boolean(data.recipe.isPublic)),
+    );
+  }
 
-    if (!res.ok) {
-      setFeedback(feedbackFromFailure(res));
-      return;
-    }
-
-    setFeedback({
-      kind: "success",
-      message: `Removed "${recipe.title}" from your Cookbook.`,
-    });
-    await fetchCookbook(
-      { ...query, query: searchInput.trim() },
-      { preserveStatus: true },
+  function handleRemoveRecipe(recipe: Recipe) {
+    return runRecipeMutation(
+      recipe.id,
+      () => removeCookbookRecipeRequest(recipe.id),
+      () => `Removed "${recipe.title}" from your Cookbook.`,
     );
   }
 
@@ -499,25 +513,42 @@ export function CookbookBrowser({
                   </div>
 
                   <div className="relative z-10 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant={recipe.isFavorite ? "secondary" : "outline"}
-                      aria-label={`${recipe.isFavorite ? "Favorited" : "Favorite"} ${recipe.title}`}
-                      aria-pressed={Boolean(recipe.isFavorite)}
-                      disabled={busy}
-                      onClick={() => void handleToggleFavorite(recipe)}
-                    >
-                      <Heart
-                        className={
-                          recipe.isFavorite
-                            ? "h-3.5 w-3.5 fill-current"
-                            : "h-3.5 w-3.5"
-                        }
-                        aria-hidden="true"
-                      />
-                      <span>{recipe.isFavorite ? "Favorited" : "Favorite"}</span>
-                    </Button>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant={recipe.isFavorite ? "secondary" : "outline"}
+                        aria-label={`${recipe.isFavorite ? "Favorited" : "Favorite"} ${recipe.title}`}
+                        aria-pressed={Boolean(recipe.isFavorite)}
+                        disabled={busy}
+                        onClick={() => void handleToggleFavorite(recipe)}
+                      >
+                        <Heart
+                          className={
+                            recipe.isFavorite
+                              ? "h-3.5 w-3.5 fill-current"
+                              : "h-3.5 w-3.5"
+                          }
+                          aria-hidden="true"
+                        />
+                        <span>{recipe.isFavorite ? "Favorited" : "Favorite"}</span>
+                      </Button>
+
+                      {canPublishRecipeSource(recipe.source) && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant={recipe.isPublic ? "secondary" : "outline"}
+                          aria-label={`${recipe.isPublic ? "Unpublish" : "Publish"} ${recipe.title}`}
+                          aria-pressed={recipe.isPublic}
+                          disabled={busy}
+                          onClick={() => void handleTogglePublished(recipe)}
+                        >
+                          <Globe className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>{recipe.isPublic ? "Published" : "Publish"}</span>
+                        </Button>
+                      )}
+                    </div>
 
                     <Button
                       type="button"

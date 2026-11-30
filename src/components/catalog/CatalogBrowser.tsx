@@ -36,6 +36,10 @@ import {
   MEAL_SLOT_LABELS,
 } from "@/lib/recipes/catalog";
 import {
+  getCatalogAttributionLabel,
+  getRecipeSourceLabel,
+} from "@/lib/recipes/cookbook";
+import {
   type RecipeFeedback,
   toggleCatalogSaveRequest,
 } from "@/lib/recipes/cookbook-client";
@@ -546,6 +550,11 @@ export function CatalogBrowser({
 
                   <CardHeader className="flex-1 space-y-2">
                     <div className="flex flex-wrap items-center gap-1.5">
+                      {recipe.source !== "curated" && (
+                        <Badge variant="outline">
+                          {getRecipeSourceLabel(recipe)}
+                        </Badge>
+                      )}
                       {recipe.mealSlots.map((slot) => (
                         <Badge key={slot} variant="secondary">
                           {MEAL_SLOT_LABELS[slot]}
@@ -587,14 +596,18 @@ export function CatalogBrowser({
                       ))}
                     </div>
 
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3 text-xs text-muted-foreground">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
                       <span className="truncate">
-                        {recipe.nutritionPerServing
-                          ? `${recipe.nutritionPerServing.calories} kcal / serving`
-                          : recipe.authorName
-                            ? `By ${recipe.authorName}`
-                            : "Curated Recipe"}
+                        {getCatalogAttributionLabel(recipe)}
                       </span>
+                      {recipe.nutritionPerServing && (
+                        <span>
+                          {recipe.nutritionPerServing.calories} kcal / serving
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border pt-3 text-xs text-muted-foreground">
                       <div className="relative z-10 flex items-center gap-2">
                         <Button
                           type="button"

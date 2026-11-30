@@ -40,6 +40,19 @@ interface RecipeRow {
   updated_at: string;
 }
 
+function buildSearchText(row: Pick<RecipeRow, "title" | "summary" | "author_name" | "cuisines" | "diet_tags" | "ingredients">): string {
+  return [
+    row.title,
+    row.summary,
+    row.author_name ?? "",
+    ...(row.cuisines ?? []),
+    ...(row.diet_tags ?? []),
+    ...(row.ingredients ?? []).map((i) => i.name),
+  ]
+    .join(" ")
+    .toLowerCase();
+}
+
 function makeRecipeRow(overrides: Partial<RecipeRow> = {}): RecipeRow {
   const title = overrides.title ?? "Curated Oats";
   const summary = overrides.summary ?? "Simple oats";
@@ -49,7 +62,7 @@ function makeRecipeRow(overrides: Partial<RecipeRow> = {}): RecipeRow {
   const cuisines = overrides.cuisines ?? ["American"];
   const dietTags = overrides.diet_tags ?? ["vegetarian"];
 
-  return {
+  const row: RecipeRow = {
     id: "10000000-0000-4000-8000-000000000001",
     owner_id: null,
     source: "curated",
@@ -79,18 +92,10 @@ function makeRecipeRow(overrides: Partial<RecipeRow> = {}): RecipeRow {
     created_at: "2026-11-10T00:00:00.000Z",
     updated_at: "2026-11-10T00:00:00.000Z",
     ...overrides,
-    search_text:
-      overrides.search_text ??
-      [
-        title,
-        summary,
-        overrides.author_name ?? "CookBook Test Kitchen",
-        ...cuisines,
-        ...dietTags,
-        ...ingredients.map((i) => i.name),
-      ]
-        .join(" ")
-        .toLowerCase(),
+  };
+  return {
+    ...row,
+    search_text: overrides.search_text ?? buildSearchText(row),
   };
 }
 
@@ -303,9 +308,24 @@ function createFakeSupabaseClient(initial: {
             if (!target) {
               return { data: null, error: { message: "Row not found or forbidden" } };
             }
+            if (
+              (patch.source !== undefined && patch.source !== target.source) ||
+              (patch.owner_id !== undefined && patch.owner_id !== target.owner_id)
+            ) {
+              return { data: null, error: { message: "recipe source/owner_id immutable (RLS)" } };
+            }
+            const nextSource = patch.source ?? target.source;
+            const nextIsPublic = patch.is_public ?? target.is_public;
+            if (
+              nextSource === "curated" ||
+              (nextSource === "saved_copy" && nextIsPublic)
+            ) {
+              return { data: null, error: { message: "RLS policy violation" } };
+            }
             Object.assign(target, patch, {
               updated_at: "2026-11-30T01:00:00.000Z",
             });
+            target.search_text = buildSearchText(target);
             return { data: structuredClone(target), error: null };
           },
         };
@@ -570,6 +590,9 @@ function createFakeSupabaseClient(initial: {
   return {
     client: fakeClient as unknown as SupabaseClient,
     profiles,
+    setUser(nextUser: User | null) {
+      currentUser = nextUser;
+    },
   };
 }
 
@@ -996,5 +1019,187 @@ describe("SupabaseAppBackend", () => {
     if (!updated.ok) return;
     expect(updated.data.title).toBe("Supabase Roasted Herb Soup");
     expect(updated.data.servings).toBe(4);
+  });
+
+  it("enforces two-user RLS publish/unpublish visibility, saved_copy protection, and snapshot isolation in SupabaseAppBackend", async () => {
+    const userAda = {
+      id: "supa-ada-1",
+      email: "ada@example.com",
+      user_metadata: { display_name: "Chef Ada" },
+    } as unknown as User;
+    const userBob = {
+      id: "supa-bob-1",
+      email: "bob@example.com",
+      user_metadata: { display_name: "Chef Bob" },
+    } as unknown as User;
+
+    const curatedRow = makeRecipeRow({
+      id: "10000000-0000-4000-8000-000000000030",
+      owner_id: null,
+      source: "curated",
+      is_public: true,
+      title: "Curated Lentil Bowl",
+    });
+    const adaAiRow = makeRecipeRow({
+      id: "10000000-0000-4000-8000-000000000031",
+      owner_id: userAda.id,
+      source: "ai",
+      is_public: false,
+      author_name: null,
+      title: "Ada AI Coconut Curry",
+      diet_tags: ["vegan"],
+    });
+
+    const db = createFakeSupabaseClient({
+      user: userAda,
+      profiles: [
+        {
+          id: userAda.id,
+          display_name: "Chef Ada",
+          avatar_url: null,
+          dietary_preferences: [],
+        },
+        {
+          id: userBob.id,
+          display_name: "Chef Bob",
+          avatar_url: null,
+          dietary_preferences: [],
+        },
+      ],
+      recipes: [curatedRow, adaAiRow],
+    });
+    const backend = createSupabaseAppBackend(db.client);
+
+    // Ada creates a private custom recipe and publishes both custom & AI recipes
+    const created = await backend.createCustomRecipe({
+      title: "Ada Crispy Polenta",
+      summary: "Herb polenta squares",
+      cuisines: ["Italian"],
+      mealSlots: ["dinner"],
+      dietTags: ["vegetarian"],
+      servings: 4,
+      ingredients: [{ name: "cornmeal", amount: 200, unit: "g" }],
+      instructions: [{ text: "Simmer and bake." }],
+    });
+    expect(created.ok).toBe(true);
+    if (!created.ok) return;
+
+    const publishedCustom = await backend.setRecipePublished(created.data.id, true);
+    expect(publishedCustom.ok).toBe(true);
+    if (!publishedCustom.ok) return;
+    expect(publishedCustom.data.isPublic).toBe(true);
+    expect(publishedCustom.data.authorName).toBe("Chef Ada");
+
+    const publishedAi = await backend.setRecipePublished(adaAiRow.id, true);
+    expect(publishedAi.ok).toBe(true);
+    if (!publishedAi.ok) return;
+    expect(publishedAi.data.isPublic).toBe(true);
+    expect(publishedAi.data.authorName).toBe("Chef Ada");
+
+    // Guest sees published recipes in Catalog with author attribution
+    db.setUser(null);
+    const guestSearch = await backend.queryCatalogRecipes({ query: "Ada" });
+    expect(guestSearch.ok).toBe(true);
+    if (!guestSearch.ok) return;
+    expect(guestSearch.data.items.map((r) => r.id)).toContain(created.data.id);
+    expect(guestSearch.data.items.map((r) => r.id)).toContain(adaAiRow.id);
+    expect(
+      await backend.setRecipePublished(created.data.id, false),
+    ).toMatchObject({ ok: false, error: { code: "unauthorized" } });
+
+    // Bob cannot toggle or edit Ada's published recipe or curated recipe, and cannot re-publish a saved copy
+    db.setUser(userBob);
+    expect(
+      await backend.setRecipePublished(created.data.id, false),
+    ).toMatchObject({ ok: false, error: { code: "forbidden" } });
+    expect(
+      await backend.updateCookbookRecipe(created.data.id, {
+        title: "Bob Hijacked Polenta",
+        servings: 2,
+        ingredients: [{ name: "cornmeal", amount: 100, unit: "g" }],
+        instructions: [{ text: "Boil." }],
+      }),
+    ).toMatchObject({ ok: false, error: { code: "forbidden" } });
+    expect(
+      await backend.setRecipePublished(curatedRow.id, false),
+    ).toMatchObject({ ok: false, error: { code: "forbidden" } });
+
+    const bobSaved = await backend.saveRecipeToCookbook(created.data.id);
+    expect(bobSaved.ok).toBe(true);
+    if (!bobSaved.ok) return;
+    expect(bobSaved.data.source).toBe("saved_copy");
+    expect(bobSaved.data.authorName).toBe("Chef Ada");
+
+    expect(
+      await backend.setRecipePublished(bobSaved.data.id, true),
+    ).toMatchObject({ ok: false, error: { code: "forbidden" } });
+
+    // Even direct DB updates attempting to publish or mutate source on a saved_copy are blocked by RLS + immutability trigger
+    const directRlsAttempt = await db.client
+      .from("recipes")
+      .update({ is_public: true })
+      .eq("id", bobSaved.data.id)
+      .select("*")
+      .single();
+    expect(directRlsAttempt.error?.message).toMatch(/rls/i);
+
+    const directSourceSwapAttempt = await db.client
+      .from("recipes")
+      .update({ source: "custom", is_public: true })
+      .eq("id", bobSaved.data.id)
+      .select("*")
+      .single();
+    expect(directSourceSwapAttempt.error?.message).toMatch(/immutable/i);
+
+    // Ada edits her Published Recipe: Catalog updates while keeping isPublic true, and Bob's snapshot stays isolated
+    db.setUser(userAda);
+    const editedPublished = await backend.updateCookbookRecipe(created.data.id, {
+      title: "Ada Truffle Polenta",
+      servings: 6,
+      ingredients: [{ name: "cornmeal", amount: 300, unit: "g" }],
+      instructions: [{ text: "Fold in herbs and bake." }],
+    });
+    expect(editedPublished.ok && editedPublished.data.isPublic).toBe(true);
+
+    // Ada unpublishes her custom recipe: removed from Catalog while Ada's entry and Bob's snapshot stay intact
+    const unpublished = await backend.setRecipePublished(created.data.id, false);
+    expect(unpublished.ok && unpublished.data.isPublic).toBe(false);
+
+    db.setUser(userBob);
+    expect(
+      await backend.getCatalogRecipeById(created.data.id),
+    ).toMatchObject({ ok: false, error: { code: "not_found" } });
+    // Private recipe cannot be modified by non-owner
+    expect(
+      await backend.updateCookbookRecipe(created.data.id, {
+        title: "Hacked",
+        servings: 1,
+        ingredients: [{ name: "salt", amount: 1, unit: "g" }],
+        instructions: [{ text: "None." }],
+      }),
+    ).toMatchObject({ ok: false, error: { code: "not_found" } });
+    const bobCopy = await backend.getCookbookRecipeById(bobSaved.data.id);
+    expect(bobCopy.ok).toBe(true);
+    if (!bobCopy.ok) return;
+    expect(bobCopy.data.title).toBe("Ada Crispy Polenta");
+    expect(bobCopy.data.authorName).toBe("Chef Ada");
+
+    // Ada deletes her recipe: source_recipe_id becomes null while Bob's snapshot survives intact
+    db.setUser(userAda);
+    const adaEntry = await backend.getCookbookRecipeById(created.data.id);
+    expect(adaEntry.ok && adaEntry.data.isPublic).toBe(false);
+    expect(await backend.deleteCookbookRecipe(created.data.id)).toEqual({
+      ok: true,
+      data: undefined,
+    });
+
+    db.setUser(userBob);
+    const bobCopyAfterDelete = await backend.getCookbookRecipeById(
+      bobSaved.data.id,
+    );
+    expect(bobCopyAfterDelete.ok).toBe(true);
+    if (!bobCopyAfterDelete.ok) return;
+    expect(bobCopyAfterDelete.data.title).toBe("Ada Crispy Polenta");
+    expect(bobCopyAfterDelete.data.sourceRecipeId).toBeNull();
   });
 });

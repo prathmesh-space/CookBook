@@ -312,4 +312,141 @@ describe("Cookbook API Route Handlers", () => {
     expect(updatedBody.recipe.title).toBe("Custom Berry Oats v2");
     expect(updatedBody.recipe.servings).toBe(4);
   });
+
+  it("toggles Published Recipe visibility via PATCH /api/cookbook/[id] while enforcing ownership and saved_copy rules", async () => {
+    const bob: UserProfile = {
+      id: "user-bob",
+      email: "bob@example.com",
+      displayName: "Chef Bob",
+      avatarUrl: null,
+      dietaryPreferences: [],
+    };
+    const adaCustom: Recipe = {
+      ...BASELINE_CATALOG_RECIPES[0],
+      id: "ada-custom-pub",
+      ownerId: ada.id,
+      source: "custom",
+      isPublic: false,
+      sourceRecipeId: null,
+      authorName: ada.displayName,
+      title: "Ada Rosemary Carrots",
+      isFavorite: false,
+    };
+    const store = createInMemoryStore({
+      recipes: [...BASELINE_CATALOG_RECIPES, adaCustom],
+    });
+
+    const guestCtx = () => Promise.resolve(makeContextForUser(store));
+    const adaCtx = () => Promise.resolve(makeContextForUser(store, ada));
+    const bobCtx = () => Promise.resolve(makeContextForUser(store, bob));
+
+    const { createCatalogGetHandler } = await import("@/app/api/catalog/route");
+    const { createCatalogRecipeGetHandler } = await import(
+      "@/app/api/catalog/[id]/route"
+    );
+
+    const catalogGet = createCatalogGetHandler(guestCtx);
+    const catalogDetailGet = createCatalogRecipeGetHandler(guestCtx);
+    const guestItem = createCookbookItemHandlers(guestCtx);
+    const adaItem = createCookbookItemHandlers(adaCtx);
+    const bobCookbook = createCookbookHandlers(bobCtx);
+    const bobItem = createCookbookItemHandlers(bobCtx);
+
+    const patchCookbook = (
+      handlers: ReturnType<typeof createCookbookItemHandlers>,
+      id: string,
+      payload: unknown,
+    ) =>
+      handlers.PATCH(
+        new Request(`http://localhost/api/cookbook/${id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        }),
+        { params: Promise.resolve({ id }) },
+      );
+
+    // Guest cannot toggle publish
+    expect(
+      (await patchCookbook(guestItem, adaCustom.id, { isPublic: true })).status,
+    ).toBe(401);
+
+    // Invalid publish flag returns 400
+    expect(
+      (await patchCookbook(adaItem, adaCustom.id, { isPublic: "yes" })).status,
+    ).toBe(400);
+
+    // Ada publishes her custom recipe -> visible on /api/catalog and /api/catalog/[id]
+    const publishRes = await patchCookbook(adaItem, adaCustom.id, {
+      isPublic: true,
+    });
+    expect(publishRes.status).toBe(200);
+    const publishedBody = (await publishRes.json()) as { recipe: Recipe };
+    expect(publishedBody.recipe.isPublic).toBe(true);
+
+    const catalogRes = await catalogGet(
+      new Request("http://localhost/api/catalog?q=Ada+Rosemary"),
+    );
+    expect(catalogRes.status).toBe(200);
+    const catalogBody = (await catalogRes.json()) as { items: Recipe[] };
+    expect(catalogBody.items.map((r) => r.id)).toEqual([adaCustom.id]);
+    expect(catalogBody.items[0].authorName).toBe("Chef Ada");
+
+    const detailRes = await catalogDetailGet(
+      new Request(`http://localhost/api/catalog/${adaCustom.id}`),
+      { params: Promise.resolve({ id: adaCustom.id }) },
+    );
+    expect(detailRes.status).toBe(200);
+
+    // Bob cannot unpublish Ada's recipe
+    expect(
+      (await patchCookbook(bobItem, adaCustom.id, { isPublic: false })).status,
+    ).toBe(403);
+
+    // Bob saves a snapshot copy and cannot re-publish it
+    const saveRes = await bobCookbook.POST(
+      new Request("http://localhost/api/cookbook", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ sourceRecipeId: adaCustom.id }),
+      }),
+    );
+    expect(saveRes.status).toBe(201);
+    const bobSaved = ((await saveRes.json()) as { recipe: Recipe }).recipe;
+
+    expect(
+      (await patchCookbook(bobItem, bobSaved.id, { isPublic: true })).status,
+    ).toBe(403);
+
+    // Ada unpublishes -> removed from Catalog, intact in Ada's Cookbook and Bob's snapshot
+    const unpublishRes = await patchCookbook(adaItem, adaCustom.id, {
+      isPublic: false,
+    });
+    expect(unpublishRes.status).toBe(200);
+
+    expect(
+      (
+        await catalogDetailGet(
+          new Request(`http://localhost/api/catalog/${adaCustom.id}`),
+          { params: Promise.resolve({ id: adaCustom.id }) },
+        )
+      ).status,
+    ).toBe(404);
+    expect(
+      (
+        await adaItem.GET(
+          new Request(`http://localhost/api/cookbook/${adaCustom.id}`),
+          { params: Promise.resolve({ id: adaCustom.id }) },
+        )
+      ).status,
+    ).toBe(200);
+    expect(
+      (
+        await bobItem.GET(
+          new Request(`http://localhost/api/cookbook/${bobSaved.id}`),
+          { params: Promise.resolve({ id: bobSaved.id }) },
+        )
+      ).status,
+    ).toBe(200);
+  });
 });

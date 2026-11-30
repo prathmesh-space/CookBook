@@ -202,4 +202,98 @@ describe("RecipeDetailView", () => {
       "/login?next=%2Fcookbook%2Fsaved-oats-1",
     );
   });
+
+  it("allows publishing and unpublishing custom Recipes in Cookbook mode while hiding publish controls on saved copies", async () => {
+    const user = userEvent.setup();
+    const savedCopy = {
+      ...BASELINE_CATALOG_RECIPES[0],
+      id: "saved-oats-2",
+      ownerId: "user-1",
+      source: "saved_copy" as const,
+      isPublic: false,
+      sourceRecipeId: BASELINE_CATALOG_RECIPES[0].id,
+    };
+
+    const { unmount } = render(
+      <RecipeDetailView
+        recipe={savedCopy}
+        mode="cookbook"
+        backHref="/cookbook"
+        backLabel="Back to Cookbook"
+        isAuthenticated={true}
+      />,
+    );
+    expect(
+      screen.queryByRole("button", { name: /publish/i }),
+    ).not.toBeInTheDocument();
+    unmount();
+
+    const customRecipe = {
+      ...BASELINE_CATALOG_RECIPES[0],
+      id: "custom-ada-1",
+      ownerId: "user-ada",
+      source: "custom" as const,
+      isPublic: false,
+      sourceRecipeId: null,
+      authorName: "Chef Ada",
+      title: "Ada Berry Oats",
+    };
+
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({ recipe: { ...customRecipe, isPublic: true } }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        ),
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({ recipe: { ...customRecipe, isPublic: false } }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        ),
+      );
+
+    render(
+      <RecipeDetailView
+        recipe={customRecipe}
+        mode="cookbook"
+        backHref="/cookbook"
+        backLabel="Back to Cookbook"
+        isAuthenticated={true}
+      />,
+    );
+
+    expect(screen.getByText("Custom Recipe")).toBeInTheDocument();
+    const publishBtn = screen.getByRole("button", {
+      name: /publish to catalog/i,
+    });
+    expect(publishBtn).toHaveAttribute("aria-pressed", "false");
+
+    await user.click(publishBtn);
+
+    await waitFor(() => {
+      expect(screen.getByText("Published Recipe")).toBeInTheDocument();
+    });
+    expect(
+      screen.getByRole("button", { name: /unpublish from catalog/i }),
+    ).toHaveAttribute("aria-pressed", "true");
+    expect(
+      screen.getByRole("link", { name: /view in catalog/i }),
+    ).toHaveAttribute("href", "/catalog/custom-ada-1");
+    expect(screen.getByRole("status")).toHaveTextContent(
+      /published "ada berry oats" to the public catalog/i,
+    );
+
+    await user.click(
+      screen.getByRole("button", { name: /unpublish from catalog/i }),
+    );
+    await waitFor(() => {
+      expect(screen.getByText("Custom Recipe")).toBeInTheDocument();
+    });
+    expect(
+      screen.queryByRole("link", { name: /view in catalog/i }),
+    ).not.toBeInTheDocument();
+    expect(fetchSpy).toHaveBeenCalledTimes(2);
+  });
 });

@@ -8,6 +8,7 @@ import {
   Bookmark,
   BookmarkCheck,
   Clock,
+  Globe,
   Heart,
   Minus,
   Pencil,
@@ -33,12 +34,19 @@ import {
   formatCatalogTagLabel,
   MEAL_SLOT_LABELS,
 } from "@/lib/recipes/catalog";
-import { getRecipeSourceLabel } from "@/lib/recipes/cookbook";
+import {
+  canPublishRecipeSource,
+  formatPublishStatusMessage,
+  getCatalogAttributionLabel,
+  getRecipeSourceLabel,
+} from "@/lib/recipes/cookbook";
 import {
   feedbackFromFailure,
+  type RecipeApiResult,
   type RecipeFeedback,
   removeCookbookRecipeRequest,
   setCookbookFavoriteRequest,
+  setCookbookPublishedRequest,
   toggleCatalogSaveRequest,
 } from "@/lib/recipes/cookbook-client";
 import {
@@ -79,6 +87,12 @@ export function RecipeDetailView({
   );
   const [isFavorite, setIsFavorite] = React.useState<boolean>(
     Boolean(recipe.isFavorite),
+  );
+  const [isPublic, setIsPublic] = React.useState<boolean>(
+    Boolean(recipe.isPublic),
+  );
+  const [authorName, setAuthorName] = React.useState<string | null>(
+    recipe.authorName ?? null,
   );
   const [isMutating, setIsMutating] = React.useState(false);
   const [feedback, setFeedback] = React.useState<RecipeFeedback | null>(null);
@@ -122,7 +136,8 @@ export function RecipeDetailView({
   }
 
   const nutrition = recipe.nutritionPerServing;
-  const sourceLabel = getRecipeSourceLabel(recipe);
+  const sourceLabel = getRecipeSourceLabel({ ...recipe, isPublic });
+  const canPublish = canPublishRecipeSource(recipe.source);
   const currentPath =
     mode === "cookbook" ? `/cookbook/${recipe.id}` : `/catalog/${recipe.id}`;
   const signInHref = buildLoginRedirectUrl(currentPath);
@@ -147,27 +162,60 @@ export function RecipeDetailView({
     }
   }
 
-  async function handleToggleFavorite() {
-    if (!requireSignedIn("Sign in to update favorite recipes.")) return;
+  async function runDetailMutation<T>(
+    authPrompt: string,
+    mutate: () => Promise<RecipeApiResult<T>>,
+    onSuccess: (data: T) => void,
+  ) {
+    if (!requireSignedIn(authPrompt)) return;
 
-    const nextFavorite = !isFavorite;
     setIsMutating(true);
     setFeedback(null);
 
-    const res = await setCookbookFavoriteRequest(recipe.id, nextFavorite);
+    const res = await mutate();
     setIsMutating(false);
     if (!res.ok) {
       setFeedback(feedbackFromFailure(res));
       return;
     }
 
-    setIsFavorite(Boolean(res.data.recipe.isFavorite));
-    setFeedback({
-      kind: "success",
-      message: nextFavorite
-        ? `Favorited "${recipe.title}".`
-        : `Removed "${recipe.title}" from favorites.`,
-    });
+    onSuccess(res.data);
+  }
+
+  function handleToggleFavorite() {
+    const nextFavorite = !isFavorite;
+    return runDetailMutation(
+      "Sign in to update favorite recipes.",
+      () => setCookbookFavoriteRequest(recipe.id, nextFavorite),
+      (data) => {
+        setIsFavorite(Boolean(data.recipe.isFavorite));
+        setFeedback({
+          kind: "success",
+          message: nextFavorite
+            ? `Favorited "${recipe.title}".`
+            : `Removed "${recipe.title}" from favorites.`,
+        });
+      },
+    );
+  }
+
+  function handleTogglePublished() {
+    const nextPublic = !isPublic;
+    return runDetailMutation(
+      "Sign in to publish recipes to the Catalog.",
+      () => setCookbookPublishedRequest(recipe.id, nextPublic),
+      (data) => {
+        const updatedPublic = Boolean(data.recipe.isPublic);
+        setIsPublic(updatedPublic);
+        if (data.recipe.authorName) {
+          setAuthorName(data.recipe.authorName);
+        }
+        setFeedback({
+          kind: "success",
+          message: formatPublishStatusMessage(recipe.title, updatedPublic),
+        });
+      },
+    );
   }
 
   async function handleRemoveFromCookbook() {
@@ -247,10 +295,15 @@ export function RecipeDetailView({
                 {baseServings === 1 ? "serving" : "servings"}
               </dd>
             </div>
-            {recipe.authorName && (
+            {(authorName || isPublic || mode === "catalog") && (
               <div>
                 <dt className="sr-only">Author</dt>
-                <dd>By {recipe.authorName}</dd>
+                <dd>
+                  {getCatalogAttributionLabel({
+                    source: recipe.source,
+                    authorName,
+                  })}
+                </dd>
               </div>
             )}
           </dl>
@@ -324,6 +377,30 @@ export function RecipeDetailView({
                   <Pencil className="h-4 w-4" aria-hidden="true" />
                   Edit Recipe
                 </Link>
+                {canPublish && (
+                  <>
+                    <Button
+                      type="button"
+                      variant={isPublic ? "secondary" : "default"}
+                      aria-pressed={isPublic}
+                      disabled={isMutating}
+                      onClick={() => void handleTogglePublished()}
+                    >
+                      <Globe className="h-4 w-4" aria-hidden="true" />
+                      {isPublic
+                        ? "Unpublish from Catalog"
+                        : "Publish to Catalog"}
+                    </Button>
+                    {isPublic && (
+                      <Link
+                        href={`/catalog/${recipe.id}`}
+                        className={buttonVariants({ variant: "outline" })}
+                      >
+                        View in Catalog
+                      </Link>
+                    )}
+                  </>
+                )}
                 <Button
                   type="button"
                   variant={isFavorite ? "secondary" : "outline"}

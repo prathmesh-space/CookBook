@@ -1,10 +1,12 @@
 import type { AppBackend } from "@/lib/backend/port";
 import type {
+  BackendError,
   CookbookCounts,
   CookbookQuery,
   CookbookResult,
   CookbookSourceFilter,
   Recipe,
+  RecipeSource,
 } from "@/lib/domain/types";
 import {
   readSingleSearchParam,
@@ -12,6 +14,39 @@ import {
   type SearchParamsInput,
   tokenizeSearchQuery,
 } from "@/lib/recipes/catalog";
+
+export function canPublishRecipeSource(source: RecipeSource): boolean {
+  return source === "custom" || source === "ai";
+}
+
+export function getPublishForbiddenError(
+  source: RecipeSource,
+): BackendError | null {
+  if (canPublishRecipeSource(source)) return null;
+  return {
+    code: "forbidden",
+    message: "Only custom or AI Chef recipes can be published to the Catalog.",
+  };
+}
+
+export function getCatalogAttributionLabel(
+  recipe: Pick<Recipe, "source" | "authorName">,
+): string {
+  const trimmedAuthor = recipe.authorName?.trim();
+  if (trimmedAuthor) {
+    return `By ${trimmedAuthor}`;
+  }
+  return recipe.source === "curated" ? "Curated Recipe" : "By Community Chef";
+}
+
+export function formatPublishStatusMessage(
+  title: string,
+  isPublic: boolean,
+): string {
+  return isPublic
+    ? `Published "${title}" to the public Catalog.`
+    : `Unpublished "${title}" from the public Catalog.`;
+}
 
 export function getRecipeSourceLabel(recipe: Recipe): string {
   switch (recipe.source) {
