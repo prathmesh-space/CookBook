@@ -14,6 +14,7 @@ import {
   Pencil,
   Plus,
   RotateCcw,
+  ShoppingBasket,
   Trash2,
   Users,
 } from "lucide-react";
@@ -30,6 +31,7 @@ import {
 } from "@/components/ui/toast";
 import { buildLoginRedirectUrl } from "@/lib/auth/routes";
 import type { Recipe } from "@/lib/domain/types";
+import { addRecipeToGroceryListRequest } from "@/lib/grocery/grocery-client";
 import {
   formatCatalogTagLabel,
   MEAL_SLOT_LABELS,
@@ -237,6 +239,26 @@ export function RecipeDetailView({
     router.refresh();
   }
 
+  function handleAddToGroceryList() {
+    return runDetailMutation(
+      "Sign in to add ingredients to your Grocery List.",
+      () =>
+        addRecipeToGroceryListRequest({
+          recipeId: recipe.id,
+          targetServings,
+        }),
+      () => {
+        const count = recipe.ingredients.length;
+        setFeedback({
+          kind: "success",
+          message: `Added ${count} ingredient${count === 1 ? "" : "s"} (${targetServings} ${targetServings === 1 ? "serving" : "servings"}) to your Grocery List.`,
+          actionHref: "/grocery-list",
+          actionLabel: "View Grocery List",
+        });
+      },
+    );
+  }
+
   return (
     <article className="space-y-8">
       <div>
@@ -427,6 +449,15 @@ export function RecipeDetailView({
                 </Button>
               </>
             )}
+            <Button
+              type="button"
+              variant="outline"
+              disabled={isMutating || recipe.ingredients.length === 0}
+              onClick={() => void handleAddToGroceryList()}
+            >
+              <ShoppingBasket className="h-4 w-4" aria-hidden="true" />
+              Add to Grocery List
+            </Button>
           </div>
 
           {feedback && feedback.kind !== "success" && (
@@ -449,9 +480,17 @@ export function RecipeDetailView({
           {feedback && feedback.kind === "success" && (
             <div
               role="status"
-              className="rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm text-emerald-900"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm text-emerald-900"
             >
-              {feedback.message}
+              <span>{feedback.message}</span>
+              {feedback.actionHref && feedback.actionLabel && (
+                <Link
+                  href={feedback.actionHref}
+                  className={buttonVariants({ variant: "outline", size: "sm" })}
+                >
+                  {feedback.actionLabel}
+                </Link>
+              )}
             </div>
           )}
         </div>

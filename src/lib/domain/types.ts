@@ -181,6 +181,42 @@ export interface NutritionGoal extends MacroTotals {
   updatedAt: string;
 }
 
+export interface GroceryItem {
+  id: string;
+  userId: string;
+  name: string;
+  amount: number | null;
+  unit: string;
+  checked: boolean;
+  sourceRecipeId: string | null;
+  sourceDateRange: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AddManualGroceryItemInput {
+  name: string;
+  amount?: number | null;
+  unit?: string;
+}
+
+export interface AddRecipeToGroceryListInput {
+  recipeId: string;
+  targetServings?: number;
+}
+
+export interface AddMealPlanToGroceryListInput {
+  startDate: string;
+  endDate: string;
+}
+
+export interface GroceryListBatchResult {
+  items: GroceryItem[];
+  addedCount: number;
+  updatedCount: number;
+  mealCount?: number;
+}
+
 export interface UserProfile {
   id: string;
   email: string;

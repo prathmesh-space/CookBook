@@ -8,11 +8,16 @@ import {
 } from "@/lib/auth/validation";
 import type { AppBackend, BackendHealthStatus } from "@/lib/backend/port";
 import type {
+  AddManualGroceryItemInput,
+  AddMealPlanToGroceryListInput,
+  AddRecipeToGroceryListInput,
   BackendResult,
   CatalogPageResult,
   CatalogQuery,
   CookbookQuery,
   CookbookResult,
+  GroceryItem,
+  GroceryListBatchResult,
   MealPlanQuery,
   NutritionGoal,
   NutritionGoalInput,
@@ -29,6 +34,16 @@ import type {
   UserProfile,
   UserSession,
 } from "@/lib/domain/types";
+import {
+  addMealPlanToGroceryListSchema,
+  addRecipeToGroceryListSchema,
+  type AggregatedIngredientDraft,
+  aggregateMealPlanIngredients,
+  aggregateRecipeIngredients,
+  formatGroceryDateRange,
+  manualGroceryItemSchema,
+  mergeGroceryItemDrafts,
+} from "@/lib/grocery/aggregator";
 import { parseNutritionGoalInput } from "@/lib/health/nutrition-goals";
 import type { UsdaFoodProfile } from "@/lib/nutrition/providers";
 import {
@@ -70,6 +85,7 @@ export interface InMemoryStore {
   sessions: Map<string, string>;
   recipes: Recipe[];
   plannedMeals: PlannedMeal[];
+  groceryItems: GroceryItem[];
   nutritionGoals: Map<string, NutritionGoal>;
   recipeImages: Map<string, StoredRecipeImage>;
   usdaFoodCache: Map<number, UsdaFoodProfile>;
@@ -123,6 +139,7 @@ export function createInMemoryStore(
     sessions: new Map(),
     recipes: structuredClone(initial.recipes ?? []),
     plannedMeals: [],
+    groceryItems: [],
     nutritionGoals: new Map(),
     recipeImages: new Map(),
     usdaFoodCache: new Map(),
@@ -771,6 +788,11 @@ export function createInMemoryAppBackend(
           item.sourceRecipeId = null;
         }
       }
+      for (const grocery of store.groceryItems) {
+        if (grocery.sourceRecipeId === deletedId) {
+          grocery.sourceRecipeId = null;
+        }
+      }
 
       return { ok: true, data: undefined };
     },
@@ -905,5 +927,248 @@ export function createInMemoryAppBackend(
       store.nutritionGoals.set(actor.data.profile.id, goal);
       return { ok: true, data: structuredClone(goal) };
     },
+
+    async listGroceryItems(): Promise<BackendResult<GroceryItem[]>> {
+      const actor = requireAuthenticatedAccount("view your Grocery List");
+      if (!actor.ok) return actor;
+
+      return {
+        ok: true,
+        data: getSortedUserGroceryItems(store, actor.data.profile.id),
+      };
+    },
+
+    async addManualGroceryItem(
+      input: AddManualGroceryItemInput,
+    ): Promise<BackendResult<GroceryListBatchResult>> {
+      const actor = requireAuthenticatedAccount("add Grocery List items");
+      if (!actor.ok) return actor;
+
+      const parsed = parseWithValidation(
+        manualGroceryItemSchema,
+        input,
+        "Please enter a valid Grocery List item.",
+      );
+      if (!parsed.ok) return parsed;
+
+      return applyInMemoryGroceryDrafts(
+        store,
+        actor.data.profile.id,
+        [
+          {
+            name: parsed.data.name,
+            amount: parsed.data.amount ?? null,
+            unit: parsed.data.unit ?? "",
+            sourceRecipeId: null,
+            sourceDateRange: null,
+          },
+        ],
+      );
+    },
+
+    async addRecipeToGroceryList(
+      input: AddRecipeToGroceryListInput,
+    ): Promise<BackendResult<GroceryListBatchResult>> {
+      const actor = requireAuthenticatedAccount(
+        "add Recipe ingredients to your Grocery List",
+      );
+      if (!actor.ok) return actor;
+
+      const parsed = parseWithValidation(
+        addRecipeToGroceryListSchema,
+        input,
+        "Please select a valid Recipe.",
+      );
+      if (!parsed.ok) return parsed;
+
+      const recipe = store.recipes.find(
+        (r) =>
+          r.id === parsed.data.recipeId &&
+          (r.ownerId === actor.data.profile.id || r.isPublic),
+      );
+      if (!recipe) {
+        return {
+          ok: false,
+          error: { code: "not_found", message: "Recipe not found." },
+        };
+      }
+
+      const drafts = aggregateRecipeIngredients(
+        recipe,
+        parsed.data.targetServings,
+      );
+      return applyInMemoryGroceryDrafts(store, actor.data.profile.id, drafts);
+    },
+
+    async addMealPlanToGroceryList(
+      input: AddMealPlanToGroceryListInput,
+    ): Promise<BackendResult<GroceryListBatchResult>> {
+      const actor = requireAuthenticatedAccount(
+        "generate a Grocery List from your Meal Planner",
+      );
+      if (!actor.ok) return actor;
+
+      const parsed = parseWithValidation(
+        addMealPlanToGroceryListSchema,
+        input,
+        "Please select a valid date range.",
+      );
+      if (!parsed.ok) return parsed;
+
+      const meals = store.plannedMeals.filter(
+        (m) =>
+          m.userId === actor.data.profile.id &&
+          m.planDate >= parsed.data.startDate &&
+          m.planDate <= parsed.data.endDate,
+      );
+
+      if (meals.length === 0) {
+        return {
+          ok: true,
+          data: {
+            items: getSortedUserGroceryItems(store, actor.data.profile.id),
+            addedCount: 0,
+            updatedCount: 0,
+            mealCount: 0,
+          },
+        };
+      }
+
+      const dateRangeLabel = formatGroceryDateRange(
+        parsed.data.startDate,
+        parsed.data.endDate,
+      );
+      const drafts = aggregateMealPlanIngredients(meals, dateRangeLabel);
+      return applyInMemoryGroceryDrafts(
+        store,
+        actor.data.profile.id,
+        drafts,
+        meals.length,
+      );
+    },
+
+    async setGroceryItemChecked(
+      itemId: string,
+      checked: boolean,
+    ): Promise<BackendResult<GroceryItem>> {
+      const actor = requireAuthenticatedAccount("update your Grocery List");
+      if (!actor.ok) return actor;
+
+      const item = store.groceryItems.find(
+        (g) => g.id === itemId && g.userId === actor.data.profile.id,
+      );
+      if (!item) {
+        return {
+          ok: false,
+          error: { code: "not_found", message: "Grocery List item not found." },
+        };
+      }
+
+      item.checked = Boolean(checked);
+      item.updatedAt = new Date().toISOString();
+      return { ok: true, data: structuredClone(item) };
+    },
+
+    async deleteGroceryItem(itemId: string): Promise<BackendResult<void>> {
+      const actor = requireAuthenticatedAccount("delete Grocery List items");
+      if (!actor.ok) return actor;
+
+      const idx = store.groceryItems.findIndex(
+        (g) => g.id === itemId && g.userId === actor.data.profile.id,
+      );
+      if (idx === -1) {
+        return {
+          ok: false,
+          error: { code: "not_found", message: "Grocery List item not found." },
+        };
+      }
+
+      store.groceryItems.splice(idx, 1);
+      return { ok: true, data: undefined };
+    },
+
+    async clearCheckedGroceryItems(): Promise<
+      BackendResult<{ deletedCount: number }>
+    > {
+      const actor = requireAuthenticatedAccount(
+        "clear checked Grocery List items",
+      );
+      if (!actor.ok) return actor;
+
+      let deletedCount = 0;
+      store.groceryItems = store.groceryItems.filter((item) => {
+        if (item.userId === actor.data.profile.id && item.checked) {
+          deletedCount += 1;
+          return false;
+        }
+        return true;
+      });
+
+      return { ok: true, data: { deletedCount } };
+    },
   };
+}
+
+function applyInMemoryGroceryDrafts(
+  store: InMemoryStore,
+  userId: string,
+  drafts: readonly AggregatedIngredientDraft[],
+  mealCount?: number,
+): BackendResult<GroceryListBatchResult> {
+  const existing = store.groceryItems.filter((item) => item.userId === userId);
+  const plan = mergeGroceryItemDrafts(existing, drafts);
+  const now = new Date().toISOString();
+
+  for (const upd of plan.updates) {
+    const target = store.groceryItems.find(
+      (item) => item.id === upd.id && item.userId === userId,
+    );
+    if (target) {
+      target.amount = upd.amount;
+      target.sourceRecipeId = upd.sourceRecipeId;
+      target.sourceDateRange = upd.sourceDateRange;
+      target.updatedAt = now;
+    }
+  }
+
+  for (const ins of plan.inserts) {
+    store.groceryItems.push({
+      id: randomUUID(),
+      userId,
+      name: ins.name,
+      amount: ins.amount,
+      unit: ins.unit,
+      checked: false,
+      sourceRecipeId: ins.sourceRecipeId,
+      sourceDateRange: ins.sourceDateRange,
+      createdAt: now,
+      updatedAt: now,
+    });
+  }
+
+  const items = getSortedUserGroceryItems(store, userId);
+
+  return {
+    ok: true,
+    data: {
+      items,
+      addedCount: plan.inserts.length,
+      updatedCount: plan.updates.length,
+      ...(mealCount !== undefined ? { mealCount } : {}),
+    },
+  };
+}
+
+function getSortedUserGroceryItems(
+  store: InMemoryStore,
+  userId: string,
+): GroceryItem[] {
+  return store.groceryItems
+    .filter((item) => item.userId === userId)
+    .sort(
+      (a, b) =>
+        Number(a.checked) - Number(b.checked) ||
+        a.createdAt.localeCompare(b.createdAt),
+    )
+    .map((item) => structuredClone(item));
 }

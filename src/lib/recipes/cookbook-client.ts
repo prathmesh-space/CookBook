@@ -24,6 +24,8 @@ export type RecipeApiResult<T> =
 export interface RecipeFeedback {
   kind: "success" | "auth" | "error";
   message: string;
+  actionHref?: string;
+  actionLabel?: string;
 }
 
 export function feedbackFromFailure(result: {

@@ -8,6 +8,7 @@ import {
   ChevronRight,
   Pencil,
   Plus,
+  ShoppingBasket,
   Trash2,
 } from "lucide-react";
 import { NutritionGoalComparison } from "@/components/health/NutritionGoalComparison";
@@ -32,6 +33,7 @@ import type {
   PlannedMeal,
   Recipe,
 } from "@/lib/domain/types";
+import { addMealPlanToGroceryListRequest } from "@/lib/grocery/grocery-client";
 import { fetchNutritionGoalRequest } from "@/lib/health/health-client";
 import { evaluateNutritionAgainstGoal } from "@/lib/health/nutrition-goals";
 import {
@@ -142,6 +144,7 @@ export function MealPlannerWorkspace({
   );
   const [loadingGoal, setLoadingGoal] = React.useState(true);
   const [showGoalEditor, setShowGoalEditor] = React.useState(false);
+  const [pushingGrocery, setPushingGrocery] = React.useState(false);
 
   const grid = React.useMemo(
     () => getMonthCalendarGrid(viewMonth.year, viewMonth.month),
@@ -502,6 +505,31 @@ export function MealPlannerWorkspace({
     );
   }
 
+  async function handlePushSelectionToGroceryList() {
+    setPushingGrocery(true);
+    const res = await addMealPlanToGroceryListRequest({
+      startDate: normalizedRange.startDate,
+      endDate: normalizedRange.endDate,
+    });
+    setPushingGrocery(false);
+
+    if (!res.ok) {
+      pushToast("error", res.message);
+      return;
+    }
+
+    const mealCount = res.data.mealCount ?? 0;
+    if (mealCount === 0) {
+      pushToast("error", `No Meals scheduled for ${selectionSummary}.`);
+      return;
+    }
+
+    pushToast(
+      "success",
+      `Added ingredients from ${mealCount} scheduled Meal${mealCount === 1 ? "" : "s"} (${selectionSummary}) to your Grocery List.`,
+    );
+  }
+
   const selectionSummary =
     normalizedRange.startDate === normalizedRange.endDate
       ? normalizedRange.startDate
@@ -851,11 +879,29 @@ export function MealPlannerWorkspace({
               without altering saved Cookbook Recipes.
             </CardDescription>
           </div>
-          <div className="flex flex-wrap gap-2 text-xs font-medium">
+          <div className="flex flex-wrap items-center gap-2">
             <Badge variant="outline">{selectedMacros.calories} kcal</Badge>
             <Badge variant="outline">{selectedMacros.proteinG}g protein</Badge>
             <Badge variant="outline">{selectedMacros.carbsG}g carbs</Badge>
             <Badge variant="outline">{selectedMacros.fatG}g fat</Badge>
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              disabled={
+                loadingMeals || selectedMeals.length === 0 || pushingGrocery
+              }
+              onClick={() => void handlePushSelectionToGroceryList()}
+            >
+              <ShoppingBasket className="h-4 w-4" aria-hidden="true" />
+              {pushingGrocery ? "Adding..." : "Add to Grocery List"}
+            </Button>
+            <Link
+              href="/grocery-list"
+              className={buttonVariants({ variant: "outline", size: "sm" })}
+            >
+              Grocery List
+            </Link>
           </div>
         </CardHeader>
 

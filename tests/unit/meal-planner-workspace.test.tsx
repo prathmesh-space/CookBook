@@ -302,4 +302,92 @@ describe("MealPlannerWorkspace", () => {
       expect(screen.getByText(/^20g target$/i)).toBeInTheDocument();
     });
   });
+
+  it("pushes scheduled Meals for the selected Calendar date range to the Grocery List", async () => {
+    const user = userEvent.setup();
+    const initialMeal = makeMeal();
+
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(async (input, init) => {
+        const url = typeof input === "string" ? input : input.toString();
+        const method = init?.method ?? "GET";
+
+        if (url.startsWith("/api/planner?") && method === "GET") {
+          return new Response(JSON.stringify({ meals: [initialMeal] }), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          });
+        }
+        if (url.startsWith("/api/cookbook") && method === "GET") {
+          return new Response(
+            JSON.stringify({
+              items: [],
+              counts: { all: 0, savedCopy: 0, custom: 0, ai: 0, favorites: 0 },
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          );
+        }
+        if (url.startsWith("/api/catalog") && method === "GET") {
+          return new Response(
+            JSON.stringify({
+              items: [],
+              totalCount: 0,
+              page: 1,
+              pageSize: 24,
+              totalPages: 0,
+              facets: { diets: [], intolerances: [], cuisines: [], mealSlots: [] },
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          );
+        }
+        if (url === "/api/nutrition-goals" && method === "GET") {
+          return new Response(JSON.stringify({ goal: null }), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          });
+        }
+        if (url === "/api/grocery-list" && method === "POST") {
+          return new Response(
+            JSON.stringify({
+              items: [],
+              addedCount: 1,
+              updatedCount: 0,
+              mealCount: 1,
+            }),
+            { status: 201, headers: { "Content-Type": "application/json" } },
+          );
+        }
+
+        return new Response(JSON.stringify({ error: { message: "Unhandled" } }), {
+          status: 404,
+        });
+      });
+
+    render(<MealPlannerWorkspace initialDate="2026-12-01" />);
+
+    const addBtn = await screen.findByRole("button", {
+      name: /add to grocery list/i,
+    });
+    await waitFor(() => expect(addBtn).toBeEnabled());
+
+    await user.click(addBtn);
+
+    await waitFor(() => {
+      expect(fetchSpy).toHaveBeenCalledWith(
+        "/api/grocery-list",
+        expect.objectContaining({
+          method: "POST",
+          body: JSON.stringify({
+            mode: "meal_plan",
+            startDate: "2026-12-01",
+            endDate: "2026-12-01",
+          }),
+        }),
+      );
+    });
+    expect(
+      await screen.findByText(/added ingredients from 1 scheduled meal/i),
+    ).toBeInTheDocument();
+  });
 });

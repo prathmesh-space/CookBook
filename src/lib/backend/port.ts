@@ -1,9 +1,14 @@
 import type {
+  AddManualGroceryItemInput,
+  AddMealPlanToGroceryListInput,
+  AddRecipeToGroceryListInput,
   BackendResult,
   CatalogPageResult,
   CatalogQuery,
   CookbookQuery,
   CookbookResult,
+  GroceryItem,
+  GroceryListBatchResult,
   MealPlanQuery,
   NutritionGoal,
   NutritionGoalInput,
@@ -88,4 +93,20 @@ export interface AppBackend {
   upsertNutritionGoal(
     input: NutritionGoalInput,
   ): Promise<BackendResult<NutritionGoal>>;
+  listGroceryItems(): Promise<BackendResult<GroceryItem[]>>;
+  addManualGroceryItem(
+    input: AddManualGroceryItemInput,
+  ): Promise<BackendResult<GroceryListBatchResult>>;
+  addRecipeToGroceryList(
+    input: AddRecipeToGroceryListInput,
+  ): Promise<BackendResult<GroceryListBatchResult>>;
+  addMealPlanToGroceryList(
+    input: AddMealPlanToGroceryListInput,
+  ): Promise<BackendResult<GroceryListBatchResult>>;
+  setGroceryItemChecked(
+    itemId: string,
+    checked: boolean,
+  ): Promise<BackendResult<GroceryItem>>;
+  deleteGroceryItem(itemId: string): Promise<BackendResult<void>>;
+  clearCheckedGroceryItems(): Promise<BackendResult<{ deletedCount: number }>>;
 }

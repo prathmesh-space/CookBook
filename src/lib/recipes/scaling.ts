@@ -22,7 +22,7 @@ export function clampServings(value: number): number {
   return Math.min(MAX_SERVINGS, Math.max(MIN_SERVINGS, rounded));
 }
 
-function roundToTwoDecimals(value: number): number {
+export function roundToTwoDecimals(value: number): number {
   if (!Number.isFinite(value) || value <= 0) {
     return 0;
   }

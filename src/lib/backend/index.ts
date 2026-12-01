@@ -179,6 +179,13 @@ export function getAppBackend(): AppBackend {
     removePlannedMeal: forwardMethod("removePlannedMeal"),
     getNutritionGoal: forwardMethod("getNutritionGoal"),
     upsertNutritionGoal: forwardMethod("upsertNutritionGoal"),
+    listGroceryItems: forwardMethod("listGroceryItems"),
+    addManualGroceryItem: forwardMethod("addManualGroceryItem"),
+    addRecipeToGroceryList: forwardMethod("addRecipeToGroceryList"),
+    addMealPlanToGroceryList: forwardMethod("addMealPlanToGroceryList"),
+    setGroceryItemChecked: forwardMethod("setGroceryItemChecked"),
+    deleteGroceryItem: forwardMethod("deleteGroceryItem"),
+    clearCheckedGroceryItems: forwardMethod("clearCheckedGroceryItems"),
   };
 }
 

@@ -7,12 +7,17 @@ import {
 } from "@/lib/auth/validation";
 import type { AppBackend, BackendHealthStatus } from "@/lib/backend/port";
 import type {
+  AddManualGroceryItemInput,
+  AddMealPlanToGroceryListInput,
+  AddRecipeToGroceryListInput,
   BackendResult,
   CatalogFacets,
   CatalogPageResult,
   CatalogQuery,
   CookbookQuery,
   CookbookResult,
+  GroceryItem,
+  GroceryListBatchResult,
   MealPlanQuery,
   MealSlot,
   NutritionGoal,
@@ -34,6 +39,16 @@ import type {
   UserProfile,
   UserSession,
 } from "@/lib/domain/types";
+import {
+  addMealPlanToGroceryListSchema,
+  addRecipeToGroceryListSchema,
+  type AggregatedIngredientDraft,
+  aggregateMealPlanIngredients,
+  aggregateRecipeIngredients,
+  formatGroceryDateRange,
+  manualGroceryItemSchema,
+  mergeGroceryItemDrafts,
+} from "@/lib/grocery/aggregator";
 import { parseNutritionGoalInput } from "@/lib/health/nutrition-goals";
 import {
   parseRecipeAuthorInput,
@@ -104,6 +119,19 @@ interface NutritionGoalRow {
   carbs_g: number | string;
   fat_g: number | string;
   sugar_g: number | string;
+  updated_at: string;
+}
+
+interface GroceryItemRow {
+  id: string;
+  user_id: string;
+  name: string;
+  amount: number | string | null;
+  unit: string | null;
+  checked: boolean;
+  source_recipe_id: string | null;
+  source_date_range: string | null;
+  created_at: string;
   updated_at: string;
 }
 
@@ -191,6 +219,24 @@ const PLANNED_MEAL_SELECT =
 
 const NUTRITION_GOAL_SELECT =
   "user_id, calories, protein_g, carbs_g, fat_g, sugar_g, updated_at";
+
+const GROCERY_ITEM_SELECT =
+  "id, user_id, name, amount, unit, checked, source_recipe_id, source_date_range, created_at, updated_at";
+
+function mapGroceryItemRow(row: GroceryItemRow): GroceryItem {
+  return {
+    id: row.id,
+    userId: row.user_id,
+    name: row.name,
+    amount: row.amount === null ? null : Number(row.amount),
+    unit: row.unit ?? "",
+    checked: Boolean(row.checked),
+    sourceRecipeId: row.source_recipe_id,
+    sourceDateRange: row.source_date_range,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
 
 function mapNutritionGoalRow(row: NutritionGoalRow): NutritionGoal {
   return {
@@ -1668,6 +1714,354 @@ export function createSupabaseAppBackend(supabase: SupabaseClient): AppBackend {
       }
 
       return { ok: true, data: mapNutritionGoalRow(data) };
+    },
+
+    async listGroceryItems(): Promise<BackendResult<GroceryItem[]>> {
+      const auth = await requireAuthenticatedUser("view your Grocery List");
+      if (!auth.ok) return auth;
+
+      return fetchUserGroceryItems(supabase, auth.data.id);
+    },
+
+    async addManualGroceryItem(
+      input: AddManualGroceryItemInput,
+    ): Promise<BackendResult<GroceryListBatchResult>> {
+      const auth = await requireAuthenticatedUser("add Grocery List items");
+      if (!auth.ok) return auth;
+
+      const parsed = parseWithValidation(
+        manualGroceryItemSchema,
+        input,
+        "Please enter a valid Grocery List item.",
+      );
+      if (!parsed.ok) return parsed;
+
+      return applySupabaseGroceryDrafts(supabase, auth.data.id, [
+        {
+          name: parsed.data.name,
+          amount: parsed.data.amount ?? null,
+          unit: parsed.data.unit ?? "",
+          sourceRecipeId: null,
+          sourceDateRange: null,
+        },
+      ]);
+    },
+
+    async addRecipeToGroceryList(
+      input: AddRecipeToGroceryListInput,
+    ): Promise<BackendResult<GroceryListBatchResult>> {
+      const auth = await requireAuthenticatedUser(
+        "add Recipe ingredients to your Grocery List",
+      );
+      if (!auth.ok) return auth;
+
+      const parsed = parseWithValidation(
+        addRecipeToGroceryListSchema,
+        input,
+        "Please select a valid Recipe.",
+      );
+      if (!parsed.ok) return parsed;
+
+      const parsedRecipeId = parseUuidOrNotFound(
+        parsed.data.recipeId,
+        "Recipe not found.",
+      );
+      if (!parsedRecipeId.ok) return parsedRecipeId;
+
+      const { data: recipeRow, error: recipeError } = await supabase
+        .from("recipes")
+        .select(RECIPE_SELECT_COLUMNS)
+        .eq("id", parsedRecipeId.data)
+        .maybeSingle<RecipeRow>();
+
+      if (recipeError) {
+        return {
+          ok: false,
+          error: {
+            code: "backend_error",
+            message: recipeError.message || "Unable to load Recipe.",
+          },
+        };
+      }
+
+      if (
+        !recipeRow ||
+        (!recipeRow.is_public && recipeRow.owner_id !== auth.data.id)
+      ) {
+        return {
+          ok: false,
+          error: { code: "not_found", message: "Recipe not found." },
+        };
+      }
+
+      const drafts = aggregateRecipeIngredients(
+        mapRecipeRow(recipeRow),
+        parsed.data.targetServings,
+      );
+      return applySupabaseGroceryDrafts(supabase, auth.data.id, drafts);
+    },
+
+    async addMealPlanToGroceryList(
+      input: AddMealPlanToGroceryListInput,
+    ): Promise<BackendResult<GroceryListBatchResult>> {
+      const auth = await requireAuthenticatedUser(
+        "generate a Grocery List from your Meal Planner",
+      );
+      if (!auth.ok) return auth;
+
+      const parsed = parseWithValidation(
+        addMealPlanToGroceryListSchema,
+        input,
+        "Please select a valid date range.",
+      );
+      if (!parsed.ok) return parsed;
+
+      const { data: mealRows, error: mealError } = await supabase
+        .from("planned_meals")
+        .select(PLANNED_MEAL_SELECT)
+        .eq("user_id", auth.data.id)
+        .gte("plan_date", parsed.data.startDate)
+        .lte("plan_date", parsed.data.endDate)
+        .order("plan_date", { ascending: true })
+        .order("created_at", { ascending: true })
+        .returns<PlannedMealRow[]>();
+
+      if (mealError) {
+        return {
+          ok: false,
+          error: {
+            code: "backend_error",
+            message: mealError.message || "Unable to load scheduled Meals.",
+          },
+        };
+      }
+
+      const rows = mealRows ?? [];
+      if (rows.length === 0) {
+        const current = await fetchUserGroceryItems(supabase, auth.data.id);
+        if (!current.ok) return current;
+        return {
+          ok: true,
+          data: {
+            items: current.data,
+            addedCount: 0,
+            updatedCount: 0,
+            mealCount: 0,
+          },
+        };
+      }
+
+      const meals = rows.map((row) => ({
+        ...mapPlannedMealRow(row),
+        recipeId: row.recipe_id,
+      }));
+      const dateRangeLabel = formatGroceryDateRange(
+        parsed.data.startDate,
+        parsed.data.endDate,
+      );
+      const drafts = aggregateMealPlanIngredients(meals, dateRangeLabel);
+      return applySupabaseGroceryDrafts(
+        supabase,
+        auth.data.id,
+        drafts,
+        rows.length,
+      );
+    },
+
+    async setGroceryItemChecked(
+      itemId: string,
+      checked: boolean,
+    ): Promise<BackendResult<GroceryItem>> {
+      const auth = await requireAuthenticatedUser("update your Grocery List");
+      if (!auth.ok) return auth;
+
+      const parsedId = parseUuidOrNotFound(
+        itemId,
+        "Grocery List item not found.",
+      );
+      if (!parsedId.ok) return parsedId;
+
+      const { data, error } = await supabase
+        .from("grocery_items")
+        .update({ checked: Boolean(checked) })
+        .eq("id", parsedId.data)
+        .eq("user_id", auth.data.id)
+        .select(GROCERY_ITEM_SELECT)
+        .maybeSingle<GroceryItemRow>();
+
+      if (error || !data) {
+        return {
+          ok: false,
+          error: {
+            code: error ? "backend_error" : "not_found",
+            message: error?.message || "Grocery List item not found.",
+          },
+        };
+      }
+
+      return { ok: true, data: mapGroceryItemRow(data) };
+    },
+
+    async deleteGroceryItem(itemId: string): Promise<BackendResult<void>> {
+      const auth = await requireAuthenticatedUser("delete Grocery List items");
+      if (!auth.ok) return auth;
+
+      const parsedId = parseUuidOrNotFound(
+        itemId,
+        "Grocery List item not found.",
+      );
+      if (!parsedId.ok) return parsedId;
+
+      const { data, error } = await supabase
+        .from("grocery_items")
+        .delete()
+        .eq("id", parsedId.data)
+        .eq("user_id", auth.data.id)
+        .select("id")
+        .maybeSingle<{ id: string }>();
+
+      if (error) {
+        return {
+          ok: false,
+          error: {
+            code: "backend_error",
+            message: error.message || "Unable to delete Grocery List item.",
+          },
+        };
+      }
+
+      if (!data) {
+        return {
+          ok: false,
+          error: { code: "not_found", message: "Grocery List item not found." },
+        };
+      }
+
+      return { ok: true, data: undefined };
+    },
+
+    async clearCheckedGroceryItems(): Promise<
+      BackendResult<{ deletedCount: number }>
+    > {
+      const auth = await requireAuthenticatedUser(
+        "clear checked Grocery List items",
+      );
+      if (!auth.ok) return auth;
+
+      const { data, error } = await supabase
+        .from("grocery_items")
+        .delete()
+        .eq("user_id", auth.data.id)
+        .eq("checked", true)
+        .select("id")
+        .returns<Array<{ id: string }>>();
+
+      if (error) {
+        return {
+          ok: false,
+          error: {
+            code: "backend_error",
+            message: error.message || "Unable to clear checked items.",
+          },
+        };
+      }
+
+      return { ok: true, data: { deletedCount: (data ?? []).length } };
+    },
+  };
+}
+
+async function fetchUserGroceryItems(
+  supabase: SupabaseClient,
+  userId: string,
+): Promise<BackendResult<GroceryItem[]>> {
+  const { data, error } = await supabase
+    .from("grocery_items")
+    .select(GROCERY_ITEM_SELECT)
+    .eq("user_id", userId)
+    .order("checked", { ascending: true })
+    .order("created_at", { ascending: true })
+    .returns<GroceryItemRow[]>();
+
+  if (error) {
+    return {
+      ok: false,
+      error: {
+        code: "backend_error",
+        message: error.message || "Unable to load Grocery List.",
+      },
+    };
+  }
+
+  return { ok: true, data: (data ?? []).map(mapGroceryItemRow) };
+}
+
+async function applySupabaseGroceryDrafts(
+  supabase: SupabaseClient,
+  userId: string,
+  drafts: readonly AggregatedIngredientDraft[],
+  mealCount?: number,
+): Promise<BackendResult<GroceryListBatchResult>> {
+  const currentRes = await fetchUserGroceryItems(supabase, userId);
+  if (!currentRes.ok) return currentRes;
+
+  const plan = mergeGroceryItemDrafts(currentRes.data, drafts);
+
+  for (const upd of plan.updates) {
+    const { error } = await supabase
+      .from("grocery_items")
+      .update({
+        amount: upd.amount,
+        source_recipe_id: upd.sourceRecipeId,
+        source_date_range: upd.sourceDateRange,
+      })
+      .eq("id", upd.id)
+      .eq("user_id", userId);
+
+    if (error) {
+      return {
+        ok: false,
+        error: {
+          code: "backend_error",
+          message: error.message || "Unable to update Grocery List item.",
+        },
+      };
+    }
+  }
+
+  if (plan.inserts.length > 0) {
+    const rows = plan.inserts.map((ins) => ({
+      user_id: userId,
+      name: ins.name,
+      amount: ins.amount,
+      unit: ins.unit,
+      checked: false,
+      source_recipe_id: ins.sourceRecipeId,
+      source_date_range: ins.sourceDateRange,
+    }));
+
+    const { error } = await supabase.from("grocery_items").insert(rows);
+    if (error) {
+      return {
+        ok: false,
+        error: {
+          code: "backend_error",
+          message: error.message || "Unable to add Grocery List items.",
+        },
+      };
+    }
+  }
+
+  const refreshed = await fetchUserGroceryItems(supabase, userId);
+  if (!refreshed.ok) return refreshed;
+
+  return {
+    ok: true,
+    data: {
+      items: refreshed.data,
+      addedCount: plan.inserts.length,
+      updatedCount: plan.updates.length,
+      ...(mealCount !== undefined ? { mealCount } : {}),
     },
   };
 }

@@ -296,4 +296,57 @@ describe("RecipeDetailView", () => {
     ).not.toBeInTheDocument();
     expect(fetchSpy).toHaveBeenCalledTimes(2);
   });
+
+  it("prompts guests to sign in on Add to Grocery List and pushes scaled servings when authenticated", async () => {
+    const user = userEvent.setup();
+    const oats = BASELINE_CATALOG_RECIPES[0]; // base servings: 2
+
+    const { unmount } = render(
+      <RecipeDetailView recipe={oats} isAuthenticated={false} />,
+    );
+    await user.click(
+      screen.getByRole("button", { name: /add to grocery list/i }),
+    );
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      /sign in to add ingredients to your grocery list/i,
+    );
+    unmount();
+
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({ items: [], addedCount: 5, updatedCount: 0 }),
+        { status: 201, headers: { "content-type": "application/json" } },
+      ),
+    );
+
+    render(<RecipeDetailView recipe={oats} isAuthenticated={true} />);
+
+    const increaseBtn = screen.getByRole("button", {
+      name: /increase servings/i,
+    });
+    await user.click(increaseBtn); // 2 -> 3 servings
+    await user.click(
+      screen.getByRole("button", { name: /add to grocery list/i }),
+    );
+
+    await waitFor(() => {
+      expect(fetchSpy).toHaveBeenCalledWith(
+        "/api/grocery-list",
+        expect.objectContaining({
+          method: "POST",
+          body: JSON.stringify({
+            mode: "recipe",
+            recipeId: oats.id,
+            targetServings: 3,
+          }),
+        }),
+      );
+    });
+    expect(screen.getByRole("status")).toHaveTextContent(
+      /added 5 ingredients \(3 servings\) to your grocery list/i,
+    );
+    expect(
+      screen.getByRole("link", { name: /view grocery list/i }),
+    ).toHaveAttribute("href", "/grocery-list");
+  });
 });

@@ -31,6 +31,19 @@ interface NutritionGoalRowFake {
   updated_at: string;
 }
 
+interface GroceryItemRowFake {
+  id: string;
+  user_id: string;
+  name: string;
+  amount: number | string | null;
+  unit: string;
+  checked: boolean;
+  source_recipe_id: string | null;
+  source_date_range: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
 interface ProfileRow {
   id: string;
   display_name: string;
@@ -149,6 +162,7 @@ function createFakeSupabaseClient(initial: {
   );
   const plannedMeals: PlannedMealRowFake[] = [];
   const nutritionGoals = new Map<string, NutritionGoalRowFake>();
+  const groceryItems: GroceryItemRowFake[] = [];
 
   function createRecipesQuery(cols?: string, opts?: { head?: boolean; count?: string }) {
     const predicates: Array<(row: RecipeRow) => boolean> = [];
@@ -377,6 +391,16 @@ function createFakeSupabaseClient(initial: {
         for (const row of recipes) {
           if (row.source_recipe_id === deletedId) {
             row.source_recipe_id = null;
+          }
+        }
+        for (const meal of plannedMeals) {
+          if (meal.recipe_id === deletedId) {
+            meal.recipe_id = null;
+          }
+        }
+        for (const item of groceryItems) {
+          if (item.source_recipe_id === deletedId) {
+            item.source_recipe_id = null;
           }
         }
       }
@@ -720,6 +744,165 @@ function createFakeSupabaseClient(initial: {
                 };
               },
             };
+          },
+        };
+      }
+      if (table === "grocery_items") {
+        return {
+          select() {
+            const filters: Array<(row: GroceryItemRowFake) => boolean> = [];
+            const orders: Array<{
+              column: keyof GroceryItemRowFake;
+              ascending: boolean;
+            }> = [];
+            const builder = {
+              eq(col: keyof GroceryItemRowFake, val: unknown) {
+                filters.push((r) => r[col] === val);
+                return builder;
+              },
+              order(
+                column: keyof GroceryItemRowFake,
+                options?: { ascending?: boolean },
+              ) {
+                orders.push({ column, ascending: options?.ascending ?? true });
+                return builder;
+              },
+              returns<T>() {
+                const matched = groceryItems
+                  .filter(
+                    (r) =>
+                      currentUser &&
+                      r.user_id === currentUser.id &&
+                      filters.every((fn) => fn(r)),
+                  )
+                  .sort((a, b) => {
+                    for (const ord of orders) {
+                      const va = a[ord.column];
+                      const vb = b[ord.column];
+                      const cmp =
+                        typeof va === "boolean" && typeof vb === "boolean"
+                          ? Number(va) - Number(vb)
+                          : String(va ?? "").localeCompare(String(vb ?? ""));
+                      if (cmp !== 0) return ord.ascending ? cmp : -cmp;
+                    }
+                    return 0;
+                  });
+                return Promise.resolve({
+                  data: structuredClone(matched) as unknown as T,
+                  error: null,
+                });
+              },
+            };
+            return builder;
+          },
+          insert(
+            rows: Array<
+              Omit<GroceryItemRowFake, "id" | "created_at" | "updated_at">
+            >,
+          ) {
+            for (const row of rows) {
+              const now = `2026-12-01T00:00:${String(groceryItems.length + 1).padStart(2, "0")}.000Z`;
+              groceryItems.push({
+                ...structuredClone(row),
+                amount: row.amount === null ? null : String(row.amount),
+                id: `40000000-0000-4000-8000-${String(groceryItems.length + 1).padStart(12, "0")}`,
+                created_at: now,
+                updated_at: now,
+              });
+            }
+            return Promise.resolve({ error: null });
+          },
+          update(patch: Partial<GroceryItemRowFake>) {
+            const filters: Array<(row: GroceryItemRowFake) => boolean> = [];
+            const applyUpdate = () => {
+              const matched = groceryItems.filter(
+                (r) =>
+                  currentUser &&
+                  r.user_id === currentUser.id &&
+                  filters.every((fn) => fn(r)),
+              );
+              for (const row of matched) {
+                Object.assign(row, patch, {
+                  amount:
+                    patch.amount !== undefined
+                      ? patch.amount === null
+                        ? null
+                        : String(patch.amount)
+                      : row.amount,
+                  updated_at: "2026-12-01T01:00:00.000Z",
+                });
+              }
+              return matched;
+            };
+            const builder = {
+              eq(col: keyof GroceryItemRowFake, val: unknown) {
+                filters.push((r) => r[col] === val);
+                return builder;
+              },
+              select() {
+                return {
+                  async maybeSingle<T>() {
+                    const [target] = applyUpdate();
+                    return {
+                      data: target
+                        ? (structuredClone(target) as unknown as T)
+                        : null,
+                      error: null,
+                    };
+                  },
+                };
+              },
+              then(
+                resolve: (value: { error: null }) => unknown,
+              ) {
+                applyUpdate();
+                return Promise.resolve({ error: null }).then(resolve);
+              },
+            };
+            return builder;
+          },
+          delete() {
+            const filters: Array<(row: GroceryItemRowFake) => boolean> = [];
+            const runDelete = () => {
+              const removed: GroceryItemRowFake[] = [];
+              for (let i = groceryItems.length - 1; i >= 0; i -= 1) {
+                const row = groceryItems[i];
+                if (
+                  currentUser &&
+                  row.user_id === currentUser.id &&
+                  filters.every((fn) => fn(row))
+                ) {
+                  removed.unshift(row);
+                  groceryItems.splice(i, 1);
+                }
+              }
+              return removed;
+            };
+            const builder = {
+              eq(col: keyof GroceryItemRowFake, val: unknown) {
+                filters.push((r) => r[col] === val);
+                return builder;
+              },
+              select() {
+                return {
+                  async maybeSingle<T>() {
+                    const [first] = runDelete();
+                    return {
+                      data: first ? ({ id: first.id } as unknown as T) : null,
+                      error: null,
+                    };
+                  },
+                  returns<T>() {
+                    const removed = runDelete().map((r) => ({ id: r.id }));
+                    return Promise.resolve({
+                      data: removed as unknown as T,
+                      error: null,
+                    });
+                  },
+                };
+              },
+            };
+            return builder;
           },
         };
       }
@@ -1585,5 +1768,127 @@ describe("SupabaseAppBackend", () => {
 
     db.setUser(userBob);
     expect(await backend.getNutritionGoal()).toEqual({ ok: true, data: null });
+  });
+
+  it("persists Grocery List items from Recipes, Meal Plans, and manual entries with RLS isolation in SupabaseAppBackend", async () => {
+    const userAda = {
+      id: "supa-ada-grocery",
+      email: "ada-grocery@example.com",
+      user_metadata: { display_name: "Chef Ada" },
+    } as unknown as User;
+    const userBob = {
+      id: "supa-bob-grocery",
+      email: "bob-grocery@example.com",
+      user_metadata: { display_name: "Chef Bob" },
+    } as unknown as User;
+
+    const catalogOats = makeRecipeRow({
+      id: "10000000-0000-4000-8000-000000000070",
+      title: "Curated Berry Oats",
+      servings: 2,
+      ingredients: [
+        { name: "rolled oats", amount: 1, unit: "cups" },
+        { name: "chia seeds", amount: 2, unit: "tbsp" },
+      ],
+    });
+
+    const db = createFakeSupabaseClient({
+      user: userAda,
+      recipes: [catalogOats],
+    });
+    const backend = createSupabaseAppBackend(db.client);
+
+    // Push Recipe scaled to 4 servings => 2 cup oats, 4 tbsp chia
+    const recipePush = await backend.addRecipeToGroceryList({
+      recipeId: catalogOats.id,
+      targetServings: 4,
+    });
+    expect(recipePush.ok).toBe(true);
+    if (!recipePush.ok) return;
+    expect(
+      recipePush.data.items.find((i) => i.name === "rolled oats")?.amount,
+    ).toBe(2);
+
+    // Schedule Meal for 1 serving (0.5 cup oats) and merge via Meal Plan
+    await backend.scheduleMeal({
+      planDates: ["2026-12-02"],
+      mealSlot: "breakfast",
+      recipeId: catalogOats.id,
+      servingsMultiplier: 1,
+    });
+    const planPush = await backend.addMealPlanToGroceryList({
+      startDate: "2026-12-01",
+      endDate: "2026-12-03",
+    });
+    expect(planPush.ok).toBe(true);
+    if (!planPush.ok) return;
+    expect(planPush.data.mealCount).toBe(1);
+    const mergedOats = planPush.data.items.find(
+      (i) => i.name === "rolled oats",
+    );
+    expect(mergedOats?.amount).toBe(2.5);
+    expect(mergedOats?.sourceDateRange).toBe("2026-12-01..2026-12-03");
+
+    // Manual item without amount + check off + clear checked
+    const manualRes = await backend.addManualGroceryItem({
+      name: "Sea salt",
+      amount: null,
+      unit: "",
+    });
+    expect(manualRes.ok).toBe(true);
+    if (!manualRes.ok) return;
+
+    const checked = await backend.setGroceryItemChecked(mergedOats!.id, true);
+    expect(checked.ok && checked.data.checked).toBe(true);
+
+    // Bob cannot view or mutate Ada's Grocery List
+    db.setUser(userBob);
+    expect(await backend.listGroceryItems()).toEqual({ ok: true, data: [] });
+    expect(
+      await backend.setGroceryItemChecked(mergedOats!.id, false),
+    ).toMatchObject({ ok: false, error: { code: "not_found" } });
+    expect(
+      await backend.deleteGroceryItem("not-a-uuid"),
+    ).toMatchObject({ ok: false, error: { code: "not_found" } });
+
+    db.setUser(userAda);
+    expect(await backend.clearCheckedGroceryItems()).toEqual({
+      ok: true,
+      data: { deletedCount: 1 },
+    });
+
+    // When a scheduled Meal's upstream Recipe was deleted (planned_meals.recipe_id = null),
+    // pushing that Meal Plan range sets sourceRecipeId to null instead of the stale snapshot UUID.
+    const orphanRecipe = makeRecipeRow({
+      id: "10000000-0000-4000-8000-000000000071",
+      owner_id: userAda.id,
+      source: "custom",
+      is_public: false,
+      title: "Temporary Soup",
+      servings: 2,
+      ingredients: [{ name: "butternut squash", amount: 2, unit: "cups" }],
+    });
+    const dbOrphan = createFakeSupabaseClient({
+      user: userAda,
+      recipes: [orphanRecipe],
+    });
+    const orphanBackend = createSupabaseAppBackend(dbOrphan.client);
+    await orphanBackend.scheduleMeal({
+      planDates: ["2026-12-05"],
+      mealSlot: "dinner",
+      recipeId: orphanRecipe.id,
+      servingsMultiplier: 2,
+    });
+    // Simulate upstream recipe deletion with ON DELETE SET NULL on planned_meals.recipe_id
+    await orphanBackend.deleteCookbookRecipe(orphanRecipe.id);
+    const orphanPush = await orphanBackend.addMealPlanToGroceryList({
+      startDate: "2026-12-05",
+      endDate: "2026-12-05",
+    });
+    expect(orphanPush.ok).toBe(true);
+    if (orphanPush.ok) {
+      expect(orphanPush.data.items[0].name).toBe("butternut squash");
+      expect(orphanPush.data.items[0].sourceRecipeId).toBeNull();
+    }
   });
 });

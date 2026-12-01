@@ -110,6 +110,7 @@ describe("Personal route server-side guards", () => {
 
     await expect(CookbookPage()).resolves.toBeTruthy();
     await expect(NewCookbookRecipePage()).resolves.toBeTruthy();
+    await expect(GroceryListPage()).resolves.toBeTruthy();
     await expect(
       CookbookRecipeDetailPage({ params: Promise.resolve({ id: "saved-1" }) }),
     ).resolves.toBeTruthy();
