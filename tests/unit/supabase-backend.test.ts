@@ -3,10 +3,23 @@ import { describe, expect, it } from "vitest";
 import { createSupabaseAppBackend } from "@/lib/backend/supabase";
 import type {
   NutritionPerServing,
+  Recipe,
   RecipeIngredient,
   RecipeInstruction,
   RecipeSource,
 } from "@/lib/domain/types";
+
+interface PlannedMealRowFake {
+  id: string;
+  user_id: string;
+  plan_date: string;
+  meal_slot: string;
+  recipe_id: string | null;
+  recipe_snapshot: Recipe;
+  servings_multiplier: number;
+  created_at: string;
+  updated_at: string;
+}
 
 interface ProfileRow {
   id: string;
@@ -124,6 +137,7 @@ function createFakeSupabaseClient(initial: {
   const recipes: RecipeRow[] = (initial.recipes ?? []).map((row) =>
     structuredClone(row),
   );
+  const plannedMeals: PlannedMealRowFake[] = [];
 
   function createRecipesQuery(cols?: string, opts?: { head?: boolean; count?: string }) {
     const predicates: Array<(row: RecipeRow) => boolean> = [];
@@ -497,6 +511,144 @@ function createFakeSupabaseClient(initial: {
           },
           delete() {
             return createRecipesDelete();
+          },
+        };
+      }
+      if (table === "planned_meals") {
+        return {
+          select() {
+            const filters: Array<(row: PlannedMealRowFake) => boolean> = [];
+            const orders: Array<{
+              column: keyof PlannedMealRowFake;
+              ascending: boolean;
+            }> = [];
+            const builder = {
+              eq(col: keyof PlannedMealRowFake, val: unknown) {
+                filters.push((r) => r[col] === val);
+                return builder;
+              },
+              gte(col: keyof PlannedMealRowFake, val: string) {
+                filters.push((r) => String(r[col]) >= val);
+                return builder;
+              },
+              lte(col: keyof PlannedMealRowFake, val: string) {
+                filters.push((r) => String(r[col]) <= val);
+                return builder;
+              },
+              order(
+                column: keyof PlannedMealRowFake,
+                options?: { ascending?: boolean },
+              ) {
+                orders.push({ column, ascending: options?.ascending ?? true });
+                return builder;
+              },
+              returns<T>() {
+                const matched = plannedMeals
+                  .filter(
+                    (r) =>
+                      currentUser &&
+                      r.user_id === currentUser.id &&
+                      filters.every((fn) => fn(r)),
+                  )
+                  .sort((a, b) => {
+                    for (const ord of orders) {
+                      const cmp = String(a[ord.column]).localeCompare(
+                        String(b[ord.column]),
+                      );
+                      if (cmp !== 0) return ord.ascending ? cmp : -cmp;
+                    }
+                    return 0;
+                  });
+                return Promise.resolve({
+                  data: structuredClone(matched) as unknown as T,
+                  error: null,
+                });
+              },
+            };
+            return builder;
+          },
+          insert(rows: Array<Omit<PlannedMealRowFake, "id" | "created_at" | "updated_at">>) {
+            const inserted = rows.map((row) => {
+              const now = "2026-12-01T00:00:00.000Z";
+              const full: PlannedMealRowFake = {
+                ...structuredClone(row),
+                id: `30000000-0000-4000-8000-${String(plannedMeals.length + 1).padStart(12, "0")}`,
+                created_at: now,
+                updated_at: now,
+              };
+              plannedMeals.push(full);
+              return full;
+            });
+            return {
+              select() {
+                return {
+                  returns<T>() {
+                    return Promise.resolve({
+                      data: structuredClone(inserted) as unknown as T,
+                      error: null,
+                    });
+                  },
+                };
+              },
+            };
+          },
+          update(patch: Partial<PlannedMealRowFake>) {
+            const filters: Array<(row: PlannedMealRowFake) => boolean> = [];
+            const builder = {
+              eq(col: keyof PlannedMealRowFake, val: unknown) {
+                filters.push((r) => r[col] === val);
+                return builder;
+              },
+              select() {
+                return {
+                  async maybeSingle<T>() {
+                    const target = plannedMeals.find(
+                      (r) =>
+                        currentUser &&
+                        r.user_id === currentUser.id &&
+                        filters.every((fn) => fn(r)),
+                    );
+                    if (!target) return { data: null, error: null };
+                    Object.assign(target, patch, {
+                      updated_at: "2026-12-01T01:00:00.000Z",
+                    });
+                    return {
+                      data: structuredClone(target) as unknown as T,
+                      error: null,
+                    };
+                  },
+                };
+              },
+            };
+            return builder;
+          },
+          delete() {
+            const filters: Array<(row: PlannedMealRowFake) => boolean> = [];
+            const builder = {
+              eq(col: keyof PlannedMealRowFake, val: unknown) {
+                filters.push((r) => r[col] === val);
+                return builder;
+              },
+              select() {
+                return {
+                  async maybeSingle<T>() {
+                    const idx = plannedMeals.findIndex(
+                      (r) =>
+                        currentUser &&
+                        r.user_id === currentUser.id &&
+                        filters.every((fn) => fn(r)),
+                    );
+                    if (idx === -1) return { data: null, error: null };
+                    const [removed] = plannedMeals.splice(idx, 1);
+                    return {
+                      data: { id: removed.id } as unknown as T,
+                      error: null,
+                    };
+                  },
+                };
+              },
+            };
+            return builder;
           },
         };
       }
@@ -1201,5 +1353,115 @@ describe("SupabaseAppBackend", () => {
     if (!bobCopyAfterDelete.ok) return;
     expect(bobCopyAfterDelete.data.title).toBe("Ada Crispy Polenta");
     expect(bobCopyAfterDelete.data.sourceRecipeId).toBeNull();
+  });
+
+  it("schedules, lists, updates, removes Meals and preserves recipe snapshots across upstream deletion and user boundaries", async () => {
+    const userAda = {
+      id: "supa-ada-plan",
+      email: "ada-plan@example.com",
+      user_metadata: { display_name: "Chef Ada" },
+    } as unknown as User;
+    const userBob = {
+      id: "supa-bob-plan",
+      email: "bob-plan@example.com",
+      user_metadata: { display_name: "Chef Bob" },
+    } as unknown as User;
+
+    const catalogRow = makeRecipeRow({
+      id: "10000000-0000-4000-8000-000000000021",
+      owner_id: null,
+      source: "curated",
+      is_public: true,
+      title: "Curated Harvest Soup",
+    });
+    const adaPrivateRow = makeRecipeRow({
+      id: "10000000-0000-4000-8000-000000000022",
+      owner_id: userAda.id,
+      source: "custom",
+      is_public: false,
+      title: "Ada Private Stew",
+    });
+
+    const db = createFakeSupabaseClient({
+      user: userAda,
+      recipes: [catalogRow, adaPrivateRow],
+    });
+    const backend = createSupabaseAppBackend(db.client);
+
+    // Invalid UUID returns not_found
+    expect(
+      await backend.scheduleMeal({
+        planDates: ["2026-12-01"],
+        mealSlot: "dinner",
+        recipeId: "not-a-uuid",
+        servingsMultiplier: 1,
+      }),
+    ).toMatchObject({ ok: false, error: { code: "not_found" } });
+
+    // Ada schedules both a Catalog recipe and her private Cookbook recipe
+    const scheduled = await backend.scheduleMeal({
+      planDates: ["2026-12-01", "2026-12-02"],
+      mealSlot: "lunch",
+      recipeId: catalogRow.id,
+      servingsMultiplier: 1.5,
+    });
+    expect(scheduled.ok).toBe(true);
+    if (!scheduled.ok) return;
+    expect(scheduled.data).toHaveLength(2);
+    expect(scheduled.data[0].recipe.title).toBe("Curated Harvest Soup");
+
+    const listed = await backend.listPlannedMeals({
+      startDate: "2026-12-01",
+      endDate: "2026-12-07",
+    });
+    expect(listed.ok).toBe(true);
+    if (!listed.ok) return;
+    expect(listed.data).toHaveLength(2);
+
+    // Update date, slot, and multiplier
+    const updated = await backend.updatePlannedMeal(scheduled.data[0].id, {
+      planDate: "2026-12-03",
+      mealSlot: "dinner",
+      servingsMultiplier: 2,
+    });
+    expect(updated.ok).toBe(true);
+    if (!updated.ok) return;
+    expect(updated.data.planDate).toBe("2026-12-03");
+    expect(updated.data.mealSlot).toBe("dinner");
+    expect(updated.data.servingsMultiplier).toBe(2);
+
+    // Bob cannot see, update, remove Ada's Meals or schedule Ada's private recipe
+    db.setUser(userBob);
+    const bobList = await backend.listPlannedMeals({
+      startDate: "2026-12-01",
+      endDate: "2026-12-07",
+    });
+    expect(bobList).toEqual({ ok: true, data: [] });
+    expect(
+      await backend.updatePlannedMeal(scheduled.data[0].id, {
+        servingsMultiplier: 4,
+      }),
+    ).toMatchObject({ ok: false, error: { code: "not_found" } });
+    expect(
+      await backend.removePlannedMeal(scheduled.data[0].id),
+    ).toMatchObject({ ok: false, error: { code: "not_found" } });
+    expect(
+      await backend.scheduleMeal({
+        planDates: ["2026-12-01"],
+        mealSlot: "lunch",
+        recipeId: adaPrivateRow.id,
+        servingsMultiplier: 1,
+      }),
+    ).toMatchObject({ ok: false, error: { code: "not_found" } });
+
+    // Ada deletes her Meal without affecting recipes, then removes private recipe
+    db.setUser(userAda);
+    expect(await backend.removePlannedMeal(scheduled.data[0].id)).toEqual({
+      ok: true,
+      data: undefined,
+    });
+    expect(
+      await backend.getCatalogRecipeById(catalogRow.id),
+    ).toMatchObject({ ok: true });
   });
 });

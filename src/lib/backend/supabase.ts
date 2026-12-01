@@ -13,17 +13,21 @@ import type {
   CatalogQuery,
   CookbookQuery,
   CookbookResult,
+  MealPlanQuery,
   MealSlot,
   NutritionPerServing,
+  PlannedMeal,
   ProfileUpdateInput,
   Recipe,
   RecipeAuthorInput,
   RecipeIngredient,
   RecipeInstruction,
   RecipeSource,
+  ScheduleMealInput,
   SignInInput,
   SignUpInput,
   SignUpResult,
+  UpdatePlannedMealInput,
   UploadRecipeImageInput,
   UserProfile,
   UserSession,
@@ -74,6 +78,18 @@ interface RecipeRow {
   instructions: RecipeInstruction[] | null;
   nutrition_per_serving: NutritionPerServing | null;
   is_favorite: boolean | null;
+  created_at: string;
+  updated_at: string;
+}
+
+interface PlannedMealRow {
+  id: string;
+  user_id: string;
+  plan_date: string;
+  meal_slot: string;
+  recipe_id: string | null;
+  recipe_snapshot: Recipe;
+  servings_multiplier: number;
   created_at: string;
   updated_at: string;
 }
@@ -152,6 +168,34 @@ function mapRecipeRow(row: RecipeRow): Recipe {
       ? { ...row.nutrition_per_serving }
       : null,
     isFavorite: Boolean(row.is_favorite),
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+const PLANNED_MEAL_SELECT =
+  "id, user_id, plan_date, meal_slot, recipe_id, recipe_snapshot, servings_multiplier, created_at, updated_at";
+
+function parseUuidOrNotFound(
+  id: string,
+  notFoundMessage: string,
+): BackendResult<string> {
+  const trimmed = id.trim();
+  if (!UUID_PATTERN.test(trimmed)) {
+    return { ok: false, error: { code: "not_found", message: notFoundMessage } };
+  }
+  return { ok: true, data: trimmed };
+}
+
+function mapPlannedMealRow(row: PlannedMealRow): PlannedMeal {
+  return {
+    id: row.id,
+    userId: row.user_id,
+    planDate: row.plan_date,
+    mealSlot: row.meal_slot as MealSlot,
+    recipeId: row.recipe_id ?? row.recipe_snapshot.id,
+    servingsMultiplier: Number(row.servings_multiplier),
+    recipe: structuredClone(row.recipe_snapshot),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -1354,6 +1398,183 @@ export function createSupabaseAppBackend(supabase: SupabaseClient): AppBackend {
             code: "backend_error",
             message: error.message || "Unable to remove recipe from Cookbook.",
           },
+        };
+      }
+
+      return { ok: true, data: undefined };
+    },
+
+    async listPlannedMeals(
+      query: MealPlanQuery,
+    ): Promise<BackendResult<PlannedMeal[]>> {
+      const auth = await requireAuthenticatedUser("view your Meal Planner");
+      if (!auth.ok) return auth;
+
+      const { data, error } = await supabase
+        .from("planned_meals")
+        .select(PLANNED_MEAL_SELECT)
+        .eq("user_id", auth.data.id)
+        .gte("plan_date", query.startDate)
+        .lte("plan_date", query.endDate)
+        .order("plan_date", { ascending: true })
+        .order("created_at", { ascending: true })
+        .returns<PlannedMealRow[]>();
+
+      if (error) {
+        return {
+          ok: false,
+          error: {
+            code: "backend_error",
+            message: error.message || "Unable to load Meal Plan.",
+          },
+        };
+      }
+
+      return { ok: true, data: (data ?? []).map(mapPlannedMealRow) };
+    },
+
+    async scheduleMeal(
+      input: ScheduleMealInput,
+    ): Promise<BackendResult<PlannedMeal[]>> {
+      const auth = await requireAuthenticatedUser("schedule Meals");
+      if (!auth.ok) return auth;
+
+      const parsedRecipeId = parseUuidOrNotFound(
+        input.recipeId,
+        "Recipe not found.",
+      );
+      if (!parsedRecipeId.ok) return parsedRecipeId;
+
+      const { data: recipeRow, error: recipeError } = await supabase
+        .from("recipes")
+        .select(RECIPE_SELECT_COLUMNS)
+        .eq("id", parsedRecipeId.data)
+        .maybeSingle<RecipeRow>();
+
+      if (recipeError) {
+        return {
+          ok: false,
+          error: {
+            code: "backend_error",
+            message: recipeError.message || "Unable to verify Recipe.",
+          },
+        };
+      }
+
+      if (
+        !recipeRow ||
+        (!recipeRow.is_public && recipeRow.owner_id !== auth.data.id)
+      ) {
+        return {
+          ok: false,
+          error: { code: "not_found", message: "Recipe not found." },
+        };
+      }
+
+      const snapshot = mapRecipeRow(recipeRow);
+      const rows = input.planDates.map((date) => ({
+        user_id: auth.data.id,
+        plan_date: date,
+        meal_slot: input.mealSlot,
+        recipe_id: parsedRecipeId.data,
+        recipe_snapshot: snapshot,
+        servings_multiplier: input.servingsMultiplier,
+      }));
+
+      const { data, error } = await supabase
+        .from("planned_meals")
+        .insert(rows)
+        .select(PLANNED_MEAL_SELECT)
+        .returns<PlannedMealRow[]>();
+
+      if (error) {
+        return {
+          ok: false,
+          error: {
+            code: "backend_error",
+            message: error.message || "Unable to schedule Meals.",
+          },
+        };
+      }
+
+      return { ok: true, data: (data ?? []).map(mapPlannedMealRow) };
+    },
+
+    async updatePlannedMeal(
+      mealId: string,
+      input: UpdatePlannedMealInput,
+    ): Promise<BackendResult<PlannedMeal>> {
+      const auth = await requireAuthenticatedUser("update scheduled Meals");
+      if (!auth.ok) return auth;
+
+      const parsedMealId = parseUuidOrNotFound(
+        mealId,
+        "Scheduled Meal not found.",
+      );
+      if (!parsedMealId.ok) return parsedMealId;
+
+      const updates: Record<string, unknown> = {};
+      if (input.planDate !== undefined) updates.plan_date = input.planDate;
+      if (input.mealSlot !== undefined) updates.meal_slot = input.mealSlot;
+      if (input.servingsMultiplier !== undefined) {
+        updates.servings_multiplier = input.servingsMultiplier;
+      }
+
+      const { data, error } = await supabase
+        .from("planned_meals")
+        .update(updates)
+        .eq("id", parsedMealId.data)
+        .eq("user_id", auth.data.id)
+        .select(PLANNED_MEAL_SELECT)
+        .maybeSingle<PlannedMealRow>();
+
+      if (error || !data) {
+        return {
+          ok: false,
+          error: {
+            code: error ? "backend_error" : "not_found",
+            message: error?.message || "Scheduled Meal not found.",
+          },
+        };
+      }
+
+      return { ok: true, data: mapPlannedMealRow(data) };
+    },
+
+    async removePlannedMeal(
+      mealId: string,
+    ): Promise<BackendResult<void>> {
+      const auth = await requireAuthenticatedUser("remove scheduled Meals");
+      if (!auth.ok) return auth;
+
+      const parsedMealId = parseUuidOrNotFound(
+        mealId,
+        "Scheduled Meal not found.",
+      );
+      if (!parsedMealId.ok) return parsedMealId;
+
+      const { data, error } = await supabase
+        .from("planned_meals")
+        .delete()
+        .eq("id", parsedMealId.data)
+        .eq("user_id", auth.data.id)
+        .select("id")
+        .maybeSingle<{ id: string }>();
+
+      if (error) {
+        return {
+          ok: false,
+          error: {
+            code: "backend_error",
+            message: error.message || "Unable to remove scheduled Meal.",
+          },
+        };
+      }
+
+      if (!data) {
+        return {
+          ok: false,
+          error: { code: "not_found", message: "Scheduled Meal not found." },
         };
       }
 

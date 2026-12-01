@@ -173,6 +173,10 @@ export function getAppBackend(): AppBackend {
     setRecipeFavorite: forwardMethod("setRecipeFavorite"),
     setRecipePublished: forwardMethod("setRecipePublished"),
     deleteCookbookRecipe: forwardMethod("deleteCookbookRecipe"),
+    listPlannedMeals: forwardMethod("listPlannedMeals"),
+    scheduleMeal: forwardMethod("scheduleMeal"),
+    updatePlannedMeal: forwardMethod("updatePlannedMeal"),
+    removePlannedMeal: forwardMethod("removePlannedMeal"),
   };
 }
 

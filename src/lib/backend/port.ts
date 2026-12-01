@@ -4,12 +4,16 @@ import type {
   CatalogQuery,
   CookbookQuery,
   CookbookResult,
+  MealPlanQuery,
+  PlannedMeal,
   ProfileUpdateInput,
   Recipe,
   RecipeAuthorInput,
+  ScheduleMealInput,
   SignInInput,
   SignUpInput,
   SignUpResult,
+  UpdatePlannedMealInput,
   UploadRecipeImageInput,
   UserProfile,
   UserSession,
@@ -67,4 +71,15 @@ export interface AppBackend {
     isPublic: boolean,
   ): Promise<BackendResult<Recipe>>;
   deleteCookbookRecipe(recipeId: string): Promise<BackendResult<void>>;
+  listPlannedMeals(
+    query: MealPlanQuery,
+  ): Promise<BackendResult<PlannedMeal[]>>;
+  scheduleMeal(
+    input: ScheduleMealInput,
+  ): Promise<BackendResult<PlannedMeal[]>>;
+  updatePlannedMeal(
+    mealId: string,
+    input: UpdatePlannedMealInput,
+  ): Promise<BackendResult<PlannedMeal>>;
+  removePlannedMeal(mealId: string): Promise<BackendResult<void>>;
 }

@@ -13,12 +13,16 @@ import type {
   CatalogQuery,
   CookbookQuery,
   CookbookResult,
+  MealPlanQuery,
+  PlannedMeal,
   ProfileUpdateInput,
   Recipe,
   RecipeAuthorInput,
+  ScheduleMealInput,
   SignInInput,
   SignUpInput,
   SignUpResult,
+  UpdatePlannedMealInput,
   UploadRecipeImageInput,
   UserProfile,
   UserSession,
@@ -62,6 +66,7 @@ export interface InMemoryStore {
   userIdByEmail: Map<string, string>;
   sessions: Map<string, string>;
   recipes: Recipe[];
+  plannedMeals: PlannedMeal[];
   recipeImages: Map<string, StoredRecipeImage>;
   usdaFoodCache: Map<number, UsdaFoodProfile>;
   oauthCodes: Map<string, InMemoryOAuthUserSeed>;
@@ -113,6 +118,7 @@ export function createInMemoryStore(
     userIdByEmail: new Map(),
     sessions: new Map(),
     recipes: structuredClone(initial.recipes ?? []),
+    plannedMeals: [],
     recipeImages: new Map(),
     usdaFoodCache: new Map(),
     oauthCodes,
@@ -761,6 +767,111 @@ export function createInMemoryAppBackend(
         }
       }
 
+      return { ok: true, data: undefined };
+    },
+
+    async listPlannedMeals(
+      query: MealPlanQuery,
+    ): Promise<BackendResult<PlannedMeal[]>> {
+      const actor = requireAuthenticatedAccount("view your Meal Planner");
+      if (!actor.ok) return actor;
+
+      const meals = store.plannedMeals
+        .filter(
+          (m) =>
+            m.userId === actor.data.profile.id &&
+            m.planDate >= query.startDate &&
+            m.planDate <= query.endDate,
+        )
+        .sort((a, b) => a.planDate.localeCompare(b.planDate))
+        .map((m) => structuredClone(m));
+
+      return { ok: true, data: meals };
+    },
+
+    async scheduleMeal(
+      input: ScheduleMealInput,
+    ): Promise<BackendResult<PlannedMeal[]>> {
+      const actor = requireAuthenticatedAccount("schedule Meals");
+      if (!actor.ok) return actor;
+
+      const recipe =
+        store.recipes.find(
+          (r) =>
+            r.id === input.recipeId &&
+            (r.ownerId === actor.data.profile.id || r.isPublic),
+        );
+
+      if (!recipe) {
+        return {
+          ok: false,
+          error: { code: "not_found", message: "Recipe not found." },
+        };
+      }
+
+      const now = new Date().toISOString();
+      const created: PlannedMeal[] = input.planDates.map((date) => ({
+        id: randomUUID(),
+        userId: actor.data.profile.id,
+        planDate: date,
+        mealSlot: input.mealSlot,
+        recipeId: recipe.id,
+        servingsMultiplier: input.servingsMultiplier,
+        recipe: structuredClone(recipe),
+        createdAt: now,
+        updatedAt: now,
+      }));
+
+      store.plannedMeals.push(...created);
+      return { ok: true, data: created.map((m) => structuredClone(m)) };
+    },
+
+    async updatePlannedMeal(
+      mealId: string,
+      input: UpdatePlannedMealInput,
+    ): Promise<BackendResult<PlannedMeal>> {
+      const actor = requireAuthenticatedAccount("update scheduled Meals");
+      if (!actor.ok) return actor;
+
+      const meal = store.plannedMeals.find(
+        (m) => m.id === mealId && m.userId === actor.data.profile.id,
+      );
+      if (!meal) {
+        return {
+          ok: false,
+          error: { code: "not_found", message: "Scheduled Meal not found." },
+        };
+      }
+
+      if (input.planDate !== undefined) meal.planDate = input.planDate;
+      if (input.mealSlot !== undefined) meal.mealSlot = input.mealSlot;
+      if (input.servingsMultiplier !== undefined) {
+        meal.servingsMultiplier = input.servingsMultiplier;
+      }
+      meal.updatedAt = new Date().toISOString();
+
+      return { ok: true, data: structuredClone(meal) };
+    },
+
+    async removePlannedMeal(
+      mealId: string,
+    ): Promise<BackendResult<void>> {
+      const actor = requireAuthenticatedAccount(
+        "remove scheduled Meals",
+      );
+      if (!actor.ok) return actor;
+
+      const index = store.plannedMeals.findIndex(
+        (m) => m.id === mealId && m.userId === actor.data.profile.id,
+      );
+      if (index === -1) {
+        return {
+          ok: false,
+          error: { code: "not_found", message: "Scheduled Meal not found." },
+        };
+      }
+
+      store.plannedMeals.splice(index, 1);
       return { ok: true, data: undefined };
     },
   };

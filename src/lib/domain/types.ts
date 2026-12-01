@@ -142,6 +142,38 @@ export interface CookbookResult {
   counts: CookbookCounts;
 }
 
+export interface PlannedMeal {
+  id: string;
+  userId: string;
+  planDate: string;
+  mealSlot: MealSlot;
+  recipeId: string;
+  servingsMultiplier: number;
+  recipe: Recipe;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface MealPlanQuery {
+  startDate: string;
+  endDate: string;
+}
+
+export interface ScheduleMealInput {
+  planDates: string[];
+  mealSlot: MealSlot;
+  recipeId: string;
+  servingsMultiplier: number;
+}
+
+export interface UpdatePlannedMealInput {
+  planDate?: string;
+  mealSlot?: MealSlot;
+  servingsMultiplier?: number;
+}
+
+export type MacroTotals = Omit<NutritionPerServing, "source">;
+
 export interface UserProfile {
   id: string;
   email: string;
