@@ -14,6 +14,8 @@ import type {
   CookbookQuery,
   CookbookResult,
   MealPlanQuery,
+  NutritionGoal,
+  NutritionGoalInput,
   PlannedMeal,
   ProfileUpdateInput,
   Recipe,
@@ -27,6 +29,7 @@ import type {
   UserProfile,
   UserSession,
 } from "@/lib/domain/types";
+import { parseNutritionGoalInput } from "@/lib/health/nutrition-goals";
 import type { UsdaFoodProfile } from "@/lib/nutrition/providers";
 import {
   parseRecipeAuthorInput,
@@ -67,6 +70,7 @@ export interface InMemoryStore {
   sessions: Map<string, string>;
   recipes: Recipe[];
   plannedMeals: PlannedMeal[];
+  nutritionGoals: Map<string, NutritionGoal>;
   recipeImages: Map<string, StoredRecipeImage>;
   usdaFoodCache: Map<number, UsdaFoodProfile>;
   oauthCodes: Map<string, InMemoryOAuthUserSeed>;
@@ -119,6 +123,7 @@ export function createInMemoryStore(
     sessions: new Map(),
     recipes: structuredClone(initial.recipes ?? []),
     plannedMeals: [],
+    nutritionGoals: new Map(),
     recipeImages: new Map(),
     usdaFoodCache: new Map(),
     oauthCodes,
@@ -873,6 +878,32 @@ export function createInMemoryAppBackend(
 
       store.plannedMeals.splice(index, 1);
       return { ok: true, data: undefined };
+    },
+
+    async getNutritionGoal(): Promise<BackendResult<NutritionGoal | null>> {
+      const actor = requireAuthenticatedAccount("view your Nutrition Goals");
+      if (!actor.ok) return actor;
+
+      const existing = store.nutritionGoals.get(actor.data.profile.id) ?? null;
+      return { ok: true, data: existing ? structuredClone(existing) : null };
+    },
+
+    async upsertNutritionGoal(
+      input: NutritionGoalInput,
+    ): Promise<BackendResult<NutritionGoal>> {
+      const actor = requireAuthenticatedAccount("save your Nutrition Goals");
+      if (!actor.ok) return actor;
+
+      const parsed = parseNutritionGoalInput(input);
+      if (!parsed.ok) return parsed;
+
+      const goal: NutritionGoal = {
+        userId: actor.data.profile.id,
+        ...parsed.data,
+        updatedAt: new Date().toISOString(),
+      };
+      store.nutritionGoals.set(actor.data.profile.id, goal);
+      return { ok: true, data: structuredClone(goal) };
     },
   };
 }

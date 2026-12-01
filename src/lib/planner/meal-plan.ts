@@ -173,6 +173,14 @@ export function getMonthCalendarGrid(
   };
 }
 
+function toFiniteNonNegative(value: unknown): number {
+  const numeric = typeof value === "number" ? value : Number(value);
+  if (!Number.isFinite(numeric) || numeric <= 0) {
+    return 0;
+  }
+  return numeric;
+}
+
 export function computeMealMacros(
   meal: Pick<PlannedMeal, "servingsMultiplier" | "recipe">,
 ): MacroTotals {
@@ -180,13 +188,13 @@ export function computeMealMacros(
   if (!n) {
     return { calories: 0, proteinG: 0, carbsG: 0, fatG: 0, sugarG: 0 };
   }
-  const m = meal.servingsMultiplier;
+  const m = toFiniteNonNegative(meal.servingsMultiplier);
   return {
-    calories: roundToOneDecimal(n.calories * m),
-    proteinG: roundToOneDecimal(n.proteinG * m),
-    carbsG: roundToOneDecimal(n.carbsG * m),
-    fatG: roundToOneDecimal(n.fatG * m),
-    sugarG: roundToOneDecimal(n.sugarG * m),
+    calories: roundToOneDecimal(toFiniteNonNegative(n.calories) * m),
+    proteinG: roundToOneDecimal(toFiniteNonNegative(n.proteinG) * m),
+    carbsG: roundToOneDecimal(toFiniteNonNegative(n.carbsG) * m),
+    fatG: roundToOneDecimal(toFiniteNonNegative(n.fatG) * m),
+    sugarG: roundToOneDecimal(toFiniteNonNegative(n.sugarG) * m),
   };
 }
 

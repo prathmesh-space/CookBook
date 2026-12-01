@@ -15,6 +15,8 @@ import type {
   CookbookResult,
   MealPlanQuery,
   MealSlot,
+  NutritionGoal,
+  NutritionGoalInput,
   NutritionPerServing,
   PlannedMeal,
   ProfileUpdateInput,
@@ -32,6 +34,7 @@ import type {
   UserProfile,
   UserSession,
 } from "@/lib/domain/types";
+import { parseNutritionGoalInput } from "@/lib/health/nutrition-goals";
 import {
   parseRecipeAuthorInput,
   validateRecipeImageUpload,
@@ -91,6 +94,16 @@ interface PlannedMealRow {
   recipe_snapshot: Recipe;
   servings_multiplier: number;
   created_at: string;
+  updated_at: string;
+}
+
+interface NutritionGoalRow {
+  user_id: string;
+  calories: number | string;
+  protein_g: number | string;
+  carbs_g: number | string;
+  fat_g: number | string;
+  sugar_g: number | string;
   updated_at: string;
 }
 
@@ -175,6 +188,21 @@ function mapRecipeRow(row: RecipeRow): Recipe {
 
 const PLANNED_MEAL_SELECT =
   "id, user_id, plan_date, meal_slot, recipe_id, recipe_snapshot, servings_multiplier, created_at, updated_at";
+
+const NUTRITION_GOAL_SELECT =
+  "user_id, calories, protein_g, carbs_g, fat_g, sugar_g, updated_at";
+
+function mapNutritionGoalRow(row: NutritionGoalRow): NutritionGoal {
+  return {
+    userId: row.user_id,
+    calories: Number(row.calories),
+    proteinG: Number(row.protein_g),
+    carbsG: Number(row.carbs_g),
+    fatG: Number(row.fat_g),
+    sugarG: Number(row.sugar_g),
+    updatedAt: row.updated_at,
+  };
+}
 
 function parseUuidOrNotFound(
   id: string,
@@ -1579,6 +1607,67 @@ export function createSupabaseAppBackend(supabase: SupabaseClient): AppBackend {
       }
 
       return { ok: true, data: undefined };
+    },
+
+    async getNutritionGoal(): Promise<BackendResult<NutritionGoal | null>> {
+      const auth = await requireAuthenticatedUser("view your Nutrition Goals");
+      if (!auth.ok) return auth;
+
+      const { data, error } = await supabase
+        .from("nutrition_goals")
+        .select(NUTRITION_GOAL_SELECT)
+        .eq("user_id", auth.data.id)
+        .maybeSingle<NutritionGoalRow>();
+
+      if (error) {
+        return {
+          ok: false,
+          error: {
+            code: "backend_error",
+            message: error.message || "Unable to load Nutrition Goals.",
+          },
+        };
+      }
+
+      return { ok: true, data: data ? mapNutritionGoalRow(data) : null };
+    },
+
+    async upsertNutritionGoal(
+      input: NutritionGoalInput,
+    ): Promise<BackendResult<NutritionGoal>> {
+      const auth = await requireAuthenticatedUser("save your Nutrition Goals");
+      if (!auth.ok) return auth;
+
+      const parsed = parseNutritionGoalInput(input);
+      if (!parsed.ok) return parsed;
+
+      const { data, error } = await supabase
+        .from("nutrition_goals")
+        .upsert(
+          {
+            user_id: auth.data.id,
+            calories: parsed.data.calories,
+            protein_g: parsed.data.proteinG,
+            carbs_g: parsed.data.carbsG,
+            fat_g: parsed.data.fatG,
+            sugar_g: parsed.data.sugarG,
+          },
+          { onConflict: "user_id" },
+        )
+        .select(NUTRITION_GOAL_SELECT)
+        .single<NutritionGoalRow>();
+
+      if (error || !data) {
+        return {
+          ok: false,
+          error: {
+            code: "backend_error",
+            message: error?.message || "Unable to save Nutrition Goals.",
+          },
+        };
+      }
+
+      return { ok: true, data: mapNutritionGoalRow(data) };
     },
   };
 }

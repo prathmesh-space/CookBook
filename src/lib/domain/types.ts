@@ -174,6 +174,13 @@ export interface UpdatePlannedMealInput {
 
 export type MacroTotals = Omit<NutritionPerServing, "source">;
 
+export type NutritionGoalInput = MacroTotals;
+
+export interface NutritionGoal extends MacroTotals {
+  userId: string;
+  updatedAt: string;
+}
+
 export interface UserProfile {
   id: string;
   email: string;

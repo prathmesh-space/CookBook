@@ -177,6 +177,8 @@ export function getAppBackend(): AppBackend {
     scheduleMeal: forwardMethod("scheduleMeal"),
     updatePlannedMeal: forwardMethod("updatePlannedMeal"),
     removePlannedMeal: forwardMethod("removePlannedMeal"),
+    getNutritionGoal: forwardMethod("getNutritionGoal"),
+    upsertNutritionGoal: forwardMethod("upsertNutritionGoal"),
   };
 }
 

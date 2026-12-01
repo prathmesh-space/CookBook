@@ -5,6 +5,8 @@ import type {
   CookbookQuery,
   CookbookResult,
   MealPlanQuery,
+  NutritionGoal,
+  NutritionGoalInput,
   PlannedMeal,
   ProfileUpdateInput,
   Recipe,
@@ -82,4 +84,8 @@ export interface AppBackend {
     input: UpdatePlannedMealInput,
   ): Promise<BackendResult<PlannedMeal>>;
   removePlannedMeal(mealId: string): Promise<BackendResult<void>>;
+  getNutritionGoal(): Promise<BackendResult<NutritionGoal | null>>;
+  upsertNutritionGoal(
+    input: NutritionGoalInput,
+  ): Promise<BackendResult<NutritionGoal>>;
 }

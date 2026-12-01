@@ -21,6 +21,16 @@ interface PlannedMealRowFake {
   updated_at: string;
 }
 
+interface NutritionGoalRowFake {
+  user_id: string;
+  calories: number | string;
+  protein_g: number | string;
+  carbs_g: number | string;
+  fat_g: number | string;
+  sugar_g: number | string;
+  updated_at: string;
+}
+
 interface ProfileRow {
   id: string;
   display_name: string;
@@ -138,6 +148,7 @@ function createFakeSupabaseClient(initial: {
     structuredClone(row),
   );
   const plannedMeals: PlannedMealRowFake[] = [];
+  const nutritionGoals = new Map<string, NutritionGoalRowFake>();
 
   function createRecipesQuery(cols?: string, opts?: { head?: boolean; count?: string }) {
     const predicates: Array<(row: RecipeRow) => boolean> = [];
@@ -649,6 +660,66 @@ function createFakeSupabaseClient(initial: {
               },
             };
             return builder;
+          },
+        };
+      }
+      if (table === "nutrition_goals") {
+        return {
+          select() {
+            return {
+              eq(col: string, val: string) {
+                return {
+                  async maybeSingle<T>() {
+                    if (!currentUser || col !== "user_id" || val !== currentUser.id) {
+                      return { data: null, error: null };
+                    }
+                    const row = nutritionGoals.get(val) ?? null;
+                    return {
+                      data: row ? (structuredClone(row) as unknown as T) : null,
+                      error: null,
+                    };
+                  },
+                };
+              },
+            };
+          },
+          upsert(payload: Omit<NutritionGoalRowFake, "updated_at">) {
+            if (!currentUser || payload.user_id !== currentUser.id) {
+              return {
+                select() {
+                  return {
+                    async single<T>() {
+                      return {
+                        data: null as unknown as T,
+                        error: { message: "RLS policy violation" },
+                      };
+                    },
+                  };
+                },
+              };
+            }
+            const stored: NutritionGoalRowFake = {
+              user_id: payload.user_id,
+              calories: String(payload.calories),
+              protein_g: String(payload.protein_g),
+              carbs_g: String(payload.carbs_g),
+              fat_g: String(payload.fat_g),
+              sugar_g: String(payload.sugar_g),
+              updated_at: "2026-12-01T00:00:00.000Z",
+            };
+            nutritionGoals.set(payload.user_id, stored);
+            return {
+              select() {
+                return {
+                  async single<T>() {
+                    return {
+                      data: structuredClone(stored) as unknown as T,
+                      error: null,
+                    };
+                  },
+                };
+              },
+            };
           },
         };
       }
@@ -1463,5 +1534,56 @@ describe("SupabaseAppBackend", () => {
     expect(
       await backend.getCatalogRecipeById(catalogRow.id),
     ).toMatchObject({ ok: true });
+  });
+
+  it("persists per-user Nutrition Goals including zero targets and coerces Postgres numeric strings safely", async () => {
+    const userAda = {
+      id: "supa-ada-goal",
+      email: "ada-goal@example.com",
+      user_metadata: { display_name: "Chef Ada" },
+    } as unknown as User;
+    const userBob = {
+      id: "supa-bob-goal",
+      email: "bob-goal@example.com",
+      user_metadata: { display_name: "Chef Bob" },
+    } as unknown as User;
+
+    const db = createFakeSupabaseClient({ user: userAda });
+    const backend = createSupabaseAppBackend(db.client);
+
+    expect(await backend.getNutritionGoal()).toEqual({ ok: true, data: null });
+
+    const saved = await backend.upsertNutritionGoal({
+      calories: 1950,
+      proteinG: 135,
+      carbsG: 200,
+      fatG: 0,
+      sugarG: 0,
+    });
+    expect(saved.ok).toBe(true);
+    if (!saved.ok) return;
+    expect(saved.data).toMatchObject({
+      userId: userAda.id,
+      calories: 1950,
+      proteinG: 135,
+      carbsG: 200,
+      fatG: 0,
+      sugarG: 0,
+    });
+
+    const fetched = await backend.getNutritionGoal();
+    expect(fetched.ok).toBe(true);
+    if (fetched.ok) {
+      expect(fetched.data).toMatchObject({
+        calories: 1950,
+        proteinG: 135,
+        carbsG: 200,
+        fatG: 0,
+        sugarG: 0,
+      });
+    }
+
+    db.setUser(userBob);
+    expect(await backend.getNutritionGoal()).toEqual({ ok: true, data: null });
   });
 });

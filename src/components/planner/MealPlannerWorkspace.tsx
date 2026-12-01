@@ -10,8 +10,10 @@ import {
   Plus,
   Trash2,
 } from "lucide-react";
+import { NutritionGoalComparison } from "@/components/health/NutritionGoalComparison";
+import { NutritionGoalForm } from "@/components/health/NutritionGoalForm";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import {
   Card,
   CardContent,
@@ -26,9 +28,12 @@ import type {
   CatalogPageResult,
   CookbookResult,
   MealSlot,
+  NutritionGoal,
   PlannedMeal,
   Recipe,
 } from "@/lib/domain/types";
+import { fetchNutritionGoalRequest } from "@/lib/health/health-client";
+import { evaluateNutritionAgainstGoal } from "@/lib/health/nutrition-goals";
 import {
   computeMealMacros,
   expandLocalDateRange,
@@ -132,6 +137,12 @@ export function MealPlannerWorkspace({
   const [editSlot, setEditSlot] = React.useState<MealSlot>("dinner");
   const [editMultiplier, setEditMultiplier] = React.useState("1");
 
+  const [nutritionGoal, setNutritionGoal] = React.useState<NutritionGoal | null>(
+    null,
+  );
+  const [loadingGoal, setLoadingGoal] = React.useState(true);
+  const [showGoalEditor, setShowGoalEditor] = React.useState(false);
+
   const grid = React.useMemo(
     () => getMonthCalendarGrid(viewMonth.year, viewMonth.month),
     [viewMonth.year, viewMonth.month],
@@ -186,9 +197,11 @@ export function MealPlannerWorkspace({
         { signal: controller.signal },
         "Unable to load Catalog Recipes right now.",
       ),
-    ]).then(([cookbookRes, catalogRes]) => {
+      fetchNutritionGoalRequest(controller.signal),
+    ]).then(([cookbookRes, catalogRes, goalRes]) => {
       if (controller.signal.aborted) return;
       setLoadingRecipes(false);
+      setLoadingGoal(false);
       if (cookbookRes.ok) {
         setCookbookRecipes((cookbookRes.data as CookbookResult).items);
       }
@@ -196,6 +209,9 @@ export function MealPlannerWorkspace({
         setCatalogRecipes(catalogRes.data.items);
         setCatalogPage(catalogRes.data.page);
         setCatalogTotalPages(catalogRes.data.totalPages);
+      }
+      if (goalRes.ok) {
+        setNutritionGoal(goalRes.data.goal);
       }
     });
 
@@ -276,10 +292,17 @@ export function MealPlannerWorkspace({
     [meals, selectedDateSet],
   );
 
-  const selectedMacros = React.useMemo(
-    () => summarizeDailyMacros(selectedMeals),
-    [selectedMeals],
+  const selectedEvaluation = React.useMemo(
+    () =>
+      evaluateNutritionAgainstGoal({
+        meals: selectedMeals,
+        startDate: normalizedRange.startDate,
+        endDate: normalizedRange.endDate,
+        goal: nutritionGoal,
+      }),
+    [selectedMeals, normalizedRange.startDate, normalizedRange.endDate, nutritionGoal],
   );
+  const selectedMacros = selectedEvaluation.totals;
 
   const pickerEntries = React.useMemo(() => {
     const needle = recipeSearch.trim().toLowerCase();
@@ -763,6 +786,58 @@ export function MealPlannerWorkspace({
           </CardContent>
         </Card>
       </div>
+
+      {/* Calendar Nutrition Summary & Goal Comparison */}
+      <Card>
+        <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <CardTitle className="text-xl">
+              Nutrition Summary ({selectionSummary})
+            </CardTitle>
+            <CardDescription>
+              Compare scheduled Meals against your daily Nutrition Goals across
+              the selected {selectedDates.length === 1 ? "day" : "date range"}.
+            </CardDescription>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => setShowGoalEditor((prev) => !prev)}
+            >
+              {showGoalEditor ? "Hide Goal Settings" : "Manage Goals"}
+            </Button>
+            <Link
+              href="/health"
+              className={buttonVariants({ variant: "outline", size: "sm" })}
+            >
+              Health Dashboard
+            </Link>
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <NutritionGoalComparison
+            evaluation={selectedEvaluation}
+            goal={nutritionGoal}
+            compact
+          />
+          {showGoalEditor && (
+            <div className="border-t pt-4">
+              <NutritionGoalForm
+                goal={nutritionGoal}
+                loading={loadingGoal}
+                idPrefix="planner-goal"
+                compact
+                onSaved={(savedGoal) => {
+                  setNutritionGoal(savedGoal);
+                  pushToast("success", "Nutrition Goals updated.");
+                }}
+              />
+            </div>
+          )}
+        </CardContent>
+      </Card>
 
       {/* Selected Day(s) Meals & Macros */}
       <Card>

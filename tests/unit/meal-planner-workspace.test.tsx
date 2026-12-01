@@ -215,4 +215,91 @@ describe("MealPlannerWorkspace", () => {
       ).not.toBeInTheDocument();
     });
   });
+
+  it("displays Nutrition Goal comparison in Calendar summary and lets user edit goals inline", async () => {
+    const user = userEvent.setup();
+    const initialMeal = makeMeal({ servingsMultiplier: 2 });
+    let savedGoal = {
+      userId: "user-1",
+      calories: 1000,
+      proteinG: 50,
+      carbsG: 120,
+      fatG: 30,
+      sugarG: 0,
+      updatedAt: "2026-12-01T00:00:00.000Z",
+    };
+
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      const url = typeof input === "string" ? input : input.toString();
+      const method = init?.method ?? "GET";
+
+      if (url.startsWith("/api/planner?") && method === "GET") {
+        return new Response(JSON.stringify({ meals: [initialMeal] }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      if (url.startsWith("/api/cookbook") && method === "GET") {
+        return new Response(
+          JSON.stringify({
+            items: [],
+            counts: { all: 0, savedCopy: 0, custom: 0, ai: 0, favorites: 0 },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      if (url.startsWith("/api/catalog") && method === "GET") {
+        return new Response(
+          JSON.stringify({
+            items: [],
+            totalCount: 0,
+            page: 1,
+            pageSize: 24,
+            totalPages: 0,
+            facets: { diets: [], intolerances: [], cuisines: [], mealSlots: [] },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      if (url === "/api/nutrition-goals" && method === "GET") {
+        return new Response(JSON.stringify({ goal: savedGoal }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      if (url === "/api/nutrition-goals" && method === "PUT") {
+        const body = JSON.parse(String(init?.body)) as typeof savedGoal;
+        savedGoal = { ...savedGoal, ...body };
+        return new Response(JSON.stringify({ goal: savedGoal }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+
+      return new Response(JSON.stringify({ error: { message: "Unhandled" } }), {
+        status: 404,
+      });
+    });
+
+    render(<MealPlannerWorkspace initialDate="2026-12-01" />);
+
+    await waitFor(() => {
+      expect(screen.getByText(/1000 kcal target/i)).toBeInTheDocument();
+    });
+    expect(screen.getByText(/over by 10g/i)).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /manage goals/i }));
+    const sugarInput = screen.getByLabelText(/sugar \(g\)/i);
+    expect(sugarInput).toHaveValue(0);
+
+    await user.clear(sugarInput);
+    await user.type(sugarInput, "20");
+    await user.click(
+      screen.getByRole("button", { name: /save nutrition goals/i }),
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText(/^20g target$/i)).toBeInTheDocument();
+    });
+  });
 });
