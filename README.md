@@ -44,7 +44,7 @@ Copy `.env.example` to `.env.local` for local connected development, or configur
 
 ## Supabase Setup
 
-1. Apply all SQL migrations in `supabase/migrations/` in order (`0001_profiles.sql` through `0008_security_hardening.sql`) via the Supabase CLI (`supabase db push`) or SQL Editor.
+1. Apply all SQL migrations in `supabase/migrations/` in order (`0001_profiles.sql` through `0009_advisor_hardening.sql`) via the Supabase CLI (`supabase db push`) or SQL Editor.
 2. In **Supabase Authentication -> URL Configuration**, add your local (`http://localhost:3000/auth/callback`) and production (`https://<your-domain>/auth/callback`) redirect URLs.
 3. Configure Google OAuth provider credentials in Supabase Auth if enabling **Continue with Google**.
 
