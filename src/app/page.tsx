@@ -12,7 +12,10 @@ import {
 import { isPersonalWorkspacePath } from "@/lib/auth/routes";
 import { getServerSession } from "@/lib/auth/session";
 import { getAppBackend } from "@/lib/backend";
-import { MEAL_SLOT_LABELS } from "@/lib/recipes/catalog";
+import {
+  MEAL_SLOT_LABELS,
+  redactPublicCatalogPage,
+} from "@/lib/recipes/catalog";
 import { WORKSPACE_SECTIONS } from "@/lib/navigation";
 
 export default async function HomePage() {
@@ -21,7 +24,9 @@ export default async function HomePage() {
     getServerSession(),
     backend.queryCatalogRecipes({ page: 1, pageSize: 3 }),
   ]);
-  const previewRecipes = catalogResult.ok ? catalogResult.data.items : [];
+  const previewRecipes = catalogResult.ok
+    ? redactPublicCatalogPage(catalogResult.data).items
+    : [];
 
   return (
     <div className="space-y-12">

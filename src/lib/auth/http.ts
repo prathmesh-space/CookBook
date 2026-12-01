@@ -17,6 +17,116 @@ const ERROR_STATUS_MAP: Record<BackendErrorCode, number> = {
 };
 
 const VALID_HOST_PATTERN = /^[a-zA-Z0-9.-]+(:\d{1,5})?$/;
+const SAFE_BACKEND_ERROR_MESSAGE =
+  "Something went wrong. Please try again.";
+
+function parseConfiguredOrigin(raw: string | undefined): URL | null {
+  if (!raw) return null;
+  try {
+    const parsed = new URL(raw.trim());
+    if (parsed.protocol === "http:" || parsed.protocol === "https:") {
+      return parsed;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+function getConfiguredOrigin(): URL | null {
+  return parseConfiguredOrigin(
+    process.env.APP_ORIGIN ?? process.env.NEXT_PUBLIC_SITE_URL,
+  );
+}
+
+function getAllowedForwardedHosts(
+  requestHost: string,
+  configuredOrigin: URL | null,
+): Set<string> {
+  const allowed = new Set<string>([requestHost.toLowerCase()]);
+  if (configuredOrigin) {
+    allowed.add(configuredOrigin.host.toLowerCase());
+  }
+
+  for (const envHost of [
+    process.env.VERCEL_PROJECT_PRODUCTION_URL,
+    process.env.VERCEL_URL,
+  ]) {
+    if (envHost && VALID_HOST_PATTERN.test(envHost.trim())) {
+      allowed.add(envHost.trim().toLowerCase());
+    }
+  }
+
+  const rawAllowed = process.env.ALLOWED_HOSTS;
+  if (rawAllowed) {
+    for (const host of rawAllowed.split(",")) {
+      const trimmed = host.trim().toLowerCase();
+      if (trimmed && VALID_HOST_PATTERN.test(trimmed)) {
+        allowed.add(trimmed);
+      }
+    }
+  }
+
+  return allowed;
+}
+
+export function isTrustedHttpsRequest(
+  request: Request,
+  targetHost?: string,
+): boolean {
+  if (process.env.VERCEL === "1") {
+    return true;
+  }
+
+  let fallbackProtocol = "";
+  let fallbackHost = targetHost ?? "";
+  try {
+    const parsed = new URL(request.url);
+    fallbackProtocol = parsed.protocol;
+    if (!fallbackHost) {
+      fallbackHost = parsed.host;
+    }
+  } catch {
+    if (process.env.NODE_ENV === "production") {
+      return true;
+    }
+  }
+
+  const hostLower = fallbackHost.toLowerCase();
+  const isLocalHost =
+    hostLower === "localhost" ||
+    hostLower.startsWith("localhost:") ||
+    hostLower === "127.0.0.1" ||
+    hostLower.startsWith("127.0.0.1:");
+
+  if (process.env.NODE_ENV === "production" && !isLocalHost) {
+    return true;
+  }
+
+  const forwardedProto = request.headers
+    .get("x-forwarded-proto")
+    ?.split(",")[0]
+    ?.trim()
+    .toLowerCase();
+  if (forwardedProto === "http" || forwardedProto === "https") {
+    return forwardedProto === "https";
+  }
+
+  return fallbackProtocol === "https:";
+}
+
+export function sanitizeBackendError(error: BackendError): BackendError {
+  if (error.code !== "backend_error") {
+    return error;
+  }
+  if (error.message) {
+    console.error("[backend_error]", error.message);
+  }
+  return {
+    code: "backend_error",
+    message: SAFE_BACKEND_ERROR_MESSAGE,
+  };
+}
 
 export function statusForBackendError(code: BackendErrorCode): number {
   return ERROR_STATUS_MAP[code] ?? 500;
@@ -26,35 +136,84 @@ export function jsonBackendError(
   error: BackendError,
   context?: RouteBackendContext,
 ): NextResponse {
+  const safeError = sanitizeBackendError(error);
   const response = NextResponse.json(
-    { error },
-    { status: statusForBackendError(error.code) },
+    { error: safeError },
+    { status: statusForBackendError(safeError.code) },
   );
   return context ? context.applyCookies(response) : response;
 }
 
 export function resolveRequestOrigin(request: Request): string {
-  const fallbackOrigin = new URL(request.url).origin;
+  const fallbackUrl = new URL(request.url);
+  const fallbackOrigin = fallbackUrl.origin;
+  const configuredOrigin = getConfiguredOrigin();
   const forwardedHost = request.headers
     .get("x-forwarded-host")
     ?.split(",")[0]
     ?.trim();
 
   if (!forwardedHost || !VALID_HOST_PATTERN.test(forwardedHost)) {
-    return fallbackOrigin;
+    return configuredOrigin ? configuredOrigin.origin : fallbackOrigin;
   }
 
-  const forwardedProto = request.headers
-    .get("x-forwarded-proto")
-    ?.split(",")[0]
-    ?.trim()
-    .toLowerCase();
-  const proto =
-    forwardedProto === "http" || forwardedProto === "https"
-      ? forwardedProto
-      : new URL(fallbackOrigin).protocol.replace(":", "");
+  const isVercelEdge = process.env.VERCEL === "1";
+  const allowedHosts = getAllowedForwardedHosts(
+    fallbackUrl.host,
+    configuredOrigin,
+  );
+  if (!isVercelEdge && !allowedHosts.has(forwardedHost.toLowerCase())) {
+    return configuredOrigin ? configuredOrigin.origin : fallbackOrigin;
+  }
+
+  const proto = isTrustedHttpsRequest(request, forwardedHost)
+    ? "https"
+    : "http";
 
   return `${proto}://${forwardedHost}`;
+}
+
+export function isSameOriginMutation(request: Request): boolean {
+  const method = request.method.toUpperCase();
+  if (method === "GET" || method === "HEAD" || method === "OPTIONS") {
+    return true;
+  }
+
+  const fetchSite = request.headers
+    .get("sec-fetch-site")
+    ?.trim()
+    .toLowerCase();
+  if (fetchSite === "cross-site") {
+    return false;
+  }
+
+  const originHeader = request.headers.get("origin");
+  if (!originHeader) {
+    return true;
+  }
+
+  let parsedOrigin: URL;
+  try {
+    parsedOrigin = new URL(originHeader);
+  } catch {
+    return false;
+  }
+
+  const expectedOrigin = new URL(resolveRequestOrigin(request));
+  if (parsedOrigin.origin === expectedOrigin.origin) {
+    return true;
+  }
+
+  if (getConfiguredOrigin()) {
+    return false;
+  }
+
+  const requestHost = request.headers.get("host")?.trim().toLowerCase();
+  return (
+    Boolean(requestHost) &&
+    parsedOrigin.protocol === expectedOrigin.protocol &&
+    parsedOrigin.host.toLowerCase() === requestHost
+  );
 }
 
 export async function readJsonBody(

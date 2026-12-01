@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { isSameOriginMutation } from "@/lib/auth/http";
 import { evaluateProxyRequest } from "@/lib/auth/proxy";
 import { isPersonalWorkspacePath } from "@/lib/auth/routes";
 import {
@@ -25,6 +26,24 @@ function applyPendingCookiesAndHeaders(
 }
 
 export async function proxy(request: NextRequest) {
+  if (
+    request.nextUrl.pathname.startsWith("/api/") &&
+    !isSameOriginMutation(request)
+  ) {
+    return NextResponse.json(
+      {
+        error: {
+          code: "forbidden",
+          message: "Cross-origin state-changing requests are not allowed.",
+        },
+      },
+      {
+        status: 403,
+        headers: { "Cache-Control": "private, no-store" },
+      },
+    );
+  }
+
   let response = NextResponse.next({ request });
   const pendingCookies = new Map<string, CookieMutation>();
   const pendingHeaders: Record<string, string> = {};

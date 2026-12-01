@@ -1,6 +1,19 @@
 import { NextResponse } from "next/server";
 import { jsonBackendError } from "@/lib/auth/http";
 import { createRouteAppBackend, type RouteBackendContext } from "@/lib/backend";
+import { MAX_RECIPE_IMAGE_BYTES } from "@/lib/recipes/authoring";
+
+const MULTIPART_OVERHEAD_BYTES = 64 * 1024;
+
+function oversizedImageError(context: RouteBackendContext) {
+  return jsonBackendError(
+    {
+      code: "validation_error",
+      message: "Cover image must be 5 MB or smaller.",
+    },
+    context,
+  );
+}
 
 export function createCookbookImageHandlers(
   resolveContext: (request: Request) => Promise<RouteBackendContext> =
@@ -17,6 +30,17 @@ export function createCookbookImageHandlers(
         },
         context,
       );
+    }
+
+    const contentLengthHeader = request.headers.get("content-length");
+    if (contentLengthHeader) {
+      const contentLength = Number(contentLengthHeader);
+      if (
+        Number.isFinite(contentLength) &&
+        contentLength > MAX_RECIPE_IMAGE_BYTES + MULTIPART_OVERHEAD_BYTES
+      ) {
+        return oversizedImageError(context);
+      }
     }
 
     let formData: FormData;
@@ -45,6 +69,14 @@ export function createCookbookImageHandlers(
         },
         context,
       );
+    }
+
+    if (
+      "size" in entry &&
+      typeof entry.size === "number" &&
+      entry.size > MAX_RECIPE_IMAGE_BYTES
+    ) {
+      return oversizedImageError(context);
     }
 
     const bytes = new Uint8Array(await entry.arrayBuffer());

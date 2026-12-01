@@ -53,6 +53,9 @@ describe("Catalog API Route Handlers", () => {
       ),
     ).toBe(true);
     expect(
+      body.items.every((recipe: Recipe) => recipe.ownerId === null),
+    ).toBe(true);
+    expect(
       body.items.some((recipe: Recipe) => recipe.id === "private-recipe-1"),
     ).toBe(false);
   });

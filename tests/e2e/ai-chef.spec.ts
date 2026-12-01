@@ -49,6 +49,11 @@ test.describe("AI Chef recipe generation and Cookbook saving", () => {
       page.getByText("AI Chef Recipe", { exact: true }),
     ).toBeVisible();
 
+    const hasOverflow = await page.evaluate(
+      () => document.documentElement.scrollWidth > window.innerWidth,
+    );
+    expect(hasOverflow).toBe(false);
+
     expect(pageErrors).toEqual([]);
     expect(consoleErrors).toEqual([]);
   });

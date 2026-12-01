@@ -33,7 +33,7 @@ test.describe("Calendar Meal Planner", () => {
       .getByRole("textbox", { name: /^step 1$/i })
       .fill("Cook quinoa and serve warm.");
     await page.getByRole("button", { name: /save recipe/i }).click();
-    await expect(page).toHaveURL(/\/cookbook\/[a-z0-9-]+$/i);
+    await expect(page).toHaveURL(/\/cookbook\/(?!new$)[a-z0-9-]+\?notice=created$/i);
 
     await page.goto("/planner");
     await expect(

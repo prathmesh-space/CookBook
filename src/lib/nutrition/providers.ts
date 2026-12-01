@@ -2,6 +2,7 @@ import type {
   UsdaFoodProfile,
   UsdaNutrientsPer100g,
 } from "@/lib/domain/types";
+import { AI_CHEF_SYSTEM_INSTRUCTION } from "@/lib/recipes/ai-chef";
 import { roundToOneDecimal } from "@/lib/recipes/scaling";
 
 export type { UsdaFoodProfile, UsdaNutrientsPer100g };
@@ -508,6 +509,9 @@ export function createGeminiRecipeGenerator(options: {
         "x-goog-api-key": options.apiKey,
       },
       body: JSON.stringify({
+        systemInstruction: {
+          parts: [{ text: AI_CHEF_SYSTEM_INSTRUCTION }],
+        },
         contents: [{ role: "user", parts: [{ text: prompt }] }],
         generationConfig: {
           responseMimeType: "application/json",

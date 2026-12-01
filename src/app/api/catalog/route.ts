@@ -1,7 +1,10 @@
 import { NextResponse } from "next/server";
 import { jsonBackendError } from "@/lib/auth/http";
 import { createRouteAppBackend, type RouteBackendContext } from "@/lib/backend";
-import { parseCatalogSearchParams } from "@/lib/recipes/catalog";
+import {
+  parseCatalogSearchParams,
+  redactPublicCatalogPage,
+} from "@/lib/recipes/catalog";
 
 export function createCatalogGetHandler(
   resolveContext: (request: Request) => Promise<RouteBackendContext> =
@@ -17,7 +20,9 @@ export function createCatalogGetHandler(
       return jsonBackendError(result.error, context);
     }
 
-    const response = NextResponse.json(result.data, { status: 200 });
+    const response = NextResponse.json(redactPublicCatalogPage(result.data), {
+      status: 200,
+    });
     return context.applyCookies(response);
   };
 }

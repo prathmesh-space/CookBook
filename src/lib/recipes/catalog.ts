@@ -349,3 +349,22 @@ export function buildCatalogSearchParams(query: CatalogQuery): URLSearchParams {
 
   return params;
 }
+
+/**
+ * Strips private owner UUIDs before returning public Catalog recipes to clients.
+ */
+export function redactPublicCatalogRecipe(recipe: Recipe): Recipe {
+  return {
+    ...recipe,
+    ownerId: null,
+  };
+}
+
+export function redactPublicCatalogPage(
+  page: CatalogPageResult,
+): CatalogPageResult {
+  return {
+    ...page,
+    items: page.items.map(redactPublicCatalogRecipe),
+  };
+}

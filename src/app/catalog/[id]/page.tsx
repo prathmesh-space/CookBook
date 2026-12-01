@@ -3,8 +3,10 @@ import { notFound } from "next/navigation";
 import { RecipeDetailView } from "@/components/recipes/RecipeDetailView";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { sanitizeBackendError } from "@/lib/auth/http";
 import { getServerSession } from "@/lib/auth/session";
 import { getAppBackend } from "@/lib/backend";
+import { redactPublicCatalogRecipe } from "@/lib/recipes/catalog";
 import { loadSavedCatalogMap } from "@/lib/recipes/cookbook";
 
 export const dynamic = "force-dynamic";
@@ -40,7 +42,7 @@ export default async function CatalogRecipeDetailPage({
             role="alert"
             className="rounded-md border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-900"
           >
-            {result.error.message}
+            {sanitizeBackendError(result.error).message}
           </div>
           <Link
             href="/catalog"
@@ -59,7 +61,7 @@ export default async function CatalogRecipeDetailPage({
 
   return (
     <RecipeDetailView
-      recipe={result.data}
+      recipe={redactPublicCatalogRecipe(result.data)}
       mode="catalog"
       isAuthenticated={Boolean(session)}
       initialSavedRecipeId={initialSavedRecipeId}

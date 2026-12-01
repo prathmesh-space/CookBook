@@ -148,20 +148,31 @@ describe("Auth and Profile Route Handlers", () => {
     const oauthStart = createOAuthPostHandler(resolveContext);
     const callback = createAuthCallbackGetHandler(resolveContext);
 
-    const startRes = await oauthStart(
-      new NextRequest("http://localhost:3000/api/auth/oauth", {
-        method: "POST",
-        headers: {
-          "content-type": "application/json",
-          "x-forwarded-host": "cookbook.example.com",
-          "x-forwarded-proto": "https",
-        },
-        body: JSON.stringify({
-          provider: "google",
-          next: "https://evil.example/steal",
+    const prevAllowedHosts = process.env.ALLOWED_HOSTS;
+    process.env.ALLOWED_HOSTS = "cookbook.example.com";
+    let startRes: Response;
+    try {
+      startRes = await oauthStart(
+        new NextRequest("http://localhost:3000/api/auth/oauth", {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            "x-forwarded-host": "cookbook.example.com",
+            "x-forwarded-proto": "https",
+          },
+          body: JSON.stringify({
+            provider: "google",
+            next: "https://evil.example/steal",
+          }),
         }),
-      }),
-    );
+      );
+    } finally {
+      if (prevAllowedHosts === undefined) {
+        delete process.env.ALLOWED_HOSTS;
+      } else {
+        process.env.ALLOWED_HOSTS = prevAllowedHosts;
+      }
+    }
     expect(startRes.status).toBe(200);
     const startJson = await startRes.json();
     expect(startJson.url).toContain(

@@ -1,5 +1,6 @@
 import { cookies } from "next/headers";
 import type { NextRequest, NextResponse } from "next/server";
+import { isTrustedHttpsRequest } from "@/lib/auth/http";
 import {
   createInMemoryAppBackend,
   createInMemoryStore,
@@ -194,18 +195,6 @@ export interface RouteBackendContext {
   applyCookies(response: NextResponse): NextResponse;
 }
 
-function isHttpsRequest(request: Request): boolean {
-  const forwardedProto = request.headers.get("x-forwarded-proto");
-  if (forwardedProto) {
-    return forwardedProto.split(",")[0].trim() === "https";
-  }
-  try {
-    return new URL(request.url).protocol === "https:";
-  } catch {
-    return false;
-  }
-}
-
 /**
  * Creates a Route Handler AppBackend context that captures session cookie updates
  * and applies them (along with no-store headers) to the outgoing NextResponse.
@@ -213,7 +202,7 @@ function isHttpsRequest(request: Request): boolean {
 export async function createRouteAppBackend(
   request: NextRequest | Request,
 ): Promise<RouteBackendContext> {
-  const secure = isHttpsRequest(request);
+  const secure = isTrustedHttpsRequest(request);
   const pendingMutations = new Map<string, CookieMutation>();
   const pendingHeaders: Record<string, string> = {};
   const cookieStore = await safeReadCookiesStore();

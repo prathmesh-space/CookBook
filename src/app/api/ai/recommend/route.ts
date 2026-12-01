@@ -88,13 +88,11 @@ export function createAiRecommendHandlers(deps: AiRecommendHandlerDeps = {}) {
     try {
       rawModelOutput = await providers.generateAiRecipe(prompt);
     } catch (error) {
+      console.error("[ai-recommend]", error);
       return jsonBackendError(
         {
           code: "backend_error",
-          message:
-            error instanceof Error
-              ? error.message
-              : "Unable to generate a recipe right now.",
+          message: "Unable to generate a recipe right now.",
         },
         context,
       );

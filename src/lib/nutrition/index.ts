@@ -110,11 +110,11 @@ export async function withAuthenticatedNutritionService(
     const service = await resolveService();
     return await handler(service, context);
   } catch (error) {
+    console.error("[nutrition-route]", error);
     return jsonBackendError(
       {
         code: "backend_error",
-        message:
-          error instanceof Error ? error.message : fallbackErrorMessage,
+        message: fallbackErrorMessage,
       },
       context,
     );

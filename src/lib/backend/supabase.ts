@@ -1274,6 +1274,18 @@ export function createSupabaseAppBackend(supabase: SupabaseClient): AppBackend {
         .single<RecipeRow>();
 
       if (insertError || !inserted) {
+        if (insertError?.code === "23505") {
+          const { data: racedExisting } = await supabase
+            .from("recipes")
+            .select(RECIPE_SELECT_COLUMNS)
+            .eq("owner_id", auth.data.id)
+            .eq("source", "saved_copy")
+            .eq("source_recipe_id", sourceRow.id)
+            .maybeSingle<RecipeRow>();
+          if (racedExisting) {
+            return { ok: true, data: mapRecipeRow(racedExisting) };
+          }
+        }
         return {
           ok: false,
           error: {
@@ -2002,6 +2014,42 @@ async function applySupabaseGroceryDrafts(
   drafts: readonly AggregatedIngredientDraft[],
   mealCount?: number,
 ): Promise<BackendResult<GroceryListBatchResult>> {
+  if (typeof supabase.rpc === "function") {
+    const { data: rpcData, error: rpcError } = await supabase.rpc(
+      "merge_grocery_item_drafts",
+      { p_drafts: drafts },
+    );
+
+    if (rpcError) {
+      return {
+        ok: false,
+        error: {
+          code: "backend_error",
+          message: rpcError.message || "Unable to update Grocery List.",
+        },
+      };
+    }
+
+    const refreshed = await fetchUserGroceryItems(supabase, userId);
+    if (!refreshed.ok) return refreshed;
+
+    const counts = (rpcData ?? {}) as {
+      addedCount?: unknown;
+      updatedCount?: unknown;
+    };
+    return {
+      ok: true,
+      data: {
+        items: refreshed.data,
+        addedCount:
+          typeof counts.addedCount === "number" ? counts.addedCount : 0,
+        updatedCount:
+          typeof counts.updatedCount === "number" ? counts.updatedCount : 0,
+        ...(mealCount !== undefined ? { mealCount } : {}),
+      },
+    };
+  }
+
   const currentRes = await fetchUserGroceryItems(supabase, userId);
   if (!currentRes.ok) return currentRes;
 
@@ -2016,7 +2064,8 @@ async function applySupabaseGroceryDrafts(
         source_date_range: upd.sourceDateRange,
       })
       .eq("id", upd.id)
-      .eq("user_id", userId);
+      .eq("user_id", userId)
+      .eq("checked", false);
 
     if (error) {
       return {
