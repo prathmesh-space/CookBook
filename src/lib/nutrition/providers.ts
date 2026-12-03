@@ -487,7 +487,7 @@ export function createFixtureCulinaryProvider(
   };
 }
 
-const GEMINI_DEFAULT_MODEL = "gemini-2.5-flash";
+const GEMINI_DEFAULT_MODEL = "gemini-3.5-flash-lite";
 
 async function callGeminiEndpoint(
   fetchImpl: typeof fetch,
