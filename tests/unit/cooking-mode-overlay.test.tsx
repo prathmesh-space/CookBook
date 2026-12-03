@@ -284,4 +284,35 @@ describe("CookingModeOverlay", () => {
     fireEvent.keyDown(window, { key: "Escape" });
     expect(onClose).toHaveBeenCalledTimes(1);
   });
+
+  it("centers short steps via my-auto without clipping overflow and syncs active timers against wall-clock time on visibilitychange", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-03T12:00:00.000Z"));
+    Reflect.deleteProperty(window, "AudioContext");
+
+    renderOverlay();
+    const stage = screen.getByRole("main");
+    expect(stage).not.toHaveClass("justify-center");
+    expect(stage.firstElementChild).toHaveClass("my-auto");
+
+    fireEvent.click(screen.getByRole("button", { name: /^next$/i }));
+    fireEvent.click(
+      screen.getByRole("button", { name: /start 1 min timer/i }),
+    );
+
+    const timerRegion = screen.getByRole("region", { name: /active timers/i });
+    expect(within(timerRegion).getByText("01:00")).toBeInTheDocument();
+
+    // Simulate 25s passing while browser throttled intervals in a background tab
+    act(() => {
+      vi.setSystemTime(new Date("2026-12-03T12:00:25.000Z"));
+      Object.defineProperty(document, "visibilityState", {
+        configurable: true,
+        value: "visible",
+      });
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+
+    expect(within(timerRegion).getByText("00:35")).toBeInTheDocument();
+  });
 });

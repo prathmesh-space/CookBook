@@ -4,8 +4,31 @@ export interface StepTimerSpec {
   durationSeconds: number;
 }
 
-const DURATION_PATTERN =
-  /\b(\d+)\s*(?:hours?|hrs?)\s*(?:and\s+)?(\d+)\s*(?:minutes?|mins?)\b|\b(\d+)(?:\s*(?:-|–|to)\s*(\d+))?\s*(hours?|hrs?|minutes?|mins?|seconds?|secs?)\b/gi;
+const NUMBER_TOKEN = "(?:\\d+\\s+\\d+/\\d+|\\d+/\\d+|\\d+(?:\\.\\d+)?)";
+const DURATION_PATTERN = new RegExp(
+  `(?<![./\\d])\\b(\\d+)\\s*(?:hours?|hrs?)\\s*(?:and\\s+)?(\\d+)\\s*(?:minutes?|mins?)\\b|(?<![./\\d])\\b(${NUMBER_TOKEN})(?:\\s*(?:-|–|to)\\s*(${NUMBER_TOKEN}))?\\s*(hours?|hrs?|minutes?|mins?|seconds?|secs?)\\b`,
+  "gi",
+);
+
+function parseNumericToken(token: string): number {
+  const normalized = token.trim().replace(/\s+/g, " ");
+  const mixedMatch = normalized.match(/^(\d+)\s+(\d+)\/(\d+)$/);
+  if (mixedMatch) {
+    const whole = Number.parseInt(mixedMatch[1], 10);
+    const num = Number.parseInt(mixedMatch[2], 10);
+    const den = Number.parseInt(mixedMatch[3], 10);
+    return den > 0 ? whole + num / den : NaN;
+  }
+
+  const fracMatch = normalized.match(/^(\d+)\/(\d+)$/);
+  if (fracMatch) {
+    const num = Number.parseInt(fracMatch[1], 10);
+    const den = Number.parseInt(fracMatch[2], 10);
+    return den > 0 ? num / den : NaN;
+  }
+
+  return Number.parseFloat(normalized);
+}
 
 function normalizeShortUnit(rawUnit: string): {
   shortUnit: "hr" | "min" | "sec";
@@ -44,15 +67,16 @@ export function extractStepTimers(stepText: string): StepTimerSpec[] {
       durationSeconds = hours * 3600 + minutes * 60;
       label = `${hours} hr ${minutes} min`;
     } else if (startRaw !== undefined && unitRaw !== undefined) {
-      const lowerBound = Number.parseInt(startRaw, 10);
-      const upperBound =
-        endRaw !== undefined ? Number.parseInt(endRaw, 10) : null;
+      const cleanStart = startRaw.trim().replace(/\s+/g, " ");
+      const cleanEnd = endRaw?.trim().replace(/\s+/g, " ") ?? null;
+      const lowerBound = parseNumericToken(cleanStart);
+      const upperBound = cleanEnd ? parseNumericToken(cleanEnd) : null;
       const { shortUnit, multiplier } = normalizeShortUnit(unitRaw);
-      durationSeconds = lowerBound * multiplier;
+      durationSeconds = Math.round(lowerBound * multiplier);
       label =
-        upperBound !== null && upperBound > lowerBound
-          ? `${lowerBound}-${upperBound} ${shortUnit}`
-          : `${lowerBound} ${shortUnit}`;
+        upperBound !== null && Number.isFinite(upperBound) && upperBound > lowerBound
+          ? `${cleanStart}-${cleanEnd} ${shortUnit}`
+          : `${cleanStart} ${shortUnit}`;
     } else {
       continue;
     }

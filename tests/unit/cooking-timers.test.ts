@@ -34,6 +34,21 @@ describe("extractStepTimers", () => {
       extractStepTimers("Cook 5 min per side (about 5 minutes total)."),
     ).toEqual([{ id: "5-min-300", label: "5 min", durationSeconds: 300 }]);
   });
+
+  it("handles decimal and fractional durations accurately without mis-parsing trailing digits", () => {
+    expect(extractStepTimers("Simmer for 1.5 hours.")).toEqual([
+      { id: "1.5-hr-5400", label: "1.5 hr", durationSeconds: 5400 },
+    ]);
+    expect(extractStepTimers("Cook for 2.5 minutes.")).toEqual([
+      { id: "2.5-min-150", label: "2.5 min", durationSeconds: 150 },
+    ]);
+    expect(extractStepTimers("Marinate for 1/2 hour.")).toEqual([
+      { id: "1/2-hr-1800", label: "1/2 hr", durationSeconds: 1800 },
+    ]);
+    expect(extractStepTimers("Braise for 1 1/2 hours.")).toEqual([
+      { id: "1-1/2-hr-5400", label: "1 1/2 hr", durationSeconds: 5400 },
+    ]);
+  });
 });
 
 describe("formatTimerClock", () => {

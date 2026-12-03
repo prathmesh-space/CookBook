@@ -35,6 +35,7 @@ interface ActiveCookingTimer {
   label: string;
   totalSeconds: number;
   remainingSeconds: number;
+  endsAtMs: number | null;
   status: "running" | "paused" | "done";
 }
 
@@ -62,6 +63,30 @@ let nextTimerSequence = 1;
 function createTimerInstanceId(stepNumber: number, specId: string): string {
   const seq = nextTimerSequence++;
   return `${stepNumber}-${specId}-${seq}`;
+}
+
+function computeEndsAtMs(remainingSeconds: number): number {
+  return Date.now() + remainingSeconds * 1000;
+}
+
+function currentTimestampMs(): number {
+  return Date.now();
+}
+
+function syncTimerFromClock(
+  timer: ActiveCookingTimer,
+  nowMs: number,
+): ActiveCookingTimer {
+  if (timer.status !== "running" || timer.endsAtMs === null) {
+    return timer;
+  }
+  const nextRemaining = Math.max(0, Math.ceil((timer.endsAtMs - nowMs) / 1000));
+  return {
+    ...timer,
+    remainingSeconds: nextRemaining,
+    status: nextRemaining === 0 ? "done" : "running",
+    endsAtMs: nextRemaining === 0 ? null : timer.endsAtMs,
+  };
 }
 
 function playTimerCompletionChime(): void {
@@ -431,24 +456,25 @@ export function CookingModeOverlay({
     };
   }, []);
 
-  // Tick running timers once per second.
+  // Tick running timers and re-sync against wall-clock time on visibilitychange.
   const hasRunningTimers = timers.some((timer) => timer.status === "running");
   React.useEffect(() => {
     if (!hasRunningTimers) return;
-    const intervalId = window.setInterval(() => {
-      setTimers((prev) =>
-        prev.map((timer) => {
-          if (timer.status !== "running") return timer;
-          const nextRemaining = Math.max(0, timer.remainingSeconds - 1);
-          return {
-            ...timer,
-            remainingSeconds: nextRemaining,
-            status: nextRemaining === 0 ? "done" : "running",
-          };
-        }),
-      );
-    }, 1000);
-    return () => window.clearInterval(intervalId);
+    const syncRunning = () => {
+      const nowMs = currentTimestampMs();
+      setTimers((prev) => prev.map((timer) => syncTimerFromClock(timer, nowMs)));
+    };
+    const intervalId = window.setInterval(syncRunning, 1000);
+    const handleVisibility = () => {
+      if (document.visibilityState === "visible") {
+        syncRunning();
+      }
+    };
+    document.addEventListener("visibilitychange", handleVisibility);
+    return () => {
+      window.clearInterval(intervalId);
+      document.removeEventListener("visibilitychange", handleVisibility);
+    };
   }, [hasRunningTimers]);
 
   // Play completion chime once when any timer enters "done".
@@ -521,34 +547,50 @@ export function CookingModeOverlay({
         label,
         totalSeconds: durationSeconds,
         remainingSeconds: durationSeconds,
+        endsAtMs: computeEndsAtMs(durationSeconds),
         status: "running",
       },
     ]);
   }
 
   function handleTogglePause(instanceId: string) {
+    const nowMs = currentTimestampMs();
     setTimers((prev) =>
       prev.map((timer) => {
         if (timer.instanceId !== instanceId || timer.status === "done") {
           return timer;
         }
+        if (timer.status === "running") {
+          const synced = syncTimerFromClock(timer, nowMs);
+          if (synced.status === "done") return synced;
+          return {
+            ...synced,
+            status: "paused",
+            endsAtMs: null,
+          };
+        }
         return {
           ...timer,
-          status: timer.status === "running" ? "paused" : "running",
+          status: "running",
+          endsAtMs: nowMs + timer.remainingSeconds * 1000,
         };
       }),
     );
   }
 
   function handleAddMinute(instanceId: string) {
+    const nowMs = currentTimestampMs();
     setTimers((prev) =>
       prev.map((timer) => {
         if (timer.instanceId !== instanceId) return timer;
-        const nextRemaining = timer.remainingSeconds + 60;
+        const synced = syncTimerFromClock(timer, nowMs);
+        const nextRemaining = synced.remainingSeconds + 60;
+        const shouldRun = synced.status === "running" || synced.status === "done";
         return {
-          ...timer,
+          ...synced,
           remainingSeconds: nextRemaining,
-          status: timer.status === "done" ? "running" : timer.status,
+          status: shouldRun ? "running" : "paused",
+          endsAtMs: shouldRun ? nowMs + nextRemaining * 1000 : null,
         };
       }),
     );
@@ -561,6 +603,7 @@ export function CookingModeOverlay({
           ? {
               ...timer,
               remainingSeconds: timer.totalSeconds,
+              endsAtMs: null,
               status: "paused",
             }
           : timer,
@@ -652,9 +695,9 @@ export function CookingModeOverlay({
       <main
         onTouchStart={handleTouchStart}
         onTouchEnd={handleTouchEnd}
-        className="flex flex-1 flex-col justify-center overflow-y-auto px-5 py-8 sm:px-8"
+        className="flex flex-1 flex-col overflow-y-auto px-5 py-8 sm:px-8"
       >
-        <div className="mx-auto w-full max-w-3xl space-y-6">
+        <div className="my-auto mx-auto w-full max-w-3xl space-y-6">
           <div className="space-y-2">
             <div className="flex items-center justify-between text-sm font-medium text-slate-300">
               <span>
