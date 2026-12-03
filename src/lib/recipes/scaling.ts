@@ -36,6 +36,38 @@ export function roundToOneDecimal(value: number): number {
   return Math.round((value + Number.EPSILON) * 10) / 10;
 }
 
+const METRIC_DECIMAL_UNITS = new Set([
+  "g",
+  "gram",
+  "grams",
+  "kg",
+  "kilogram",
+  "kilograms",
+  "mg",
+  "milligram",
+  "milligrams",
+  "ml",
+  "milliliter",
+  "milliliters",
+  "l",
+  "liter",
+  "liters",
+]);
+
+const CULINARY_FRACTIONS: ReadonlyArray<readonly [number, string]> = [
+  [1 / 8, "1/8"],
+  [1 / 4, "1/4"],
+  [1 / 3, "1/3"],
+  [3 / 8, "3/8"],
+  [1 / 2, "1/2"],
+  [5 / 8, "5/8"],
+  [2 / 3, "2/3"],
+  [3 / 4, "3/4"],
+  [7 / 8, "7/8"],
+];
+
+const FRACTION_SNAP_TOLERANCE = 0.02;
+
 /**
  * Formats a scaled ingredient quantity cleanly without trailing zeroes.
  */
@@ -45,6 +77,45 @@ export function formatScaledAmount(amount: number): string {
   return Number.isInteger(rounded)
     ? String(rounded)
     : String(Number(rounded.toFixed(2)));
+}
+
+/**
+ * Formats non-metric quantities using kitchen-friendly fractions (e.g. "1 1/2")
+ * while keeping metric weights/volumes and off-grid spice measurements decimal.
+ */
+export function formatCulinaryAmount(amount: number, unit = ""): string {
+  const normalizedUnit = unit.trim().replace(/\.+$/, "").toLowerCase();
+  if (METRIC_DECIMAL_UNITS.has(normalizedUnit)) {
+    return formatScaledAmount(amount);
+  }
+
+  const rounded = roundToTwoDecimals(amount);
+  if (rounded === 0) return "0";
+
+  const whole = Math.floor(rounded);
+  const frac = rounded - whole;
+  if (whole > 0 && frac < FRACTION_SNAP_TOLERANCE) {
+    return String(whole);
+  }
+  if (frac >= 1 - FRACTION_SNAP_TOLERANCE) {
+    return String(whole + 1);
+  }
+
+  let bestLabel: string | null = null;
+  let bestDiff = FRACTION_SNAP_TOLERANCE;
+  for (const [value, label] of CULINARY_FRACTIONS) {
+    const diff = Math.abs(frac - value);
+    if (diff <= bestDiff) {
+      bestDiff = diff;
+      bestLabel = label;
+    }
+  }
+
+  if (bestLabel) {
+    return whole > 0 ? `${whole} ${bestLabel}` : bestLabel;
+  }
+
+  return formatScaledAmount(rounded);
 }
 
 /**
