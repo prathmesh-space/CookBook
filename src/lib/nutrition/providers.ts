@@ -489,8 +489,36 @@ export function createFixtureCulinaryProvider(
 
 const GEMINI_DEFAULT_MODEL = "gemini-2.5-flash";
 
+async function callGeminiEndpoint(
+  fetchImpl: typeof fetch,
+  endpoint: string,
+  apiKey: string,
+  requestBody: string,
+): Promise<Response> {
+  return fetchImpl(endpoint, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-goog-api-key": apiKey,
+    },
+    body: requestBody,
+  });
+}
+
+async function readSafeErrorSnippet(response: Response): Promise<string> {
+  try {
+    const text = (await response.text()).trim();
+    if (!text) return "";
+    return text.slice(0, 300);
+  } catch {
+    return "";
+  }
+}
+
 /**
  * Creates a server-side Gemini REST recipe generator using header authentication.
+ * Supports both Google AI Studio (`generativelanguage.googleapis.com`) and
+ * Vertex AI Express Mode (`aiplatform.googleapis.com`) for `AQ.` keys.
  */
 export function createGeminiRecipeGenerator(options: {
   apiKey: string;
@@ -499,30 +527,48 @@ export function createGeminiRecipeGenerator(options: {
 }): (prompt: string) => Promise<string> {
   const fetchImpl = options.fetchFn ?? fetch;
   const model = options.model ?? GEMINI_DEFAULT_MODEL;
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+  const encodedModel = encodeURIComponent(model);
+  const aiStudioEndpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodedModel}:generateContent`;
+  const vertexExpressEndpoint = `https://aiplatform.googleapis.com/v1/publishers/google/models/${encodedModel}:generateContent`;
 
   return async (prompt: string): Promise<string> => {
-    const response = await fetchImpl(endpoint, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-goog-api-key": options.apiKey,
+    const requestBody = JSON.stringify({
+      systemInstruction: {
+        parts: [{ text: AI_CHEF_SYSTEM_INSTRUCTION }],
       },
-      body: JSON.stringify({
-        systemInstruction: {
-          parts: [{ text: AI_CHEF_SYSTEM_INSTRUCTION }],
-        },
-        contents: [{ role: "user", parts: [{ text: prompt }] }],
-        generationConfig: {
-          responseMimeType: "application/json",
-          temperature: 0.7,
-        },
-      }),
+      contents: [{ role: "user", parts: [{ text: prompt }] }],
+      generationConfig: {
+        responseMimeType: "application/json",
+        temperature: 0.7,
+      },
     });
 
+    let response = await callGeminiEndpoint(
+      fetchImpl,
+      aiStudioEndpoint,
+      options.apiKey,
+      requestBody,
+    );
+
+    if (
+      !response.ok &&
+      options.apiKey.startsWith("AQ.") &&
+      (response.status === 400 ||
+        response.status === 401 ||
+        response.status === 403)
+    ) {
+      response = await callGeminiEndpoint(
+        fetchImpl,
+        vertexExpressEndpoint,
+        options.apiKey,
+        requestBody,
+      );
+    }
+
     if (!response.ok) {
+      const snippet = await readSafeErrorSnippet(response);
       throw new Error(
-        `Gemini recipe generation failed with status ${response.status}.`,
+        `Gemini recipe generation failed with status ${response.status}${snippet ? `: ${snippet}` : "."}`,
       );
     }
 

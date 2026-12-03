@@ -151,6 +151,42 @@ describe("CulinaryProviders Gemini, stock photo, and fixture adapters", () => {
     );
   });
 
+  it("falls back to Vertex AI Express Mode endpoint for AQ. keys when AI Studio rejects the key", async () => {
+    const fetchSpy = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ error: { message: "API key not valid" } }), {
+          status: 400,
+          headers: { "Content-Type": "application/json" },
+        }),
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            candidates: [
+              { content: { parts: [{ text: '{"title":"Vertex Dish"}' }] } },
+            ],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        ),
+      );
+
+    const generate = createGeminiRecipeGenerator({
+      apiKey: "AQ.express-key",
+      fetchFn: fetchSpy,
+    });
+
+    const output = await generate("Make a dinner recipe");
+    expect(output).toBe('{"title":"Vertex Dish"}');
+    expect(fetchSpy).toHaveBeenCalledTimes(2);
+    expect(String(fetchSpy.mock.calls[0][0])).toContain(
+      "generativelanguage.googleapis.com",
+    );
+    expect(String(fetchSpy.mock.calls[1][0])).toContain(
+      "aiplatform.googleapis.com/v1/publishers/google/models/",
+    );
+  });
+
   it("fetches stock cover photo from Pexels and returns null on empty or failed response", async () => {
     const okFetch = vi.fn<typeof fetch>().mockResolvedValue(
       new Response(
