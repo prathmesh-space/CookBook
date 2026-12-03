@@ -68,7 +68,7 @@ test.describe("Meal-Plan Grocery List", () => {
       page.getByRole("heading", { name: /^grocery list$/i }),
     ).toBeVisible();
 
-    await expect(page.getByText(/2\.5 cup rolled oats/i)).toBeVisible();
+    await expect(page.getByText(/2 1\/2 cup rolled oats/i)).toBeVisible();
 
     // Add manual pantry item
     await page.getByLabel(/item name/i).fill("Paper towels");

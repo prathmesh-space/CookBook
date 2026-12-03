@@ -99,13 +99,51 @@ test.describe("Public Catalog discovery and Recipe detail view", () => {
     await page.getByRole("button", { name: /increase servings/i }).click();
     await expect(page.getByLabel(/^servings$/i)).toHaveValue("4");
     await expect(page.getByText(/2 cup rolled oats/i)).toBeVisible();
-    await expect(page.getByText(/1\.5 cup plain yogurt/i)).toBeVisible();
+    await expect(page.getByText(/1 1\/2 cup plain yogurt/i)).toBeVisible();
 
     // Check an ingredient
     const oatsCheckbox = page.getByRole("checkbox", { name: /rolled oats/i });
     await oatsCheckbox.check();
     await expect(oatsCheckbox).toBeChecked();
     await expect(page.getByText(/1 of 5 checked/i)).toBeVisible();
+
+    // Launch Cooking Mode, verify shared ingredient state, detected step timer, and clean exit
+    await page.getByRole("button", { name: /start cooking/i }).click();
+    const cookingDialog = page.getByRole("dialog", {
+      name: /cooking mode: berry overnight oats/i,
+    });
+    await expect(cookingDialog).toBeVisible();
+    await expect(cookingDialog.getByText(/step 1 of 3/i)).toBeVisible();
+
+    await cookingDialog
+      .getByRole("button", { name: /ingredients \(1\/5\)/i })
+      .click();
+    await expect(
+      cookingDialog.getByRole("checkbox", { name: /rolled oats/i }),
+    ).toBeChecked();
+    await expect(
+      cookingDialog.getByText(/1 1\/2 cup plain yogurt/i),
+    ).toBeVisible();
+    await cookingDialog
+      .getByRole("button", { name: /close ingredients/i })
+      .click();
+
+    await cookingDialog.getByRole("button", { name: /^next$/i }).click();
+    await cookingDialog.getByRole("button", { name: /^next$/i }).click();
+    await expect(cookingDialog.getByText(/step 3 of 3/i)).toBeVisible();
+
+    await cookingDialog
+      .getByRole("button", { name: /start 6 hr timer/i })
+      .click();
+    await expect(cookingDialog.getByText("6:00:00")).toBeVisible();
+    await cookingDialog
+      .getByRole("button", { name: /dismiss timer/i })
+      .click();
+
+    await cookingDialog
+      .getByRole("button", { name: /finish cooking/i })
+      .click();
+    await expect(cookingDialog).toBeHidden();
 
     const detailOverflow = await page.evaluate(
       () => document.documentElement.scrollWidth > window.innerWidth,

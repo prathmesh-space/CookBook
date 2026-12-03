@@ -57,6 +57,13 @@ export interface CookingModeOverlayProps {
   onClose: () => void;
 }
 
+let nextTimerSequence = 1;
+
+function createTimerInstanceId(stepNumber: number, specId: string): string {
+  const seq = nextTimerSequence++;
+  return `${stepNumber}-${specId}-${seq}`;
+}
+
 function playTimerCompletionChime(): void {
   if (typeof window === "undefined") return;
   const AudioCtx =
@@ -505,7 +512,7 @@ export function CookingModeOverlay({
 
   function handleStartTimer(label: string, durationSeconds: number, specId: string) {
     const stepNumber = currentStep?.stepNumber ?? safeIndex + 1;
-    const instanceId = `${stepNumber}-${specId}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    const instanceId = createTimerInstanceId(stepNumber, specId);
     setTimers((prev) => [
       ...prev,
       {
