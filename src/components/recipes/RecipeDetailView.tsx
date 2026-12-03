@@ -12,12 +12,14 @@ import {
   Heart,
   Minus,
   Pencil,
+  Play,
   Plus,
   RotateCcw,
   ShoppingBasket,
   Trash2,
   Users,
 } from "lucide-react";
+import { CookingModeOverlay } from "@/components/recipes/CookingModeOverlay";
 import { RecipeCoverImage } from "@/components/recipes/RecipeCoverImage";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -53,6 +55,7 @@ import {
 } from "@/lib/recipes/cookbook-client";
 import {
   clampServings,
+  formatCulinaryAmount,
   MAX_SERVINGS,
   MIN_SERVINGS,
   scaleIngredients,
@@ -97,6 +100,7 @@ export function RecipeDetailView({
     recipe.authorName ?? null,
   );
   const [isMutating, setIsMutating] = React.useState(false);
+  const [isCookingMode, setIsCookingMode] = React.useState(false);
   const [feedback, setFeedback] = React.useState<RecipeFeedback | null>(null);
   const [toasts, setToasts] = React.useState<ToastNotification[]>(() =>
     initialNotice
@@ -458,6 +462,14 @@ export function RecipeDetailView({
               <ShoppingBasket className="h-4 w-4" aria-hidden="true" />
               Add to Grocery List
             </Button>
+            <Button
+              type="button"
+              disabled={sortedInstructions.length === 0}
+              onClick={() => setIsCookingMode(true)}
+            >
+              <Play className="h-4 w-4" aria-hidden="true" />
+              Start Cooking
+            </Button>
           </div>
 
           {feedback && feedback.kind !== "success" && (
@@ -579,7 +591,10 @@ export function RecipeDetailView({
                   {scaledIngredients.map((ingredient, index) => {
                     const checked = checkedIndices.has(index);
                     const amountText = [
-                      ingredient.formattedAmount,
+                      formatCulinaryAmount(
+                        ingredient.scaledAmount,
+                        ingredient.unit,
+                      ),
                       ingredient.unit,
                     ]
                       .filter(Boolean)
@@ -722,6 +737,19 @@ export function RecipeDetailView({
           setToasts((prev) => prev.filter((item) => item.id !== id))
         }
       />
+      {isCookingMode && sortedInstructions.length > 0 && (
+        <CookingModeOverlay
+          recipeTitle={recipe.title}
+          instructions={sortedInstructions}
+          scaledIngredients={scaledIngredients}
+          targetServings={targetServings}
+          onChangeServings={setTargetServings}
+          checkedIndices={checkedIndices}
+          onToggleIngredient={toggleIngredient}
+          onClearChecked={() => setCheckedIndices(new Set())}
+          onClose={() => setIsCookingMode(false)}
+        />
+      )}
     </article>
   );
 }

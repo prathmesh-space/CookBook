@@ -68,7 +68,7 @@ describe("RecipeDetailView", () => {
 
     expect(screen.getByLabelText(/^servings$/i)).toHaveValue(4);
     expect(screen.getByText(/2 cup rolled oats/i)).toBeInTheDocument();
-    expect(screen.getByText(/1\.5 cup plain yogurt/i)).toBeInTheDocument();
+    expect(screen.getByText(/1 1\/2 cup plain yogurt/i)).toBeInTheDocument();
 
     // Per-serving nutrition remains 290 kcal
     const nutritionSection = screen.getByRole("region", {
@@ -348,5 +348,48 @@ describe("RecipeDetailView", () => {
     expect(
       screen.getByRole("link", { name: /view grocery list/i }),
     ).toHaveAttribute("href", "/grocery-list");
+  });
+
+  it("launches Cooking Mode with shared servings and checked ingredients, restores body overflow on exit, and disables Start Cooking when instructions are empty", async () => {
+    const user = userEvent.setup();
+    const oats = BASELINE_CATALOG_RECIPES[0];
+
+    const { unmount } = render(<RecipeDetailView recipe={oats} />);
+
+    await user.click(screen.getByRole("button", { name: /start cooking/i }));
+
+    const dialog = screen.getByRole("dialog", {
+      name: /cooking mode: berry overnight oats/i,
+    });
+    expect(dialog).toBeInTheDocument();
+    expect(document.body.style.overflow).toBe("hidden");
+
+    await user.click(
+      within(dialog).getByRole("button", { name: /ingredients \(0\/5\)/i }),
+    );
+    const drawer = within(dialog).getByRole("region", {
+      name: /recipe ingredients/i,
+    });
+    await user.click(
+      within(drawer).getByRole("button", { name: /increase servings/i }),
+    );
+    await user.click(
+      within(drawer).getByRole("checkbox", { name: /rolled oats/i }),
+    );
+
+    await user.click(within(dialog).getByRole("button", { name: /^exit$/i }));
+    expect(
+      screen.queryByRole("dialog", { name: /cooking mode/i }),
+    ).not.toBeInTheDocument();
+    expect(document.body.style.overflow).toBe("");
+    expect(screen.getByLabelText(/^servings$/i)).toHaveValue(3);
+    expect(screen.getByText(/1 of 5 checked/i)).toBeInTheDocument();
+
+    unmount();
+
+    render(<RecipeDetailView recipe={{ ...oats, instructions: [] }} />);
+    expect(
+      screen.getByRole("button", { name: /start cooking/i }),
+    ).toBeDisabled();
   });
 });

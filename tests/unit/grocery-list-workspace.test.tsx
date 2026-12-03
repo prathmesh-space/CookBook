@@ -163,4 +163,40 @@ describe("GroceryListWorkspace", () => {
     expect(screen.getByText(/3 cup baby spinach/i)).toBeInTheDocument();
     expect(fetchSpy).toHaveBeenCalled();
   });
+
+  it("renders non-metric fractional amounts as kitchen fractions while keeping metric amounts decimal", async () => {
+    const yogurt = makeItem({
+      id: "item-yogurt",
+      name: "plain yogurt",
+      amount: 0.75,
+      unit: "cup",
+    });
+    const oil = makeItem({
+      id: "item-oil",
+      name: "olive oil",
+      amount: 1.5,
+      unit: "tbsp",
+    });
+    const oatsMetric = makeItem({
+      id: "item-oats-g",
+      name: "rolled oats",
+      amount: 150.5,
+      unit: "g",
+    });
+
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(JSON.stringify({ items: [yogurt, oil, oatsMetric] }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+
+    render(<GroceryListWorkspace initialDate="2026-12-01" />);
+
+    expect(
+      await screen.findByText(/3\/4 cup plain yogurt/i),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/1 1\/2 tbsp olive oil/i)).toBeInTheDocument();
+    expect(screen.getByText(/150\.5 g rolled oats/i)).toBeInTheDocument();
+  });
 });
