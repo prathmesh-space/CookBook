@@ -254,6 +254,38 @@ export interface ProfileUpdateInput {
   dietaryPreferences?: string[];
 }
 
+export interface RecipeNote {
+  userId: string;
+  recipeId: string;
+  note: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface UpsertRecipeNoteInput {
+  note: string;
+}
+
+export interface CookLog {
+  id: string;
+  userId: string;
+  recipeId: string;
+  cookedAt: string;
+  note: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateCookLogInput {
+  cookedAt?: string;
+  note?: string;
+}
+
+export interface UpdateCookLogInput {
+  cookedAt?: string;
+  note?: string;
+}
+
 export interface SignUpResult {
   session: UserSession | null;
   requiresEmailConfirmation: boolean;

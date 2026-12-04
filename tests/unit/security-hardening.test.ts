@@ -415,4 +415,67 @@ describe("Security hardening controls", () => {
     expect(rpcCalls).toHaveLength(1);
     expect(rpcCalls[0].fn).toBe("merge_grocery_item_drafts");
   });
+
+  it("enforces strict auth.uid() = user_id RLS in 0012 migration and never leaks recipe_notes or cook_logs via public catalog endpoints", async () => {
+    const migrationSql = readFileSync(
+      path.join(
+        process.cwd(),
+        "supabase/migrations/0012_recipe_notes_and_cook_logs.sql",
+      ),
+      "utf8",
+    );
+
+    expect(migrationSql).toMatch(
+      /alter table public\.recipe_notes enable row level security/i,
+    );
+    expect(migrationSql).toMatch(
+      /alter table public\.cook_logs enable row level security/i,
+    );
+    expect(migrationSql).toMatch(/auth\.uid\(\)\)\s*=\s*user_id/i);
+    expect(migrationSql).not.toMatch(/to anon/i);
+
+    const store = createInMemoryStore({ recipes: BASELINE_CATALOG_RECIPES });
+    const ada = createInMemoryAppBackend({ store });
+    const anon = createInMemoryAppBackend({ store });
+
+    await ada.signUpWithEmail({
+      email: "ada-sec-notes@example.com",
+      password: "Password123!",
+      displayName: "Chef Ada",
+    });
+
+    const created = await ada.createCustomRecipe({
+      title: "Ada Public Tart",
+      summary: "Tart with secret crust note.",
+      servings: 4,
+      prepMinutes: 30,
+      ingredients: [{ name: "flour", amount: 2, unit: "cup" }],
+      instructions: [{ stepNumber: 1, text: "Bake until golden." }],
+    });
+    expect(created.ok).toBe(true);
+    if (!created.ok) return;
+
+    await ada.upsertRecipeNote(created.data.id, {
+      note: "PRIVATE SECRET: use salted Normandy butter",
+    });
+    await ada.createCookLog(created.data.id, {
+      note: "PRIVATE LOG: burnt edges at 220C",
+    });
+    await ada.setRecipePublished(created.data.id, true);
+
+    const catalogGet = createCatalogRecipeGetHandler(async () => ({
+      backend: anon,
+      applyCookies: (response: NextResponse) => response,
+    }));
+    const publicRes = await catalogGet(
+      new Request(`http://localhost/api/catalog/${created.data.id}`),
+      { params: Promise.resolve({ id: created.data.id }) },
+    );
+    expect(publicRes.status).toBe(200);
+    const bodyText = await publicRes.text();
+    expect(bodyText).not.toContain("PRIVATE SECRET");
+    expect(bodyText).not.toContain("PRIVATE LOG");
+    expect(bodyText).not.toContain("recipeNotes");
+    expect(bodyText).not.toContain("cookLogs");
+  });
 });

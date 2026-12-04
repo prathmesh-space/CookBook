@@ -55,9 +55,13 @@ export default async function CatalogRecipeDetailPage({
     );
   }
 
-  const initialSavedRecipeId = session
-    ? ((await loadSavedCatalogMap(backend))[result.data.id] ?? null)
-    : null;
+  const [initialSavedRecipeId, noteResult, logsResult] = session
+    ? await Promise.all([
+        loadSavedCatalogMap(backend).then((map) => map[result.data.id] ?? null),
+        backend.getRecipeNote(result.data.id),
+        backend.listCookLogs(result.data.id),
+      ])
+    : [null, null, null];
 
   return (
     <RecipeDetailView
@@ -65,6 +69,8 @@ export default async function CatalogRecipeDetailPage({
       mode="catalog"
       isAuthenticated={Boolean(session)}
       initialSavedRecipeId={initialSavedRecipeId}
+      initialPrivateNote={noteResult?.ok ? noteResult.data : null}
+      initialCookLogs={logsResult?.ok ? logsResult.data : []}
     />
   );
 }

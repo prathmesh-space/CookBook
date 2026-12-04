@@ -16,6 +16,8 @@ import type {
   CatalogQuery,
   CookbookQuery,
   CookbookResult,
+  CookLog,
+  CreateCookLogInput,
   GroceryItem,
   GroceryListBatchResult,
   MealPlanQuery,
@@ -29,13 +31,16 @@ import type {
   RecipeAuthorInput,
   RecipeIngredient,
   RecipeInstruction,
+  RecipeNote,
   RecipeSource,
   ScheduleMealInput,
   SignInInput,
   SignUpInput,
   SignUpResult,
+  UpdateCookLogInput,
   UpdatePlannedMealInput,
   UploadRecipeImageInput,
+  UpsertRecipeNoteInput,
   UserProfile,
   UserSession,
 } from "@/lib/domain/types";
@@ -49,6 +54,11 @@ import {
   manualGroceryItemSchema,
   mergeGroceryItemDrafts,
 } from "@/lib/grocery/aggregator";
+import {
+  createCookLogSchema,
+  updateCookLogSchema,
+  upsertRecipeNoteSchema,
+} from "@/lib/recipes/kitchen-log";
 import { parseNutritionGoalInput } from "@/lib/health/nutrition-goals";
 import {
   parseRecipeAuthorInput,
@@ -2051,7 +2061,372 @@ export function createSupabaseAppBackend(supabase: SupabaseClient): AppBackend {
 
       return { ok: true, data: { deletedCount: (data ?? []).length } };
     },
+
+    async getRecipeNote(
+      recipeId: string,
+    ): Promise<BackendResult<RecipeNote | null>> {
+      const auth = await requireAuthenticatedUser("view Private Notes");
+      if (!auth.ok) return auth;
+
+      const visible = await requireVisibleRecipeSupabase(
+        supabase,
+        recipeId,
+        auth.data.id,
+      );
+      if (!visible.ok) return visible;
+
+      const { data, error } = await supabase
+        .from("recipe_notes")
+        .select("user_id, recipe_id, note, created_at, updated_at")
+        .eq("user_id", auth.data.id)
+        .eq("recipe_id", recipeId)
+        .maybeSingle<SupabaseRecipeNoteRow>();
+
+      if (error) {
+        return {
+          ok: false,
+          error: {
+            code: "backend_error",
+            message: error.message || "Unable to load Private Note.",
+          },
+        };
+      }
+
+      return { ok: true, data: data ? mapRecipeNoteRow(data) : null };
+    },
+
+    async upsertRecipeNote(
+      recipeId: string,
+      input: UpsertRecipeNoteInput,
+    ): Promise<BackendResult<RecipeNote>> {
+      const auth = await requireAuthenticatedUser("save Private Notes");
+      if (!auth.ok) return auth;
+
+      const visible = await requireVisibleRecipeSupabase(
+        supabase,
+        recipeId,
+        auth.data.id,
+      );
+      if (!visible.ok) return visible;
+
+      const parsed = parseWithValidation(
+        upsertRecipeNoteSchema,
+        input,
+        "Invalid Private Note payload.",
+      );
+      if (!parsed.ok) return parsed;
+
+      const { data, error } = await supabase
+        .from("recipe_notes")
+        .upsert(
+          {
+            user_id: auth.data.id,
+            recipe_id: recipeId,
+            note: parsed.data.note,
+          },
+          { onConflict: "user_id,recipe_id" },
+        )
+        .select("user_id, recipe_id, note, created_at, updated_at")
+        .single<SupabaseRecipeNoteRow>();
+
+      if (error || !data) {
+        return {
+          ok: false,
+          error: {
+            code: "backend_error",
+            message: error?.message || "Unable to save Private Note.",
+          },
+        };
+      }
+
+      return { ok: true, data: mapRecipeNoteRow(data) };
+    },
+
+    async deleteRecipeNote(recipeId: string): Promise<BackendResult<void>> {
+      const auth = await requireAuthenticatedUser("delete Private Notes");
+      if (!auth.ok) return auth;
+
+      const visible = await requireVisibleRecipeSupabase(
+        supabase,
+        recipeId,
+        auth.data.id,
+      );
+      if (!visible.ok) return visible;
+
+      const { error } = await supabase
+        .from("recipe_notes")
+        .delete()
+        .eq("user_id", auth.data.id)
+        .eq("recipe_id", recipeId);
+
+      if (error) {
+        return {
+          ok: false,
+          error: {
+            code: "backend_error",
+            message: error.message || "Unable to delete Private Note.",
+          },
+        };
+      }
+
+      return { ok: true, data: undefined };
+    },
+
+    async listCookLogs(recipeId: string): Promise<BackendResult<CookLog[]>> {
+      const auth = await requireAuthenticatedUser("view Cook Logs");
+      if (!auth.ok) return auth;
+
+      const visible = await requireVisibleRecipeSupabase(
+        supabase,
+        recipeId,
+        auth.data.id,
+      );
+      if (!visible.ok) return visible;
+
+      const { data, error } = await supabase
+        .from("cook_logs")
+        .select("id, user_id, recipe_id, cooked_at, note, created_at, updated_at")
+        .eq("user_id", auth.data.id)
+        .eq("recipe_id", recipeId)
+        .order("cooked_at", { ascending: false })
+        .order("created_at", { ascending: false })
+        .returns<SupabaseCookLogRow[]>();
+
+      if (error) {
+        return {
+          ok: false,
+          error: {
+            code: "backend_error",
+            message: error.message || "Unable to load Cook Logs.",
+          },
+        };
+      }
+
+      return { ok: true, data: (data ?? []).map(mapCookLogRow) };
+    },
+
+    async createCookLog(
+      recipeId: string,
+      input: CreateCookLogInput = {},
+    ): Promise<BackendResult<CookLog>> {
+      const auth = await requireAuthenticatedUser("log cooking");
+      if (!auth.ok) return auth;
+
+      const visible = await requireVisibleRecipeSupabase(
+        supabase,
+        recipeId,
+        auth.data.id,
+      );
+      if (!visible.ok) return visible;
+
+      const parsed = parseWithValidation(
+        createCookLogSchema,
+        input,
+        "Invalid Cook Log payload.",
+      );
+      if (!parsed.ok) return parsed;
+
+      const cookedAt = parsed.data.cookedAt
+        ? new Date(parsed.data.cookedAt).toISOString()
+        : new Date().toISOString();
+
+      const { data, error } = await supabase
+        .from("cook_logs")
+        .insert({
+          user_id: auth.data.id,
+          recipe_id: recipeId,
+          cooked_at: cookedAt,
+          note: parsed.data.note ?? "",
+        })
+        .select("id, user_id, recipe_id, cooked_at, note, created_at, updated_at")
+        .single<SupabaseCookLogRow>();
+
+      if (error || !data) {
+        return {
+          ok: false,
+          error: {
+            code: "backend_error",
+            message: error?.message || "Unable to save Cook Log.",
+          },
+        };
+      }
+
+      return { ok: true, data: mapCookLogRow(data) };
+    },
+
+    async updateCookLog(
+      recipeId: string,
+      logId: string,
+      input: UpdateCookLogInput,
+    ): Promise<BackendResult<CookLog>> {
+      const auth = await requireAuthenticatedUser("update Cook Logs");
+      if (!auth.ok) return auth;
+
+      const visible = await requireVisibleRecipeSupabase(
+        supabase,
+        recipeId,
+        auth.data.id,
+      );
+      if (!visible.ok) return visible;
+
+      const parsed = parseWithValidation(
+        updateCookLogSchema,
+        input,
+        "Invalid Cook Log update payload.",
+      );
+      if (!parsed.ok) return parsed;
+
+      const patch: Record<string, string> = {};
+      if (parsed.data.cookedAt !== undefined) {
+        patch.cooked_at = new Date(parsed.data.cookedAt).toISOString();
+      }
+      if (parsed.data.note !== undefined) {
+        patch.note = parsed.data.note;
+      }
+
+      const { data, error } = await supabase
+        .from("cook_logs")
+        .update(patch)
+        .eq("id", logId)
+        .eq("recipe_id", recipeId)
+        .eq("user_id", auth.data.id)
+        .select("id, user_id, recipe_id, cooked_at, note, created_at, updated_at")
+        .maybeSingle<SupabaseCookLogRow>();
+
+      if (error) {
+        return {
+          ok: false,
+          error: {
+            code: "backend_error",
+            message: error.message || "Unable to update Cook Log.",
+          },
+        };
+      }
+
+      if (!data) {
+        return {
+          ok: false,
+          error: { code: "not_found", message: "Cook Log entry not found." },
+        };
+      }
+
+      return { ok: true, data: mapCookLogRow(data) };
+    },
+
+    async deleteCookLog(
+      recipeId: string,
+      logId: string,
+    ): Promise<BackendResult<void>> {
+      const auth = await requireAuthenticatedUser("delete Cook Logs");
+      if (!auth.ok) return auth;
+
+      const visible = await requireVisibleRecipeSupabase(
+        supabase,
+        recipeId,
+        auth.data.id,
+      );
+      if (!visible.ok) return visible;
+
+      const { data, error } = await supabase
+        .from("cook_logs")
+        .delete()
+        .eq("id", logId)
+        .eq("recipe_id", recipeId)
+        .eq("user_id", auth.data.id)
+        .select("id")
+        .maybeSingle<{ id: string }>();
+
+      if (error) {
+        return {
+          ok: false,
+          error: {
+            code: "backend_error",
+            message: error.message || "Unable to delete Cook Log.",
+          },
+        };
+      }
+
+      if (!data) {
+        return {
+          ok: false,
+          error: { code: "not_found", message: "Cook Log entry not found." },
+        };
+      }
+
+      return { ok: true, data: undefined };
+    },
   };
+}
+
+interface SupabaseRecipeNoteRow {
+  user_id: string;
+  recipe_id: string;
+  note: string;
+  created_at: string;
+  updated_at: string;
+}
+
+interface SupabaseCookLogRow {
+  id: string;
+  user_id: string;
+  recipe_id: string;
+  cooked_at: string;
+  note: string;
+  created_at: string;
+  updated_at: string;
+}
+
+function mapRecipeNoteRow(row: SupabaseRecipeNoteRow): RecipeNote {
+  return {
+    userId: row.user_id,
+    recipeId: row.recipe_id,
+    note: row.note,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+function mapCookLogRow(row: SupabaseCookLogRow): CookLog {
+  return {
+    id: row.id,
+    userId: row.user_id,
+    recipeId: row.recipe_id,
+    cookedAt: row.cooked_at,
+    note: row.note,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+async function requireVisibleRecipeSupabase(
+  supabase: SupabaseClient,
+  recipeId: string,
+  userId: string,
+): Promise<BackendResult<{ id: string }>> {
+  const { data, error } = await supabase
+    .from("recipes")
+    .select("id, owner_id, is_public")
+    .eq("id", recipeId)
+    .maybeSingle<{ id: string; owner_id: string | null; is_public: boolean }>();
+
+  if (error) {
+    return {
+      ok: false,
+      error: {
+        code: "backend_error",
+        message: error.message || "Unable to verify Recipe.",
+      },
+    };
+  }
+
+  if (!data || (!data.is_public && data.owner_id !== userId)) {
+    return {
+      ok: false,
+      error: { code: "not_found", message: "Recipe not found." },
+    };
+  }
+
+  return { ok: true, data: { id: data.id } };
 }
 
 async function fetchUserGroceryItems(

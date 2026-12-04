@@ -26,10 +26,14 @@ export default async function CookbookRecipeDetailPage({
 }: CookbookRecipeDetailPageProps) {
   const { id } = await params;
   await requireServerSession(`/cookbook/${id}`);
-  const [result, resolvedSearchParams] = await Promise.all([
-    getAppBackend().getCookbookRecipeById(id),
-    searchParams ? searchParams : Promise.resolve({}),
-  ]);
+  const backend = getAppBackend();
+  const [result, resolvedSearchParams, noteResult, logsResult] =
+    await Promise.all([
+      backend.getCookbookRecipeById(id),
+      searchParams ? searchParams : Promise.resolve({}),
+      backend.getRecipeNote(id),
+      backend.listCookLogs(id),
+    ]);
   const noticeKey = readSingleSearchParam(resolvedSearchParams, "notice");
   const initialNotice =
     noticeKey && Object.hasOwn(NOTICE_MESSAGES, noticeKey)
@@ -74,6 +78,8 @@ export default async function CookbookRecipeDetailPage({
       backLabel="Back to Cookbook"
       isAuthenticated={true}
       initialNotice={initialNotice}
+      initialPrivateNote={noteResult.ok ? noteResult.data : null}
+      initialCookLogs={logsResult.ok ? logsResult.data : []}
     />
   );
 }
