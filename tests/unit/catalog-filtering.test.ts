@@ -96,14 +96,41 @@ const SAMPLE_RECIPES: Recipe[] = [
 ];
 
 describe("Catalog filtering, search, pagination, and URL params", () => {
-  it("excludes non-public recipes unconditionally and matches keyword queries across title and ingredients", () => {
-    const allPublic = queryCatalogRecipes(SAMPLE_RECIPES);
+  it("returns mode random_picks with up to 6 public recipes (curated and community) when query and filters are empty", () => {
+    const manyPublic: Recipe[] = [
+      ...SAMPLE_RECIPES,
+      ...Array.from({ length: 7 }, (_, i) =>
+        makeRecipe({
+          id: `extra-${i + 1}`,
+          source: i % 2 === 0 ? "custom" : "curated",
+          ownerId: i % 2 === 0 ? `user-${i + 1}` : null,
+          title: `Extra Public Dish ${i + 1}`,
+          isPublic: true,
+        }),
+      ),
+    ];
+
+    const picks = queryCatalogRecipes(manyPublic);
+    expect(picks.mode).toBe("random_picks");
+    expect(picks.items).toHaveLength(6);
+    expect(picks.totalCount).toBe(10);
+    expect(picks.totalPages).toBe(1);
+    expect(picks.page).toBe(1);
+    expect(picks.items.every((r) => r.isPublic)).toBe(true);
+    expect(new Set(picks.items.map((r) => r.id)).size).toBe(6);
+    expect(picks.items.some((r) => r.id === "r4")).toBe(false);
+  });
+
+  it("excludes non-public recipes unconditionally and matches keyword queries across title and ingredients in search mode", () => {
+    const allPublic = queryCatalogRecipes(SAMPLE_RECIPES, { mode: "search" });
+    expect(allPublic.mode).toBe("search");
     expect(allPublic.items.map((r) => r.id)).toEqual(["r1", "r2", "r3"]);
     expect(allPublic.totalCount).toBe(3);
 
     const byIngredient = queryCatalogRecipes(SAMPLE_RECIPES, {
       query: "tahini",
     });
+    expect(byIngredient.mode).toBe("search");
     expect(byIngredient.items.map((r) => r.id)).toEqual(["r2"]);
 
     const multiToken = queryCatalogRecipes(SAMPLE_RECIPES, {
@@ -140,11 +167,13 @@ describe("Catalog filtering, search, pagination, and URL params", () => {
     expect(italianOrAmericanBreakfast.items.map((r) => r.id)).toEqual(["r1"]);
   });
 
-  it("paginates deterministically and clamps out-of-range page numbers", () => {
+  it("paginates deterministically in search mode and clamps out-of-range page numbers", () => {
     const page1 = queryCatalogRecipes(SAMPLE_RECIPES, {
+      mode: "search",
       page: 1,
       pageSize: 2,
     });
+    expect(page1.mode).toBe("search");
     expect(page1.items.map((r) => r.id)).toEqual(["r1", "r2"]);
     expect(page1.page).toBe(1);
     expect(page1.totalPages).toBe(2);
@@ -154,6 +183,7 @@ describe("Catalog filtering, search, pagination, and URL params", () => {
       page: 2,
       pageSize: 2,
     });
+    expect(page2.mode).toBe("search");
     expect(page2.items.map((r) => r.id)).toEqual(["r3"]);
     expect(page2.page).toBe(2);
 
@@ -165,6 +195,7 @@ describe("Catalog filtering, search, pagination, and URL params", () => {
     expect(clampedHigh.items.map((r) => r.id)).toEqual(["r3"]);
 
     const clampedLow = queryCatalogRecipes(SAMPLE_RECIPES, {
+      mode: "search",
       page: -3,
       pageSize: 2,
     });

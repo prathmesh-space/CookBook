@@ -19,7 +19,7 @@ test.describe("Private Cookbook & Snapshot Copy on Save", () => {
     });
 
     // Guest clicking Save on Catalog is prompted to sign in with return URL
-    await page.goto("/catalog");
+    await page.goto("/catalog?q=Berry%20Overnight%20Oats");
     await page
       .getByRole("button", { name: /^save berry overnight oats$/i })
       .click();
@@ -27,11 +27,11 @@ test.describe("Private Cookbook & Snapshot Copy on Save", () => {
     const authAlert = page.getByRole("main").getByRole("alert");
     await expect(authAlert).toContainText(/sign in to save recipes/i);
     await authAlert.getByRole("link", { name: /^sign in$/i }).click();
-    await expect(page).toHaveURL(/\/login\?next=%2Fcatalog$/);
+    await expect(page).toHaveURL(/\/login\?next=%2Fcatalog%3Fq%3DBerry%2BOvernight%2BOats$/);
 
     // Sign up and return automatically to /catalog
     await page.getByRole("link", { name: /create an account/i }).click();
-    await expect(page).toHaveURL(/\/signup\?next=%2Fcatalog$/);
+    await expect(page).toHaveURL(/\/signup\?next=%2Fcatalog%3Fq%3DBerry%2BOvernight%2BOats$/);
 
     const email = uniqueEmail("cookbook");
     await page.getByLabel(/display name/i).fill("Chef Cookbook");
@@ -39,7 +39,7 @@ test.describe("Private Cookbook & Snapshot Copy on Save", () => {
     await page.getByLabel(/password/i).fill("password-123");
     await page.getByRole("button", { name: /create account/i }).click();
 
-    await expect(page).toHaveURL(/\/catalog$/);
+    await expect(page).toHaveURL(/\/catalog\?q=Berry\+Overnight\+Oats$/);
 
     // Save directly from Catalog card
     await page
@@ -53,6 +53,7 @@ test.describe("Private Cookbook & Snapshot Copy on Save", () => {
     ).toHaveAttribute("aria-pressed", "true");
 
     // Save from Catalog Recipe detail view
+    await page.goto("/catalog?q=Mediterranean%20Chickpea%20Herb%20Bowl");
     await page
       .getByRole("link", { name: "Mediterranean Chickpea Herb Bowl" })
       .click();
@@ -65,10 +66,11 @@ test.describe("Private Cookbook & Snapshot Copy on Save", () => {
     ).toHaveAttribute("aria-pressed", "true");
 
     // Reload Catalog to verify server-persisted Saved state
-    await page.goto("/catalog");
+    await page.goto("/catalog?q=Berry%20Overnight%20Oats");
     await expect(
       page.getByRole("button", { name: /^saved berry overnight oats$/i }),
     ).toBeVisible();
+    await page.goto("/catalog?q=Mediterranean%20Chickpea%20Herb%20Bowl");
     await expect(
       page.getByRole("button", {
         name: /^saved mediterranean chickpea herb bowl$/i,
