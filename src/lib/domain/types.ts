@@ -25,6 +25,7 @@ export interface RecipeAuthorInput {
   prepMinutes?: number | null;
   cookMinutes?: number | null;
   imageUrl?: string | null;
+  sourceRecipeId?: string | null;
   ingredients: RecipeIngredient[];
   instructions: Array<{ stepNumber?: number; text: string }>;
   nutritionPerServing?: NutritionPerServing | null;
@@ -78,6 +79,7 @@ export interface Recipe {
   source: RecipeSource;
   isPublic: boolean;
   sourceRecipeId?: string | null;
+  adaptedFrom?: { id: string; title: string } | null;
   authorName?: string | null;
   title: string;
   summary: string;

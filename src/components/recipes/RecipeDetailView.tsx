@@ -8,6 +8,7 @@ import {
   Bookmark,
   BookmarkCheck,
   Clock,
+  Copy,
   Globe,
   Heart,
   Minus,
@@ -334,6 +335,20 @@ export function RecipeDetailView({
                 </dd>
               </div>
             )}
+            {recipe.adaptedFrom && (
+              <div>
+                <dt className="sr-only">Source attribution</dt>
+                <dd>
+                  Adapted from{" "}
+                  <Link
+                    href={`/catalog/${recipe.adaptedFrom.id}`}
+                    className="font-medium text-foreground underline underline-offset-4 hover:text-primary"
+                  >
+                    {recipe.adaptedFrom.title}
+                  </Link>
+                </dd>
+              </div>
+            )}
           </dl>
 
           {(recipe.dietTags.length > 0 ||
@@ -455,6 +470,13 @@ export function RecipeDetailView({
                 </Button>
               </>
             )}
+            <Link
+              href={`/cookbook/new?variationOf=${encodeURIComponent(recipe.id)}`}
+              className={buttonVariants({ variant: "outline" })}
+            >
+              <Copy className="h-4 w-4" aria-hidden="true" />
+              Duplicate as Variation
+            </Link>
             <Button
               type="button"
               variant="outline"

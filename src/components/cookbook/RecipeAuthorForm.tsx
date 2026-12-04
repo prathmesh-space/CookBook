@@ -440,6 +440,9 @@ export function RecipeAuthorForm({
       prepMinutes: parsedPrep,
       cookMinutes: parsedCook,
       imageUrl,
+      ...(mode === "create" && initialRecipe?.sourceRecipeId
+        ? { sourceRecipeId: initialRecipe.sourceRecipeId }
+        : {}),
       ingredients: ingredients.map((row) => ({
         name: row.name,
         amount: row.amount.trim() ? Number(row.amount) : Number.NaN,
@@ -550,7 +553,9 @@ export function RecipeAuthorForm({
   const currentPath =
     mode === "edit" && initialRecipe
       ? `/cookbook/${initialRecipe.id}/edit`
-      : "/cookbook/new";
+      : mode === "create" && initialRecipe?.sourceRecipeId
+        ? `/cookbook/new?variationOf=${encodeURIComponent(initialRecipe.sourceRecipeId)}`
+        : "/cookbook/new";
   const signInHref = buildLoginRedirectUrl(currentPath);
 
   const hasAnyMacroValue = MACRO_FIELDS.some(

@@ -47,6 +47,7 @@ import {
 import { parseNutritionGoalInput } from "@/lib/health/nutrition-goals";
 import type { UsdaFoodProfile } from "@/lib/nutrition/providers";
 import {
+  buildVariationDraftRecipe,
   parseRecipeAuthorInput,
   validateRecipeImageUpload,
 } from "@/lib/recipes/authoring";
@@ -278,6 +279,21 @@ export function createInMemoryAppBackend(
     return { ok: true, data: { account: actor.data, index, recipe } };
   }
 
+  function attachAdaptedFrom(recipe: Recipe): Recipe {
+    if (recipe.source !== "custom" || !recipe.sourceRecipeId) {
+      return recipe;
+    }
+    const original = store.recipes.find(
+      (item) => item.id === recipe.sourceRecipeId && item.isPublic,
+    );
+    return {
+      ...recipe,
+      adaptedFrom: original
+        ? { id: original.id, title: original.title }
+        : null,
+    };
+  }
+
   function createOwnedRecipe(
     input: RecipeAuthorInput,
     source: "custom" | "ai",
@@ -290,15 +306,35 @@ export function createInMemoryAppBackend(
     const parsed = parseRecipeAuthorInput(input);
     if (!parsed.ok) return parsed;
 
+    const { sourceRecipeId: rawSourceRecipeId, ...recipeFields } = parsed.data;
+    let resolvedSourceRecipeId: string | null = null;
+    if (source === "custom" && rawSourceRecipeId) {
+      const sourceRecipe = store.recipes.find(
+        (item) =>
+          item.id === rawSourceRecipeId &&
+          (item.isPublic || item.ownerId === actor.data.profile.id),
+      );
+      if (!sourceRecipe) {
+        return {
+          ok: false,
+          error: {
+            code: "not_found",
+            message: "Source recipe not found.",
+          },
+        };
+      }
+      resolvedSourceRecipeId = sourceRecipe.id;
+    }
+
     const now = new Date().toISOString();
     const recipe: Recipe = {
       id: randomUUID(),
       ownerId: actor.data.profile.id,
       source,
       isPublic: false,
-      sourceRecipeId: null,
+      sourceRecipeId: resolvedSourceRecipeId,
       authorName: actor.data.profile.displayName,
-      ...parsed.data,
+      ...recipeFields,
       isFavorite: false,
       createdAt: now,
       updatedAt: now,
@@ -307,7 +343,7 @@ export function createInMemoryAppBackend(
     store.recipes.push(recipe);
     return {
       ok: true,
-      data: structuredClone(recipe),
+      data: structuredClone(attachAdaptedFrom(recipe)),
     };
   }
 
@@ -560,7 +596,7 @@ export function createInMemoryAppBackend(
 
       return {
         ok: true,
-        data: structuredClone(recipe),
+        data: structuredClone(attachAdaptedFrom(recipe)),
       };
     },
 
@@ -610,7 +646,44 @@ export function createInMemoryAppBackend(
 
       return {
         ok: true,
-        data: structuredClone(recipe),
+        data: structuredClone(attachAdaptedFrom(recipe)),
+      };
+    },
+
+    async getVariationDraft(
+      sourceRecipeId: string,
+    ): Promise<BackendResult<Recipe>> {
+      const actor = requireAuthenticatedAccount("create a recipe variation");
+      if (!actor.ok) return actor;
+
+      const trimmedId = sourceRecipeId.trim();
+      const source = trimmedId
+        ? store.recipes.find(
+            (item) =>
+              item.id === trimmedId &&
+              (item.isPublic || item.ownerId === actor.data.profile.id),
+          )
+        : undefined;
+
+      if (!source) {
+        return {
+          ok: false,
+          error: {
+            code: "not_found",
+            message: "Recipe not found.",
+          },
+        };
+      }
+
+      return {
+        ok: true,
+        data: structuredClone(
+          buildVariationDraftRecipe(
+            source,
+            actor.data.profile.id,
+            actor.data.profile.displayName,
+          ),
+        ),
       };
     },
 
@@ -691,7 +764,8 @@ export function createInMemoryAppBackend(
       const parsed = parseRecipeAuthorInput(input);
       if (!parsed.ok) return parsed;
 
-      Object.assign(owned.data.recipe, parsed.data, {
+      const { sourceRecipeId: _ignoredSourceId, ...updatableFields } = parsed.data;
+      Object.assign(owned.data.recipe, updatableFields, {
         updatedAt: new Date().toISOString(),
       });
 

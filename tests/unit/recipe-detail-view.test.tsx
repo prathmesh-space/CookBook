@@ -449,4 +449,51 @@ describe("RecipeDetailView", () => {
     ).not.toBeNull();
     expect(screen.getByText(/printing for 3 servings/i)).toBeInTheDocument();
   });
+
+  it("renders Duplicate as Variation link in Catalog and Cookbook modes and Adapted from link when adaptedFrom is set", () => {
+    const oats = BASELINE_CATALOG_RECIPES[0];
+
+    const { rerender } = render(
+      <RecipeDetailView recipe={oats} mode="catalog" isAuthenticated={true} />,
+    );
+    const catalogVarLink = screen.getByRole("link", {
+      name: /duplicate as variation/i,
+    });
+    expect(catalogVarLink).toHaveAttribute(
+      "href",
+      `/cookbook/new?variationOf=${oats.id}`,
+    );
+    expect(screen.queryByText(/adapted from/i)).not.toBeInTheDocument();
+
+    const variationRecipe = {
+      ...oats,
+      id: "variation-1",
+      ownerId: "user-1",
+      source: "custom" as const,
+      isPublic: true,
+      sourceRecipeId: oats.id,
+      adaptedFrom: { id: oats.id, title: oats.title },
+      title: `${oats.title} (Variation)`,
+    };
+
+    rerender(
+      <RecipeDetailView
+        recipe={variationRecipe}
+        mode="cookbook"
+        isAuthenticated={true}
+      />,
+    );
+
+    const cookbookVarLink = screen.getByRole("link", {
+      name: /duplicate as variation/i,
+    });
+    expect(cookbookVarLink).toHaveAttribute(
+      "href",
+      `/cookbook/new?variationOf=${variationRecipe.id}`,
+    );
+
+    expect(screen.getByText(/adapted from/i)).toBeInTheDocument();
+    const adaptedLink = screen.getByRole("link", { name: oats.title });
+    expect(adaptedLink).toHaveAttribute("href", `/catalog/${oats.id}`);
+  });
 });

@@ -3,6 +3,7 @@ import type {
   BackendResult,
   MealSlot,
   NutritionPerServing,
+  Recipe,
   RecipeAuthorInput,
   RecipeIngredient,
   RecipeInstruction,
@@ -33,6 +34,7 @@ export type ValidatedRecipeAuthorInput = {
   prepMinutes: number | null;
   cookMinutes: number | null;
   imageUrl: string | null;
+  sourceRecipeId?: string | null;
   ingredients: RecipeIngredient[];
   instructions: RecipeInstruction[];
   nutritionPerServing: NutritionPerServing | null;
@@ -177,6 +179,12 @@ export const recipeAuthorSchema = z.object({
     .nullable()
     .default(null),
   imageUrl: safeRecipeImageUrlSchema.optional().default(null),
+  sourceRecipeId: z
+    .string()
+    .trim()
+    .transform((value) => (value === "" ? null : value))
+    .nullable()
+    .optional(),
   ingredients: z
     .array(recipeIngredientSchema)
     .min(1, "Add at least one ingredient.")
@@ -204,6 +212,52 @@ function flattenNestedZodErrors(error: z.ZodError): Record<string, string[]> {
     flat[key].push(issue.message);
   }
   return flat;
+}
+
+export function formatVariationTitle(originalTitle: string): string {
+  const suffix = " (Variation)";
+  const maxBaseLength = 120 - suffix.length;
+  const trimmed = originalTitle.trim();
+  const base =
+    trimmed.length > maxBaseLength
+      ? trimmed.slice(0, maxBaseLength).trimEnd()
+      : trimmed;
+  return `${base}${suffix}`;
+}
+
+export function buildVariationDraftRecipe(
+  source: Recipe,
+  ownerId: string,
+  authorName: string,
+): Recipe {
+  const now = new Date().toISOString();
+  return {
+    id: "",
+    ownerId,
+    source: "custom",
+    isPublic: false,
+    sourceRecipeId: source.id,
+    adaptedFrom: source.isPublic ? { id: source.id, title: source.title } : null,
+    authorName,
+    title: formatVariationTitle(source.title),
+    summary: source.summary,
+    cuisines: [...source.cuisines],
+    mealSlots: [...source.mealSlots],
+    dietTags: [...source.dietTags],
+    intolerances: source.intolerances ? [...source.intolerances] : [],
+    servings: source.servings,
+    prepMinutes: source.prepMinutes,
+    cookMinutes: source.cookMinutes ?? null,
+    imageUrl: source.imageUrl,
+    ingredients: source.ingredients.map((item) => ({ ...item })),
+    instructions: source.instructions.map((step) => ({ ...step })),
+    nutritionPerServing: source.nutritionPerServing
+      ? { ...source.nutritionPerServing }
+      : null,
+    isFavorite: false,
+    createdAt: now,
+    updatedAt: now,
+  };
 }
 
 export function validateMacroFieldText(raw: string): string | null {

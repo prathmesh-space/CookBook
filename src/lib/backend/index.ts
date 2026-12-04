@@ -166,6 +166,7 @@ export function getAppBackend(): AppBackend {
     getCatalogRecipeById: forwardMethod("getCatalogRecipeById"),
     queryCookbookRecipes: forwardMethod("queryCookbookRecipes"),
     getCookbookRecipeById: forwardMethod("getCookbookRecipeById"),
+    getVariationDraft: forwardMethod("getVariationDraft"),
     saveRecipeToCookbook: forwardMethod("saveRecipeToCookbook"),
     createCustomRecipe: forwardMethod("createCustomRecipe"),
     createAiRecipe: forwardMethod("createAiRecipe"),
