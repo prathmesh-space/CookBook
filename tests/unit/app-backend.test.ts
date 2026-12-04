@@ -135,6 +135,7 @@ describe("AppBackend (in-memory adapter)", () => {
 
     const signUpResult = await backend.signUpWithEmail({
       displayName: "  Chef Ada  ",
+      username: "chef_ada",
       email: "Ada@Example.com",
       password: "password-123",
     });
@@ -158,6 +159,7 @@ describe("AppBackend (in-memory adapter)", () => {
 
     const duplicate = await backend.signUpWithEmail({
       displayName: "Imposter",
+      username: "imposter_chef",
       email: "ada@example.com",
       password: "different-password",
     });
@@ -176,6 +178,7 @@ describe("AppBackend (in-memory adapter)", () => {
 
     await backend.signUpWithEmail({
       displayName: "Chef Ada",
+      username: "chef_ada",
       email: "ada@example.com",
       password: "password-123",
     });
@@ -249,11 +252,13 @@ describe("AppBackend (in-memory adapter)", () => {
 
     const userAResult = await backendA.signUpWithEmail({
       displayName: "Chef Ada",
+      username: "chef_ada",
       email: "ada@example.com",
       password: "password-123",
     });
     const userBResult = await backendB.signUpWithEmail({
       displayName: "Chef Ben",
+      username: "chef_ben",
       email: "ben@example.com",
       password: "password-456",
     });
@@ -559,6 +564,7 @@ describe("AppBackend (in-memory adapter)", () => {
 
     await backendA.signUpWithEmail({
       displayName: "Chef Ada",
+      username: "chef_ada",
       email: "ada@example.com",
       password: "password-123",
     });
@@ -795,11 +801,13 @@ describe("AppBackend (in-memory adapter)", () => {
 
     await backendA.signUpWithEmail({
       displayName: "Chef Ada",
+      username: "chef_ada",
       email: "ada@example.com",
       password: "password-123",
     });
     await backendB.signUpWithEmail({
       displayName: "Chef Bob",
+      username: "chef_bob",
       email: "bob@example.com",
       password: "password-456",
     });

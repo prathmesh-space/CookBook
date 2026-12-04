@@ -7,6 +7,8 @@ import type {
   CatalogQuery,
   CookbookQuery,
   CookbookResult,
+  CookLog,
+  CreateCookLogInput,
   GroceryItem,
   GroceryListBatchResult,
   MealPlanQuery,
@@ -14,14 +16,18 @@ import type {
   NutritionGoalInput,
   PlannedMeal,
   ProfileUpdateInput,
+  PublicProfile,
   Recipe,
   RecipeAuthorInput,
+  RecipeNote,
   ScheduleMealInput,
   SignInInput,
   SignUpInput,
   SignUpResult,
+  UpdateCookLogInput,
   UpdatePlannedMealInput,
   UploadRecipeImageInput,
+  UpsertRecipeNoteInput,
   UserProfile,
   UserSession,
 } from "@/lib/domain/types";
@@ -50,6 +56,11 @@ export interface AppBackend {
   updateProfile(
     input: ProfileUpdateInput & { profileId?: string },
   ): Promise<BackendResult<UserProfile>>;
+  getPublicProfileByUsername(
+    username: string,
+  ): Promise<BackendResult<PublicProfile>>;
+  pinTopRecipe(recipeId: string): Promise<BackendResult<UserProfile>>;
+  unpinTopRecipe(recipeId: string): Promise<BackendResult<UserProfile>>;
   listCatalogRecipes(): Promise<Recipe[]>;
   queryCatalogRecipes(
     query?: CatalogQuery,
@@ -110,4 +121,24 @@ export interface AppBackend {
   ): Promise<BackendResult<GroceryItem>>;
   deleteGroceryItem(itemId: string): Promise<BackendResult<void>>;
   clearCheckedGroceryItems(): Promise<BackendResult<{ deletedCount: number }>>;
+  getRecipeNote(recipeId: string): Promise<BackendResult<RecipeNote | null>>;
+  upsertRecipeNote(
+    recipeId: string,
+    input: UpsertRecipeNoteInput,
+  ): Promise<BackendResult<RecipeNote>>;
+  deleteRecipeNote(recipeId: string): Promise<BackendResult<void>>;
+  listCookLogs(recipeId: string): Promise<BackendResult<CookLog[]>>;
+  createCookLog(
+    recipeId: string,
+    input?: CreateCookLogInput,
+  ): Promise<BackendResult<CookLog>>;
+  updateCookLog(
+    recipeId: string,
+    logId: string,
+    input: UpdateCookLogInput,
+  ): Promise<BackendResult<CookLog>>;
+  deleteCookLog(
+    recipeId: string,
+    logId: string,
+  ): Promise<BackendResult<void>>;
 }

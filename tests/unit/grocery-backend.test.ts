@@ -57,11 +57,13 @@ describe("AppBackend Grocery List persistence", () => {
 
     await ada.signUpWithEmail({
       email: "ada-grocery@example.com",
+      username: "ada_grocery",
       password: "Password123!",
       displayName: "Chef Ada",
     });
     await bob.signUpWithEmail({
       email: "bob-grocery@example.com",
+      username: "bob_grocery",
       password: "Password123!",
       displayName: "Chef Bob",
     });
