@@ -94,6 +94,7 @@ interface RecipeRow {
   intolerances: string[] | null;
   servings: number;
   prep_minutes: number | null;
+  cook_minutes: number | null;
   image_url: string | null;
   ingredients: RecipeIngredient[] | null;
   instructions: RecipeInstruction[] | null;
@@ -146,7 +147,7 @@ interface RecipeFacetRow {
 }
 
 const RECIPE_SELECT_COLUMNS =
-  "id, owner_id, source, is_public, source_recipe_id, author_name, title, summary, cuisines, meal_slots, diet_tags, intolerances, servings, prep_minutes, image_url, ingredients, instructions, nutrition_per_serving, is_favorite, created_at, updated_at";
+  "id, owner_id, source, is_public, source_recipe_id, author_name, title, summary, cuisines, meal_slots, diet_tags, intolerances, servings, prep_minutes, cook_minutes, image_url, ingredients, instructions, nutrition_per_serving, is_favorite, created_at, updated_at";
 
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -170,6 +171,7 @@ function mapAuthorInputToRowColumns(data: ValidatedRecipeAuthorInput) {
     intolerances: [...data.intolerances],
     servings: data.servings,
     prep_minutes: data.prepMinutes,
+    cook_minutes: data.cookMinutes,
     image_url: data.imageUrl,
     ingredients: data.ingredients.map((item) => ({ ...item })),
     instructions: data.instructions.map((step) => ({ ...step })),
@@ -201,6 +203,7 @@ function mapRecipeRow(row: RecipeRow): Recipe {
       : [],
     servings: row.servings,
     prepMinutes: row.prep_minutes,
+    cookMinutes: row.cook_minutes ?? null,
     imageUrl: row.image_url,
     ingredients: Array.isArray(row.ingredients)
       ? row.ingredients.map((item) => ({ ...item }))
@@ -1325,6 +1328,7 @@ export function createSupabaseAppBackend(supabase: SupabaseClient): AppBackend {
             : [],
           servings: sourceRow.servings,
           prep_minutes: sourceRow.prep_minutes,
+          cook_minutes: sourceRow.cook_minutes,
           image_url: sourceRow.image_url,
           ingredients: Array.isArray(sourceRow.ingredients)
             ? sourceRow.ingredients.map((item) => ({ ...item }))

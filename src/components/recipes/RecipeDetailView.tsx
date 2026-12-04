@@ -14,6 +14,7 @@ import {
   Pencil,
   Play,
   Plus,
+  Printer,
   RotateCcw,
   ShoppingBasket,
   Trash2,
@@ -60,6 +61,8 @@ import {
   MIN_SERVINGS,
   scaleIngredients,
 } from "@/lib/recipes/scaling";
+import { formatRecipeTiming } from "@/lib/recipes/timing";
+import { matchStepIngredients } from "@/lib/recipes/step-ingredients";
 import { cn } from "@/lib/utils";
 
 export interface RecipeDetailViewProps {
@@ -265,7 +268,7 @@ export function RecipeDetailView({
 
   return (
     <article className="space-y-8">
-      <div>
+      <div className="print:hidden">
         <Link
           href={backHref}
           className={buttonVariants({ variant: "ghost", size: "sm" })}
@@ -306,11 +309,10 @@ export function RecipeDetailView({
           <dl className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-muted-foreground">
             <div className="flex items-center gap-1.5">
               <Clock className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <dt className="sr-only">Prep time</dt>
+              <dt className="sr-only">Recipe timing</dt>
               <dd>
-                {recipe.prepMinutes !== null
-                  ? `${recipe.prepMinutes} min prep`
-                  : "Prep time not listed"}
+                {formatRecipeTiming(recipe.prepMinutes, recipe.cookMinutes) ??
+                  "Time not listed"}
               </dd>
             </div>
             <div className="flex items-center gap-1.5">
@@ -364,7 +366,7 @@ export function RecipeDetailView({
               </div>
             )}
 
-          <div className="flex flex-wrap items-center gap-2 pt-2">
+          <div className="flex flex-wrap items-center gap-2 pt-2 print:hidden">
             {mode === "catalog" ? (
               <>
                 <Button
@@ -470,12 +472,20 @@ export function RecipeDetailView({
               <Play className="h-4 w-4" aria-hidden="true" />
               Start Cooking
             </Button>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => window.print()}
+            >
+              <Printer className="h-4 w-4" aria-hidden="true" />
+              Print
+            </Button>
           </div>
 
           {feedback && feedback.kind !== "success" && (
             <div
               role="alert"
-              className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-muted/60 px-3 py-2 text-sm text-foreground"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-muted/60 px-3 py-2 text-sm text-foreground print:hidden"
             >
               <span>{feedback.message}</span>
               {feedback.kind === "auth" && (
@@ -492,7 +502,7 @@ export function RecipeDetailView({
           {feedback && feedback.kind === "success" && (
             <div
               role="status"
-              className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm text-emerald-900"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm text-emerald-900 print:hidden"
             >
               <span>{feedback.message}</span>
               {feedback.actionHref && feedback.actionLabel && (
@@ -516,12 +526,17 @@ export function RecipeDetailView({
                 <h2 className="text-lg font-semibold leading-tight tracking-tight">
                   Ingredients
                 </h2>
-                <span className="text-xs text-muted-foreground">
+                <span className="text-xs text-muted-foreground print:hidden">
                   {checkedCount} of {scaledIngredients.length} checked
                 </span>
               </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-muted/40 p-3">
+              <p className="hidden text-sm font-medium text-muted-foreground print:block">
+                Printing for {targetServings}{" "}
+                {targetServings === 1 ? "serving" : "servings"}
+              </p>
+
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-muted/40 p-3 print:hidden">
                 <Label
                   htmlFor="recipe-servings-input"
                   className="text-sm font-medium"
@@ -615,7 +630,7 @@ export function RecipeDetailView({
                             type="checkbox"
                             checked={checked}
                             onChange={() => toggleIngredient(index)}
-                            className="mt-0.5 h-4 w-4 rounded border-border accent-primary"
+                            className="mt-0.5 h-4 w-4 rounded border-border accent-primary print:hidden"
                           />
                           <span>{labelText}</span>
                         </label>
@@ -630,6 +645,7 @@ export function RecipeDetailView({
                   type="button"
                   variant="ghost"
                   size="sm"
+                  className="print:hidden"
                   onClick={() => setCheckedIndices(new Set())}
                 >
                   Clear checked items
@@ -713,30 +729,57 @@ export function RecipeDetailView({
                 aria-label="Cooking instructions"
                 className="space-y-4"
               >
-                {sortedInstructions.map((step, index) => (
-                  <li
-                    key={`${step.stepNumber}-${index}`}
-                    className="flex gap-3 rounded-lg border border-border bg-background p-4"
-                  >
-                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">
-                      {step.stepNumber}
-                    </span>
-                    <p className="pt-0.5 text-sm leading-relaxed text-foreground">
-                      {step.text}
-                    </p>
-                  </li>
-                ))}
+                {sortedInstructions.map((step, index) => {
+                  const stepIngredients = matchStepIngredients(
+                    step.text,
+                    scaledIngredients,
+                  );
+
+                  return (
+                    <li
+                      key={`${step.stepNumber}-${index}`}
+                      className="flex gap-3 rounded-lg border border-border bg-background p-4 break-inside-avoid"
+                    >
+                      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">
+                        {step.stepNumber}
+                      </span>
+                      <div className="min-w-0 flex-1 space-y-2.5 pt-0.5">
+                        <p className="text-sm leading-relaxed text-foreground">
+                          {step.text}
+                        </p>
+                        {stepIngredients.length > 0 && (
+                          <div
+                            role="group"
+                            aria-label={`Step ${step.stepNumber} ingredients`}
+                            className="flex flex-wrap gap-1.5"
+                          >
+                            {stepIngredients.map((item) => (
+                              <span
+                                key={`${item.index}-${item.name}`}
+                                className="inline-flex items-center rounded-full border border-border bg-muted/60 px-2.5 py-0.5 text-xs font-medium text-foreground"
+                              >
+                                {item.displayLabel}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    </li>
+                  );
+                })}
               </ol>
             )}
           </CardContent>
         </Card>
       </div>
-      <ToastRegion
-        toasts={toasts}
-        onDismiss={(id) =>
-          setToasts((prev) => prev.filter((item) => item.id !== id))
-        }
-      />
+      <div className="print:hidden">
+        <ToastRegion
+          toasts={toasts}
+          onDismiss={(id) =>
+            setToasts((prev) => prev.filter((item) => item.id !== id))
+          }
+        />
+      </div>
       {isCookingMode && sortedInstructions.length > 0 && (
         <CookingModeOverlay
           recipeTitle={recipe.title}

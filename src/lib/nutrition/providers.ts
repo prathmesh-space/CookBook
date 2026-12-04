@@ -389,7 +389,8 @@ export function createFixtureCulinaryProvider(
           mealSlots: ["breakfast"],
           dietTags: ["vegetarian"],
           servings: 2,
-          prepMinutes: 15,
+          prepMinutes: 5,
+          cookMinutes: 10,
           inspirationReasoning:
             "Tailored for a quick, balanced breakfast using pantry staples.",
           imageSearchQuery: "berry oatmeal bowl",
@@ -410,7 +411,8 @@ export function createFixtureCulinaryProvider(
           mealSlots: ["lunch"],
           dietTags: ["vegan", "gluten-free"],
           servings: 2,
-          prepMinutes: 15,
+          prepMinutes: 10,
+          cookMinutes: 5,
           inspirationReasoning:
             "Built for a bright midday lunch with fast pantry ingredients.",
           imageSearchQuery: "chickpea spinach bowl",
@@ -431,7 +433,8 @@ export function createFixtureCulinaryProvider(
           mealSlots: ["dinner"],
           dietTags: ["gluten-free", "high-protein"],
           servings: 2,
-          prepMinutes: 25,
+          prepMinutes: 10,
+          cookMinutes: 25,
           inspirationReasoning:
             "Designed for a nutrient-dense dinner matching your Cookbook profile.",
           imageSearchQuery: "roasted salmon greens",
@@ -453,6 +456,7 @@ export function createFixtureCulinaryProvider(
           dietTags: ["vegetarian"],
           servings: 4,
           prepMinutes: 10,
+          cookMinutes: 0,
           inspirationReasoning:
             "A light, portable snack inspired by wholesome pantry staples.",
           imageSearchQuery: "banana oat bites",

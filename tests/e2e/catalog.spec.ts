@@ -123,7 +123,7 @@ test.describe("Public Catalog discovery and Recipe detail view", () => {
     );
     expect(imageLoaded).toBe(true);
 
-    await expect(page.getByText(/10 min prep/i)).toBeVisible();
+    await expect(page.getByText("Prep 10m")).toBeVisible();
     await expect(page.getByText("American", { exact: true })).toBeVisible();
     await expect(page.getByText("Breakfast", { exact: true })).toBeVisible();
     await expect(page.getByText(/290 kcal/i)).toBeVisible();
@@ -137,6 +137,18 @@ test.describe("Public Catalog discovery and Recipe detail view", () => {
     await expect(page.getByLabel(/^servings$/i)).toHaveValue("4");
     await expect(page.getByText(/2 cup rolled oats/i)).toBeVisible();
     await expect(page.getByText(/1 1\/2 cup plain yogurt/i)).toBeVisible();
+    const detailStep1Chips = page.getByRole("group", {
+      name: /step 1 ingredients/i,
+    });
+    await expect(detailStep1Chips.getByText("2 cup · rolled oats")).toBeVisible();
+    await expect(
+      detailStep1Chips.getByText("1 1/2 cup · plain yogurt"),
+    ).toBeVisible();
+    await expect(page.getByRole("button", { name: /^print$/i })).toBeVisible();
+    await page.emulateMedia({ media: "print" });
+    await expect(page.getByRole("button", { name: /^print$/i })).toBeHidden();
+    await expect(page.getByText(/printing for 4 servings/i)).toBeVisible();
+    await page.emulateMedia({ media: "screen" });
 
     // Check an ingredient
     const oatsCheckbox = page.getByRole("checkbox", { name: /rolled oats/i });
@@ -151,6 +163,11 @@ test.describe("Public Catalog discovery and Recipe detail view", () => {
     });
     await expect(cookingDialog).toBeVisible();
     await expect(cookingDialog.getByText(/step 1 of 3/i)).toBeVisible();
+    await expect(
+      cookingDialog
+        .getByRole("group", { name: /step 1 ingredients/i })
+        .getByText("2 cup · rolled oats"),
+    ).toBeVisible();
 
     await cookingDialog
       .getByRole("button", { name: /ingredients \(1\/5\)/i })

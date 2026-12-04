@@ -23,6 +23,7 @@ export interface RecipeAuthorInput {
   intolerances?: string[];
   servings: number;
   prepMinutes?: number | null;
+  cookMinutes?: number | null;
   imageUrl?: string | null;
   ingredients: RecipeIngredient[];
   instructions: Array<{ stepNumber?: number; text: string }>;
@@ -86,6 +87,7 @@ export interface Recipe {
   intolerances?: string[];
   servings: number;
   prepMinutes: number | null;
+  cookMinutes?: number | null;
   imageUrl: string | null;
   ingredients: RecipeIngredient[];
   instructions: RecipeInstruction[];
