@@ -315,4 +315,47 @@ describe("CookingModeOverlay", () => {
 
     expect(within(timerRegion).getByText("00:35")).toBeInTheDocument();
   });
+
+  it("renders step-matched inline ingredient chips for the active step and updates when scaledIngredients change", async () => {
+    const user = userEvent.setup();
+    const instructions: RecipeInstruction[] = [
+      { stepNumber: 1, text: "Whisk whole milk and brown sugar together." },
+      { stepNumber: 2, text: "Serve warm." },
+    ];
+
+    const { rerender, onChangeServings, onToggleIngredient, onClearChecked, onClose } =
+      renderOverlay({ instructions });
+
+    const stepChips = screen.getByRole("group", { name: /step 1 ingredients/i });
+    expect(within(stepChips).getByText("1/2 cup · whole milk")).toBeInTheDocument();
+    expect(within(stepChips).getByText("1 1/2 tbsp · brown sugar")).toBeInTheDocument();
+
+    const doubledIngredients: ScaledIngredient[] = SAMPLE_INGREDIENTS.map((item) => ({
+      ...item,
+      scaledAmount: item.scaledAmount * 2,
+      formattedAmount: String(item.scaledAmount * 2),
+    }));
+
+    rerender(
+      <CookingModeOverlay
+        recipeTitle="Creamy Oats"
+        instructions={instructions}
+        scaledIngredients={doubledIngredients}
+        targetServings={4}
+        onChangeServings={onChangeServings}
+        checkedIndices={new Set([0])}
+        onToggleIngredient={onToggleIngredient}
+        onClearChecked={onClearChecked}
+        onClose={onClose}
+      />,
+    );
+
+    expect(within(stepChips).getByText("1 cup · whole milk")).toBeInTheDocument();
+    expect(within(stepChips).getByText("3 tbsp · brown sugar")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /^next$/i }));
+    expect(
+      screen.queryByRole("group", { name: /step 2 ingredients/i }),
+    ).not.toBeInTheDocument();
+  });
 });

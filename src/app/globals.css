@@ -36,3 +36,20 @@ body {
   background-color: var(--background);
   color: var(--foreground);
 }
+
+@media print {
+  @page {
+    margin: 12mm;
+  }
+
+  html,
+  body {
+    background: #ffffff !important;
+    color: #0f172a !important;
+  }
+
+  [data-print-hide="true"],
+  .no-print {
+    display: none !important;
+  }
+}

@@ -24,6 +24,7 @@ describe("AiChefWorkspace", () => {
               intolerances: [],
               servings: 2,
               prepMinutes: 15,
+              cookMinutes: 20,
               imageUrl: "/images/recipes/chickpea-herb-bowl.svg",
               inspirationReasoning:
                 "Built for a bright midday lunch with fast pantry ingredients.",
@@ -86,6 +87,9 @@ describe("AiChefWorkspace", () => {
 
     expect(
       screen.getByText(/Built for a bright midday lunch/i),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("Prep 15m · Cook 20m · Total 35m"),
     ).toBeInTheDocument();
     expect(screen.getByText("Warm chickpeas with olive oil.")).toBeInTheDocument();
     expect(screen.getByText(/210 kcal/i)).toBeInTheDocument();

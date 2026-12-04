@@ -31,6 +31,7 @@ export type ValidatedRecipeAuthorInput = {
   intolerances: string[];
   servings: number;
   prepMinutes: number | null;
+  cookMinutes: number | null;
   imageUrl: string | null;
   ingredients: RecipeIngredient[];
   instructions: RecipeInstruction[];
@@ -166,6 +167,13 @@ export const recipeAuthorSchema = z.object({
     .int("Prep time must be a whole number.")
     .min(0, "Prep time cannot be negative.")
     .max(1440, "Prep time cannot exceed 1440 minutes.")
+    .nullable()
+    .default(null),
+  cookMinutes: z
+    .number({ error: "Cook time must be a whole number." })
+    .int("Cook time must be a whole number.")
+    .min(0, "Cook time cannot be negative.")
+    .max(1440, "Cook time cannot exceed 1440 minutes.")
     .nullable()
     .default(null),
   imageUrl: safeRecipeImageUrlSchema.optional().default(null),

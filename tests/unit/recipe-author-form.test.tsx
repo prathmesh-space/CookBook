@@ -144,6 +144,10 @@ describe("RecipeAuthorForm", () => {
     await user.clear(prepInput);
     await user.type(prepInput, "15");
 
+    const cookInput = screen.getByLabelText(/cook time/i);
+    await user.clear(cookInput);
+    await user.type(cookInput, "20");
+
     const servingsInput = screen.getByLabelText(/^servings$/i);
     await user.clear(servingsInput);
     await user.type(servingsInput, "2");
@@ -209,6 +213,8 @@ describe("RecipeAuthorForm", () => {
     );
     expect(postCall).toBeDefined();
     const sentBody = JSON.parse(String(postCall![1]?.body));
+    expect(sentBody.prepMinutes).toBe(15);
+    expect(sentBody.cookMinutes).toBe(20);
     expect(sentBody.ingredients[0].usdaFdcId).toBe(173904);
     expect(sentBody.imageUrl).toBe("/api/recipe-images/user-1/cover.png");
     expect(sentBody.nutritionPerServing).toEqual({

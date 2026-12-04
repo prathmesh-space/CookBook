@@ -59,6 +59,7 @@ describe("AI Chef prompt building, Zod validation, and cover fallback", () => {
   "dietTags": ["Vegetarian", "Gluten Free"],
   "servings": 2,
   "prepMinutes": 20,
+  "cookMinutes": 15,
   "inspirationReasoning": "Inspired by your love of warm spiced legumes.",
   "imageSearchQuery": "lemon chickpea spinach skillet",
   "ingredients": [
@@ -78,6 +79,8 @@ describe("AI Chef prompt building, Zod validation, and cover fallback", () => {
 
     expect(result.data.title).toBe("Lemon Chickpea Skillet");
     expect(result.data.servings).toBe(2);
+    expect(result.data.prepMinutes).toBe(20);
+    expect(result.data.cookMinutes).toBe(15);
     expect(result.data.dietTags).toEqual(["vegetarian", "gluten-free"]);
     expect(result.data.instructions).toEqual([
       { stepNumber: 1, text: "Warm olive oil in a skillet." },

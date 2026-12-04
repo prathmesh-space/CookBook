@@ -160,6 +160,7 @@ export function createAiRecommendHandlers(deps: AiRecommendHandlerDeps = {}) {
         intolerances: [],
         servings: generated.servings,
         prepMinutes: generated.prepMinutes,
+        cookMinutes: generated.cookMinutes,
         imageUrl,
         inspirationReasoning: generated.inspirationReasoning,
         ingredients,

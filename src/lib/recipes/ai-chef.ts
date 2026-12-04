@@ -102,6 +102,7 @@ export const aiChefModelOutputSchema = z.object({
   dietTags: z.array(z.string().trim().min(1).max(40)).max(12).default([]),
   servings: z.number().int().min(MIN_SERVINGS).max(MAX_SERVINGS),
   prepMinutes: z.number().int().min(1).max(1440).nullable().default(null),
+  cookMinutes: z.number().int().min(0).max(1440).nullable().default(null),
   inspirationReasoning: z.string().trim().min(1).max(400),
   imageSearchQuery: z.string().trim().max(120).optional(),
   ingredients: z.array(recipeIngredientSchema).min(1).max(40),
@@ -116,6 +117,7 @@ export interface ValidatedAiChefModelOutput {
   dietTags: string[];
   servings: number;
   prepMinutes: number | null;
+  cookMinutes: number | null;
   inspirationReasoning: string;
   imageSearchQuery: string;
   ingredients: RecipeIngredient[];
@@ -131,6 +133,7 @@ export interface AiChefRecipeDraft {
   intolerances: string[];
   servings: number;
   prepMinutes: number | null;
+  cookMinutes: number | null;
   imageUrl: string;
   inspirationReasoning: string;
   ingredients: RecipeIngredient[];
@@ -205,6 +208,7 @@ export function buildAiChefPrompt(context: AiChefPromptContext): string {
       dietTags: ["lowercase-kebab-tag"],
       servings: 2,
       prepMinutes: 25,
+      cookMinutes: 20,
       inspirationReasoning:
         "1-2 sentences explaining how this fits the Cookbook tastes and constraints",
       imageSearchQuery: "short 3-5 word food photography query",
@@ -262,6 +266,7 @@ export function parseAiChefModelOutput(
       dietTags: dedupeNormalizedTags(data.dietTags),
       servings: data.servings,
       prepMinutes: data.prepMinutes,
+      cookMinutes: data.cookMinutes,
       inspirationReasoning: data.inspirationReasoning,
       imageSearchQuery: data.imageSearchQuery?.trim() || data.title,
       ingredients: data.ingredients,

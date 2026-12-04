@@ -137,6 +137,12 @@ export function RecipeAuthorForm({
       ? String(initialRecipe.prepMinutes)
       : "",
   );
+  const [cookMinutesInput, setCookMinutesInput] = React.useState(
+    initialRecipe?.cookMinutes !== null &&
+      initialRecipe?.cookMinutes !== undefined
+      ? String(initialRecipe.cookMinutes)
+      : "",
+  );
   const [imageUrl, setImageUrl] = React.useState<string | null>(
     initialRecipe?.imageUrl ?? null,
   );
@@ -417,6 +423,8 @@ export function RecipeAuthorForm({
 
     const prepTrimmed = prepMinutesInput.trim();
     const parsedPrep = prepTrimmed === "" ? null : Number(prepTrimmed);
+    const cookTrimmed = cookMinutesInput.trim();
+    const parsedCook = cookTrimmed === "" ? null : Number(cookTrimmed);
 
     const payload: RecipeAuthorInput = {
       title,
@@ -430,6 +438,7 @@ export function RecipeAuthorForm({
       intolerances: initialRecipe?.intolerances ?? [],
       servings: Number(servingsInput),
       prepMinutes: parsedPrep,
+      cookMinutes: parsedCook,
       imageUrl,
       ingredients: ingredients.map((row) => ({
         name: row.name,
@@ -689,6 +698,31 @@ export function RecipeAuthorForm({
                 {fieldErrors.prepMinutes && (
                   <p id="recipe-prep-error" className="text-xs text-red-700">
                     {fieldErrors.prepMinutes}
+                  </p>
+                )}
+              </div>
+
+              <div className="space-y-1.5 sm:col-span-1">
+                <Label htmlFor="recipe-cook-minutes">Cook time (minutes)</Label>
+                <Input
+                  id="recipe-cook-minutes"
+                  type="number"
+                  min={0}
+                  max={1440}
+                  placeholder="Optional"
+                  value={cookMinutesInput}
+                  onChange={(event) => {
+                    setCookMinutesInput(event.target.value);
+                    clearFieldError("cookMinutes");
+                  }}
+                  aria-invalid={Boolean(fieldErrors.cookMinutes)}
+                  aria-describedby={
+                    fieldErrors.cookMinutes ? "recipe-cook-error" : undefined
+                  }
+                />
+                {fieldErrors.cookMinutes && (
+                  <p id="recipe-cook-error" className="text-xs text-red-700">
+                    {fieldErrors.cookMinutes}
                   </p>
                 )}
               </div>

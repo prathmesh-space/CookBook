@@ -31,7 +31,7 @@ describe("RecipeDetailView", () => {
     const image = screen.getByRole("img", { name: "Berry Overnight Oats" });
     expect(image).toHaveAttribute("src", "/images/recipes/berry-overnight-oats.svg");
 
-    expect(screen.getByText(/10 min/i)).toBeInTheDocument();
+    expect(screen.getByText("Prep 10m")).toBeInTheDocument();
     expect(screen.getByText("American")).toBeInTheDocument();
     expect(screen.getByText("Breakfast")).toBeInTheDocument();
     expect(screen.getByText(/vegetarian/i)).toBeInTheDocument();
@@ -53,6 +53,18 @@ describe("RecipeDetailView", () => {
     expect(within(nutritionSection).getByText(/^46\s*g$/i)).toBeInTheDocument();
     expect(within(nutritionSection).getByText(/^6\s*g$/i)).toBeInTheDocument();
     expect(within(nutritionSection).getByText(/^10\s*g$/i)).toBeInTheDocument();
+  });
+
+  it("displays Prep, Cook, and Total timing when cookMinutes is present", () => {
+    const timedRecipe = {
+      ...BASELINE_CATALOG_RECIPES[0],
+      prepMinutes: 15,
+      cookMinutes: 25,
+    };
+    render(<RecipeDetailView recipe={timedRecipe} />);
+    expect(
+      screen.getByText("Prep 15m · Cook 25m · Total 40m"),
+    ).toBeInTheDocument();
   });
 
   it("scales ingredient quantities interactively without altering per-serving nutrition and lets cooks check off ingredients", async () => {
@@ -391,5 +403,50 @@ describe("RecipeDetailView", () => {
     expect(
       screen.getByRole("button", { name: /start cooking/i }),
     ).toBeDisabled();
+  });
+
+  it("renders step-matched inline ingredient chips that update live when servings change", async () => {
+    const user = userEvent.setup();
+    const oats = BASELINE_CATALOG_RECIPES[0]; // base servings: 2
+
+    render(<RecipeDetailView recipe={oats} />);
+
+    const step1Chips = screen.getByRole("group", { name: /step 1 ingredients/i });
+    expect(within(step1Chips).getByText("1 cup · rolled oats")).toBeInTheDocument();
+    expect(within(step1Chips).getByText("3/4 cup · plain yogurt")).toBeInTheDocument();
+    expect(within(step1Chips).getByText("2 tbsp · chia seeds")).toBeInTheDocument();
+    expect(within(step1Chips).getByText("1 tbsp · maple syrup")).toBeInTheDocument();
+    expect(within(step1Chips).queryByText(/mixed berries/i)).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /increase servings/i }));
+
+    expect(within(step1Chips).getByText("1 1/2 cup · rolled oats")).toBeInTheDocument();
+    expect(within(step1Chips).getByText("1 1/8 cup · plain yogurt")).toBeInTheDocument();
+    expect(within(step1Chips).getByText("3 tbsp · chia seeds")).toBeInTheDocument();
+    expect(within(step1Chips).getByText("1 1/2 tbsp · maple syrup")).toBeInTheDocument();
+  });
+
+  it("triggers window.print() from Print button with print-hidden chrome and preserved active servings scale", async () => {
+    const user = userEvent.setup();
+    const printSpy = vi.fn();
+    Object.defineProperty(window, "print", {
+      value: printSpy,
+      configurable: true,
+      writable: true,
+    });
+
+    const oats = BASELINE_CATALOG_RECIPES[0];
+    render(<RecipeDetailView recipe={oats} />);
+
+    await user.click(screen.getByRole("button", { name: /increase servings/i }));
+    const printButton = screen.getByRole("button", { name: /^print$/i });
+    await user.click(printButton);
+
+    expect(printSpy).toHaveBeenCalledTimes(1);
+    expect(printButton.closest(".print\\:hidden")).not.toBeNull();
+    expect(
+      screen.getByRole("link", { name: /back to catalog/i }).closest(".print\\:hidden"),
+    ).not.toBeNull();
+    expect(screen.getByText(/printing for 3 servings/i)).toBeInTheDocument();
   });
 });

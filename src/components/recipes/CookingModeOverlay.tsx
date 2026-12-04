@@ -27,6 +27,7 @@ import {
   MIN_SERVINGS,
   type ScaledIngredient,
 } from "@/lib/recipes/scaling";
+import { matchStepIngredients } from "@/lib/recipes/step-ingredients";
 import { cn } from "@/lib/utils";
 
 interface ActiveCookingTimer {
@@ -446,6 +447,13 @@ export function CookingModeOverlay({
     () => (currentStep ? extractStepTimers(currentStep.text) : []),
     [currentStep],
   );
+  const stepIngredients = React.useMemo(
+    () =>
+      currentStep
+        ? matchStepIngredients(currentStep.text, scaledIngredients)
+        : [],
+    [currentStep, scaledIngredients],
+  );
 
   // Lock background page scroll while Cooking Mode is mounted.
   React.useEffect(() => {
@@ -720,9 +728,28 @@ export function CookingModeOverlay({
           </div>
 
           {currentStep && (
-            <p className="text-xl font-medium leading-relaxed text-slate-50 sm:text-2xl md:text-3xl">
-              {currentStep.text}
-            </p>
+            <div className="space-y-4">
+              <p className="text-xl font-medium leading-relaxed text-slate-50 sm:text-2xl md:text-3xl">
+                {currentStep.text}
+              </p>
+
+              {stepIngredients.length > 0 && (
+                <div
+                  role="group"
+                  aria-label={`Step ${currentStep.stepNumber} ingredients`}
+                  className="flex flex-wrap gap-2"
+                >
+                  {stepIngredients.map((item) => (
+                    <span
+                      key={`${item.index}-${item.name}`}
+                      className="inline-flex items-center rounded-full border border-slate-700 bg-slate-900 px-3 py-1 text-sm font-medium text-amber-200"
+                    >
+                      {item.displayLabel}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
           )}
 
           {stepTimers.length > 0 && (
