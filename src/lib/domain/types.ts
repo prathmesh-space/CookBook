@@ -97,6 +97,8 @@ export interface Recipe {
   updatedAt: string;
 }
 
+export type CatalogResultMode = "random_picks" | "search";
+
 export interface CatalogQuery {
   query?: string;
   diets?: string[];
@@ -105,6 +107,7 @@ export interface CatalogQuery {
   mealSlots?: MealSlot[];
   page?: number;
   pageSize?: number;
+  mode?: CatalogResultMode;
 }
 
 export interface CatalogFacets {
@@ -115,6 +118,7 @@ export interface CatalogFacets {
 }
 
 export interface CatalogPageResult {
+  mode: CatalogResultMode;
   items: Recipe[];
   totalCount: number;
   page: number;

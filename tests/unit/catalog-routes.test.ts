@@ -19,6 +19,49 @@ function makeRouteContext(recipes: Recipe[]): RouteBackendContext {
 }
 
 describe("Catalog API Route Handlers", () => {
+  it("returns mode random_picks with 6 public recipes (curated + community) and totalCount when unfiltered", async () => {
+    const communityRecipe: Recipe = {
+      ...BASELINE_CATALOG_RECIPES[0],
+      id: "community-public-1",
+      ownerId: "user-1",
+      source: "custom",
+      isPublic: true,
+      title: "Community Sourdough Toast",
+    };
+    const privateRecipe: Recipe = {
+      ...BASELINE_CATALOG_RECIPES[0],
+      id: "private-recipe-1",
+      ownerId: "user-1",
+      source: "custom",
+      isPublic: false,
+      title: "Hidden Private Oats",
+    };
+
+    const handler = createCatalogGetHandler(async () =>
+      makeRouteContext([
+        ...BASELINE_CATALOG_RECIPES,
+        communityRecipe,
+        privateRecipe,
+      ]),
+    );
+
+    const response = await handler(new Request("http://localhost/api/catalog"));
+    expect(response.status).toBe(200);
+
+    const body = await response.json();
+    expect(body.mode).toBe("random_picks");
+    expect(body.items).toHaveLength(6);
+    expect(body.totalCount).toBe(BASELINE_CATALOG_RECIPES.length + 1);
+    expect(body.totalPages).toBe(1);
+    expect(body.items.every((recipe: Recipe) => recipe.isPublic)).toBe(true);
+    expect(body.items.every((recipe: Recipe) => recipe.ownerId === null)).toBe(
+      true,
+    );
+    expect(
+      body.items.some((recipe: Recipe) => recipe.id === "private-recipe-1"),
+    ).toBe(false);
+  });
+
   it("serves anonymous filtered and paginated Catalog results via GET /api/catalog", async () => {
     const privateRecipe: Recipe = {
       ...BASELINE_CATALOG_RECIPES[0],
@@ -41,6 +84,7 @@ describe("Catalog API Route Handlers", () => {
     expect(response.status).toBe(200);
 
     const body = await response.json();
+    expect(body.mode).toBe("search");
     expect(body.items.length).toBeGreaterThan(0);
     expect(
       body.items.every(
