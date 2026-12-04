@@ -23,7 +23,10 @@ import {
 } from "lucide-react";
 import { CookingModeOverlay } from "@/components/recipes/CookingModeOverlay";
 import { PrivateKitchenLogPanel } from "@/components/recipes/PrivateKitchenLogPanel";
+import { RecipeCommentsPanel } from "@/components/recipes/RecipeCommentsPanel";
 import { RecipeCoverImage } from "@/components/recipes/RecipeCoverImage";
+import { RecipeLikesButton } from "@/components/recipes/RecipeLikesButton";
+import { RecipeShareButton } from "@/components/recipes/RecipeShareButton";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
@@ -35,7 +38,13 @@ import {
   ToastRegion,
 } from "@/components/ui/toast";
 import { buildLoginRedirectUrl } from "@/lib/auth/routes";
-import type { CookLog, Recipe, RecipeNote } from "@/lib/domain/types";
+import type {
+  CookLog,
+  Recipe,
+  RecipeComment,
+  RecipeLikesSummary,
+  RecipeNote,
+} from "@/lib/domain/types";
 import { addRecipeToGroceryListRequest } from "@/lib/grocery/grocery-client";
 import { createCookLogRequest } from "@/lib/recipes/kitchen-log-client";
 import {
@@ -78,6 +87,11 @@ export interface RecipeDetailViewProps {
   initialNotice?: string | null;
   initialPrivateNote?: RecipeNote | null;
   initialCookLogs?: CookLog[];
+  initialLikesSummary?: RecipeLikesSummary | null;
+  initialComments?: RecipeComment[];
+  currentUserId?: string | null;
+  currentUsername?: string | null;
+  isRecipeOwner?: boolean;
 }
 
 export function RecipeDetailView({
@@ -90,6 +104,11 @@ export function RecipeDetailView({
   initialNotice = null,
   initialPrivateNote = null,
   initialCookLogs = [],
+  initialLikesSummary = null,
+  initialComments = [],
+  currentUserId = null,
+  currentUsername = null,
+  isRecipeOwner = false,
 }: RecipeDetailViewProps) {
   const router = useRouter();
   const baseServings = clampServings(recipe.servings);
@@ -588,6 +607,30 @@ export function RecipeDetailView({
               <Printer className="h-4 w-4" aria-hidden="true" />
               Print
             </Button>
+            <RecipeShareButton
+              recipe={{ ...recipe, isPublic }}
+              onPublished={(updated) => {
+                setIsPublic(Boolean(updated.isPublic));
+                if (updated.authorName) {
+                  setAuthorName(updated.authorName);
+                }
+                pushSuccessToast("Published to Feed and copied link!");
+              }}
+              onNotify={pushSuccessToast}
+              onError={(message) => setFeedback({ kind: "error", message })}
+            />
+            {isPublic && (
+              <RecipeLikesButton
+                recipeId={recipe.id}
+                initialLikeCount={initialLikesSummary?.likeCount ?? 0}
+                initialLikedByMe={initialLikesSummary?.likedByMe ?? false}
+                initialLikedBy={initialLikesSummary?.likedBy}
+                isAuthenticated={isAuthenticated}
+                onAuthRequired={(message) =>
+                  setFeedback({ kind: "auth", message })
+                }
+              />
+            )}
           </div>
 
           {feedback && feedback.kind !== "success" && (
@@ -891,6 +934,17 @@ export function RecipeDetailView({
         onAuthError={(message) => setFeedback({ kind: "auth", message })}
         onSuccessToast={pushSuccessToast}
       />
+      {isPublic && (
+        <RecipeCommentsPanel
+          recipeId={recipe.id}
+          initialComments={initialComments}
+          isAuthenticated={isAuthenticated}
+          currentUserId={currentUserId}
+          currentUsername={currentUsername}
+          isRecipeOwner={isRecipeOwner}
+          signInHref={signInHref}
+        />
+      )}
       <div className="print:hidden">
         <ToastRegion
           toasts={toasts}

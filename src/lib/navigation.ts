@@ -1,6 +1,7 @@
 export type PlannedSectionId =
   | "home"
   | "catalog"
+  | "feed"
   | "cookbook"
   | "ai-chef"
   | "planner"
@@ -32,6 +33,14 @@ export const PLANNED_SECTIONS: readonly PlannedSection[] = [
     href: "/catalog",
     description:
       "Browse and filter curated and community Published Recipes by diet, cuisine, and Meal Slot.",
+    requiresAuth: false,
+  },
+  {
+    id: "feed",
+    label: "Feed",
+    href: "/feed",
+    description:
+      "Discover community Published Recipes, like dishes, and join the conversation.",
     requiresAuth: false,
   },
   {

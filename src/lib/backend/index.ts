@@ -199,6 +199,14 @@ export function getAppBackend(): AppBackend {
     createCookLog: forwardMethod("createCookLog"),
     updateCookLog: forwardMethod("updateCookLog"),
     deleteCookLog: forwardMethod("deleteCookLog"),
+    queryFeedRecipes: forwardMethod("queryFeedRecipes"),
+    getRecipeLikes: forwardMethod("getRecipeLikes"),
+    likeRecipe: forwardMethod("likeRecipe"),
+    unlikeRecipe: forwardMethod("unlikeRecipe"),
+    listRecipeComments: forwardMethod("listRecipeComments"),
+    createRecipeComment: forwardMethod("createRecipeComment"),
+    updateRecipeComment: forwardMethod("updateRecipeComment"),
+    deleteRecipeComment: forwardMethod("deleteRecipeComment"),
   };
 }
 
