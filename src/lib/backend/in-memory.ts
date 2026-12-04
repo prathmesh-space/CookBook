@@ -19,6 +19,10 @@ import type {
   CookbookResult,
   CookLog,
   CreateCookLogInput,
+  CreateRecipeCommentInput,
+  FeedPageResult,
+  FeedQuery,
+  FeedRecipeItem,
   GroceryItem,
   GroceryListBatchResult,
   MealPlanQuery,
@@ -29,6 +33,9 @@ import type {
   PublicProfile,
   Recipe,
   RecipeAuthorInput,
+  RecipeComment,
+  RecipeLiker,
+  RecipeLikesSummary,
   RecipeNote,
   ScheduleMealInput,
   SignInInput,
@@ -36,6 +43,7 @@ import type {
   SignUpResult,
   UpdateCookLogInput,
   UpdatePlannedMealInput,
+  UpdateRecipeCommentInput,
   UploadRecipeImageInput,
   UpsertRecipeNoteInput,
   UserProfile,
@@ -63,6 +71,11 @@ import {
   parseRecipeAuthorInput,
   validateRecipeImageUpload,
 } from "@/lib/recipes/authoring";
+import {
+  DEFAULT_FEED_PAGE_SIZE,
+  MAX_FEED_PAGE_SIZE,
+  recipeCommentBodySchema,
+} from "@/lib/recipes/social";
 import {
   queryCatalogRecipes as filterAndPaginateCatalog,
   redactPublicCatalogRecipe,
@@ -105,6 +118,8 @@ export interface InMemoryStore {
   groceryItems: GroceryItem[];
   recipeNotes: Map<string, RecipeNote>;
   cookLogs: CookLog[];
+  recipeLikes: Array<{ userId: string; recipeId: string; createdAt: string }>;
+  recipeComments: RecipeComment[];
   nutritionGoals: Map<string, NutritionGoal>;
   recipeImages: Map<string, StoredRecipeImage>;
   usdaFoodCache: Map<number, UsdaFoodProfile>;
@@ -162,6 +177,8 @@ export function createInMemoryStore(
     groceryItems: [],
     recipeNotes: new Map(),
     cookLogs: [],
+    recipeLikes: [],
+    recipeComments: [],
     nutritionGoals: new Map(),
     recipeImages: new Map(),
     usdaFoodCache: new Map(),
@@ -706,6 +723,13 @@ export function createInMemoryAppBackend(
         .slice(0, 3)
         .map(redactPublicCatalogRecipe);
 
+      const publishedRecipeIds = new Set(
+        publishedRecipes.map((recipe) => recipe.id),
+      );
+      const likesReceivedCount = store.recipeLikes.filter((like) =>
+        publishedRecipeIds.has(like.recipeId),
+      ).length;
+
       return {
         ok: true,
         data: {
@@ -717,7 +741,7 @@ export function createInMemoryAppBackend(
           socialLinks: structuredClone(profile.socialLinks ?? {}),
           stats: {
             publishedRecipesCount: publishedRecipes.length,
-            likesReceivedCount: 0,
+            likesReceivedCount,
           },
           topRecipes,
           publishedRecipes,
@@ -1638,6 +1662,344 @@ export function createInMemoryAppBackend(
       store.cookLogs.splice(idx, 1);
       return { ok: true, data: undefined };
     },
+
+    async queryFeedRecipes(
+      query: FeedQuery = {},
+    ): Promise<BackendResult<FeedPageResult>> {
+      const currentUserId = resolveAuthenticatedAccount()?.profile.id ?? null;
+      const sort = query.sort === "most_liked" ? "most_liked" : "newest";
+      const page =
+        Number.isFinite(query.page) && (query.page ?? 0) >= 1
+          ? Math.floor(query.page!)
+          : 1;
+      const pageSize = Number.isFinite(query.pageSize)
+        ? Math.min(MAX_FEED_PAGE_SIZE, Math.max(1, Math.floor(query.pageSize!)))
+        : DEFAULT_FEED_PAGE_SIZE;
+
+      const feedCandidates = store.recipes.filter(
+        (recipe) =>
+          recipe.isPublic &&
+          recipe.ownerId !== null &&
+          recipe.source !== "curated",
+      );
+
+      const items: FeedRecipeItem[] = feedCandidates.map((recipe) => {
+        const ownerAccount = recipe.ownerId
+          ? store.accountsById.get(recipe.ownerId)
+          : undefined;
+        const recipeLikes = store.recipeLikes.filter(
+          (like) => like.recipeId === recipe.id,
+        );
+        const commentCount = store.recipeComments.filter(
+          (comment) => comment.recipeId === recipe.id,
+        ).length;
+
+        return {
+          recipe: redactPublicCatalogRecipe(recipe),
+          creator: {
+            username: ownerAccount?.profile.username ?? null,
+            displayName:
+              ownerAccount?.profile.displayName ??
+              recipe.authorName ??
+              "Community Chef",
+            avatarUrl: ownerAccount?.profile.avatarUrl ?? null,
+          },
+          likeCount: recipeLikes.length,
+          likedByMe: currentUserId
+            ? recipeLikes.some((like) => like.userId === currentUserId)
+            : false,
+          commentCount,
+        };
+      });
+
+      items.sort((a, b) => {
+        if (sort === "most_liked" && b.likeCount !== a.likeCount) {
+          return b.likeCount - a.likeCount;
+        }
+        return (
+          b.recipe.createdAt.localeCompare(a.recipe.createdAt) ||
+          b.recipe.id.localeCompare(a.recipe.id)
+        );
+      });
+
+      const totalCount = items.length;
+      const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
+      const safePage = Math.min(page, totalPages);
+      const start = (safePage - 1) * pageSize;
+
+      return {
+        ok: true,
+        data: {
+          items: items.slice(start, start + pageSize),
+          totalCount,
+          page: safePage,
+          pageSize,
+          totalPages,
+          sort,
+        },
+      };
+    },
+
+    async getRecipeLikes(
+      recipeId: string,
+    ): Promise<BackendResult<RecipeLikesSummary>> {
+      const publicRecipe = requirePublicRecipeInMemory(store, recipeId);
+      if (!publicRecipe.ok) return publicRecipe;
+
+      const currentUserId = resolveAuthenticatedAccount()?.profile.id ?? null;
+      return {
+        ok: true,
+        data: buildInMemoryLikesSummary(
+          store,
+          recipeId,
+          currentUserId,
+        ),
+      };
+    },
+
+    async likeRecipe(
+      recipeId: string,
+    ): Promise<BackendResult<RecipeLikesSummary>> {
+      const actor = requireAuthenticatedAccount("like recipes");
+      if (!actor.ok) return actor;
+
+      const publicRecipe = requirePublicRecipeInMemory(store, recipeId);
+      if (!publicRecipe.ok) return publicRecipe;
+
+      const userId = actor.data.profile.id;
+      const alreadyLiked = store.recipeLikes.some(
+        (like) => like.recipeId === recipeId && like.userId === userId,
+      );
+      if (!alreadyLiked) {
+        store.recipeLikes.push({
+          userId,
+          recipeId,
+          createdAt: new Date().toISOString(),
+        });
+      }
+
+      return {
+        ok: true,
+        data: buildInMemoryLikesSummary(store, recipeId, userId),
+      };
+    },
+
+    async unlikeRecipe(
+      recipeId: string,
+    ): Promise<BackendResult<RecipeLikesSummary>> {
+      const actor = requireAuthenticatedAccount("unlike recipes");
+      if (!actor.ok) return actor;
+
+      const publicRecipe = requirePublicRecipeInMemory(store, recipeId);
+      if (!publicRecipe.ok) return publicRecipe;
+
+      const userId = actor.data.profile.id;
+      store.recipeLikes = store.recipeLikes.filter(
+        (like) => !(like.recipeId === recipeId && like.userId === userId),
+      );
+
+      return {
+        ok: true,
+        data: buildInMemoryLikesSummary(store, recipeId, userId),
+      };
+    },
+
+    async listRecipeComments(
+      recipeId: string,
+    ): Promise<BackendResult<RecipeComment[]>> {
+      const publicRecipe = requirePublicRecipeInMemory(store, recipeId);
+      if (!publicRecipe.ok) return publicRecipe;
+
+      const comments = store.recipeComments
+        .filter((comment) => comment.recipeId === recipeId)
+        .sort(
+          (a, b) =>
+            a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id),
+        )
+        .map((comment) => {
+          const account = store.accountsById.get(comment.userId);
+          return {
+            ...structuredClone(comment),
+            username: account?.profile.username ?? comment.username,
+            displayName: account?.profile.displayName ?? comment.displayName,
+            avatarUrl: account?.profile.avatarUrl ?? comment.avatarUrl,
+          };
+        });
+
+      return { ok: true, data: comments };
+    },
+
+    async createRecipeComment(
+      recipeId: string,
+      input: CreateRecipeCommentInput,
+    ): Promise<BackendResult<RecipeComment>> {
+      const actor = requireAuthenticatedAccount("post comments");
+      if (!actor.ok) return actor;
+
+      const publicRecipe = requirePublicRecipeInMemory(store, recipeId);
+      if (!publicRecipe.ok) return publicRecipe;
+
+      const username = actor.data.profile.username;
+      if (!username) {
+        return {
+          ok: false,
+          error: {
+            code: "forbidden",
+            message: "Set a @username in your profile before commenting.",
+          },
+        };
+      }
+
+      const parsed = parseWithValidation(
+        recipeCommentBodySchema,
+        input,
+        "Please enter a comment between 1 and 500 characters.",
+      );
+      if (!parsed.ok) return parsed;
+
+      const now = new Date().toISOString();
+      const comment: RecipeComment = {
+        id: randomUUID(),
+        recipeId,
+        userId: actor.data.profile.id,
+        username,
+        displayName: actor.data.profile.displayName,
+        avatarUrl: actor.data.profile.avatarUrl,
+        body: parsed.data.body,
+        createdAt: now,
+        updatedAt: now,
+      };
+      store.recipeComments.push(comment);
+      return { ok: true, data: structuredClone(comment) };
+    },
+
+    async updateRecipeComment(
+      recipeId: string,
+      commentId: string,
+      input: UpdateRecipeCommentInput,
+    ): Promise<BackendResult<RecipeComment>> {
+      const actor = requireAuthenticatedAccount("edit comments");
+      if (!actor.ok) return actor;
+
+      const publicRecipe = requirePublicRecipeInMemory(store, recipeId);
+      if (!publicRecipe.ok) return publicRecipe;
+
+      const comment = store.recipeComments.find(
+        (item) => item.id === commentId && item.recipeId === recipeId,
+      );
+      if (!comment) {
+        return {
+          ok: false,
+          error: { code: "not_found", message: "Comment not found." },
+        };
+      }
+
+      if (comment.userId !== actor.data.profile.id) {
+        return {
+          ok: false,
+          error: {
+            code: "forbidden",
+            message: "You can only edit your own comments.",
+          },
+        };
+      }
+
+      const parsed = parseWithValidation(
+        recipeCommentBodySchema,
+        input,
+        "Please enter a comment between 1 and 500 characters.",
+      );
+      if (!parsed.ok) return parsed;
+
+      comment.body = parsed.data.body;
+      comment.updatedAt = new Date().toISOString();
+      return { ok: true, data: structuredClone(comment) };
+    },
+
+    async deleteRecipeComment(
+      recipeId: string,
+      commentId: string,
+    ): Promise<BackendResult<void>> {
+      const actor = requireAuthenticatedAccount("delete comments");
+      if (!actor.ok) return actor;
+
+      const publicRecipe = requirePublicRecipeInMemory(store, recipeId);
+      if (!publicRecipe.ok) return publicRecipe;
+
+      const idx = store.recipeComments.findIndex(
+        (item) => item.id === commentId && item.recipeId === recipeId,
+      );
+      if (idx === -1) {
+        return {
+          ok: false,
+          error: { code: "not_found", message: "Comment not found." },
+        };
+      }
+
+      const target = store.recipeComments[idx];
+      const isAuthor = target.userId === actor.data.profile.id;
+      const isRecipeOwner =
+        publicRecipe.data.ownerId === actor.data.profile.id;
+
+      if (!isAuthor && !isRecipeOwner) {
+        return {
+          ok: false,
+          error: {
+            code: "forbidden",
+            message: "You do not have permission to delete this comment.",
+          },
+        };
+      }
+
+      store.recipeComments.splice(idx, 1);
+      return { ok: true, data: undefined };
+    },
+  };
+}
+
+function requirePublicRecipeInMemory(
+  store: InMemoryStore,
+  recipeId: string,
+): BackendResult<Recipe> {
+  const recipe = store.recipes.find(
+    (item) => item.id === recipeId && item.isPublic,
+  );
+  if (!recipe) {
+    return {
+      ok: false,
+      error: { code: "not_found", message: "Public recipe not found." },
+    };
+  }
+  return { ok: true, data: recipe };
+}
+
+function buildInMemoryLikesSummary(
+  store: InMemoryStore,
+  recipeId: string,
+  currentUserId: string | null,
+): RecipeLikesSummary {
+  const matching = store.recipeLikes
+    .filter((like) => like.recipeId === recipeId)
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+
+  const likedBy: RecipeLiker[] = matching.map((like) => {
+    const account = store.accountsById.get(like.userId);
+    return {
+      userId: like.userId,
+      username: account?.profile.username ?? null,
+      displayName: account?.profile.displayName ?? "Chef",
+      avatarUrl: account?.profile.avatarUrl ?? null,
+      createdAt: like.createdAt,
+    };
+  });
+
+  return {
+    recipeId,
+    likeCount: matching.length,
+    likedByMe: currentUserId
+      ? matching.some((like) => like.userId === currentUserId)
+      : false,
+    likedBy,
   };
 }
 

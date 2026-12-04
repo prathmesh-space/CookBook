@@ -324,6 +324,72 @@ export interface UpdateCookLogInput {
   note?: string;
 }
 
+export type FeedSort = "newest" | "most_liked";
+
+export interface FeedQuery {
+  sort?: FeedSort;
+  page?: number;
+  pageSize?: number;
+}
+
+export interface FeedCreatorSummary {
+  username: string | null;
+  displayName: string;
+  avatarUrl: string | null;
+}
+
+export interface FeedRecipeItem {
+  recipe: Recipe;
+  creator: FeedCreatorSummary;
+  likeCount: number;
+  likedByMe: boolean;
+  commentCount: number;
+}
+
+export interface FeedPageResult {
+  items: FeedRecipeItem[];
+  totalCount: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+  sort: FeedSort;
+}
+
+export interface RecipeLiker {
+  userId: string;
+  username: string | null;
+  displayName: string;
+  avatarUrl: string | null;
+  createdAt: string;
+}
+
+export interface RecipeLikesSummary {
+  recipeId: string;
+  likeCount: number;
+  likedByMe: boolean;
+  likedBy: RecipeLiker[];
+}
+
+export interface RecipeComment {
+  id: string;
+  recipeId: string;
+  userId: string;
+  username: string;
+  displayName: string;
+  avatarUrl: string | null;
+  body: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateRecipeCommentInput {
+  body: string;
+}
+
+export interface UpdateRecipeCommentInput {
+  body: string;
+}
+
 export interface SignUpResult {
   session: UserSession | null;
   requiresEmailConfirmation: boolean;

@@ -19,6 +19,10 @@ import type {
   CookbookResult,
   CookLog,
   CreateCookLogInput,
+  CreateRecipeCommentInput,
+  FeedPageResult,
+  FeedQuery,
+  FeedRecipeItem,
   GroceryItem,
   GroceryListBatchResult,
   MealPlanQuery,
@@ -31,8 +35,11 @@ import type {
   PublicProfile,
   Recipe,
   RecipeAuthorInput,
+  RecipeComment,
   RecipeIngredient,
   RecipeInstruction,
+  RecipeLiker,
+  RecipeLikesSummary,
   RecipeNote,
   RecipeSource,
   ScheduleMealInput,
@@ -42,6 +49,7 @@ import type {
   SocialLinks,
   UpdateCookLogInput,
   UpdatePlannedMealInput,
+  UpdateRecipeCommentInput,
   UploadRecipeImageInput,
   UpsertRecipeNoteInput,
   UserProfile,
@@ -63,6 +71,11 @@ import {
   upsertRecipeNoteSchema,
 } from "@/lib/recipes/kitchen-log";
 import { parseNutritionGoalInput } from "@/lib/health/nutrition-goals";
+import {
+  DEFAULT_FEED_PAGE_SIZE,
+  MAX_FEED_PAGE_SIZE,
+  recipeCommentBodySchema,
+} from "@/lib/recipes/social";
 import {
   buildVariationDraftRecipe,
   parseRecipeAuthorInput,
@@ -1217,6 +1230,7 @@ export function createSupabaseAppBackend(supabase: SupabaseClient): AppBackend {
           avatar_url: string | null;
           bio: string | null;
           social_links: SocialLinks | null;
+          total_likes_received?: number | null;
         }>();
 
       if (rpcError) {
@@ -1278,7 +1292,7 @@ export function createSupabaseAppBackend(supabase: SupabaseClient): AppBackend {
           socialLinks: profileData.social_links ?? {},
           stats: {
             publishedRecipesCount: publishedRecipes.length,
-            likesReceivedCount: 0,
+            likesReceivedCount: Number(profileData.total_likes_received ?? 0),
           },
           topRecipes,
           publishedRecipes,
@@ -2822,6 +2836,615 @@ export function createSupabaseAppBackend(supabase: SupabaseClient): AppBackend {
       }
 
       return { ok: true, data: undefined };
+    },
+
+    async queryFeedRecipes(
+      query: FeedQuery = {},
+    ): Promise<BackendResult<FeedPageResult>> {
+      const sort = query.sort === "most_liked" ? "most_liked" : "newest";
+      const page =
+        Number.isFinite(query.page) && (query.page ?? 0) >= 1
+          ? Math.floor(query.page!)
+          : 1;
+      const pageSize = Number.isFinite(query.pageSize)
+        ? Math.min(MAX_FEED_PAGE_SIZE, Math.max(1, Math.floor(query.pageSize!)))
+        : DEFAULT_FEED_PAGE_SIZE;
+
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      const currentUserId = user?.id ?? null;
+
+      const { data: rows, error } = await supabase
+        .from("recipes")
+        .select(RECIPE_SELECT_COLUMNS)
+        .eq("is_public", true)
+        .not("owner_id", "is", null)
+        .neq("source", "curated")
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: false })
+        .returns<RecipeRow[]>();
+
+      if (error) {
+        return {
+          ok: false,
+          error: {
+            code: "backend_error",
+            message: error.message || "Unable to load Feed.",
+          },
+        };
+      }
+
+      const feedRows = rows ?? [];
+      const recipeIds = feedRows.map((row) => row.id);
+      const ownerIds = Array.from(
+        new Set(
+          feedRows
+            .map((row) => row.owner_id)
+            .filter((id): id is string => Boolean(id)),
+        ),
+      );
+
+      const [likesRes, commentsRes, profilesRes] = await Promise.all([
+        recipeIds.length > 0
+          ? supabase
+              .from("recipe_likes")
+              .select("recipe_id, user_id")
+              .in("recipe_id", recipeIds)
+              .returns<Array<{ recipe_id: string; user_id: string }>>()
+          : Promise.resolve({ data: [], error: null }),
+        recipeIds.length > 0
+          ? supabase
+              .from("recipe_comments")
+              .select("recipe_id")
+              .in("recipe_id", recipeIds)
+              .returns<Array<{ recipe_id: string }>>()
+          : Promise.resolve({ data: [], error: null }),
+        ownerIds.length > 0
+          ? supabase
+              .from("profiles")
+              .select("id, username, display_name, avatar_url")
+              .in("id", ownerIds)
+              .returns<
+                Array<{
+                  id: string;
+                  username: string | null;
+                  display_name: string | null;
+                  avatar_url: string | null;
+                }>
+              >()
+          : Promise.resolve({ data: [], error: null }),
+      ]);
+
+      const profileById = new Map(
+        (profilesRes.data ?? []).map((p) => [p.id, p]),
+      );
+      const likeStats = new Map<
+        string,
+        { count: number; likedByMe: boolean }
+      >();
+      for (const like of likesRes.data ?? []) {
+        const entry = likeStats.get(like.recipe_id) ?? {
+          count: 0,
+          likedByMe: false,
+        };
+        entry.count += 1;
+        if (currentUserId && like.user_id === currentUserId) {
+          entry.likedByMe = true;
+        }
+        likeStats.set(like.recipe_id, entry);
+      }
+
+      const commentCounts = new Map<string, number>();
+      for (const comment of commentsRes.data ?? []) {
+        commentCounts.set(
+          comment.recipe_id,
+          (commentCounts.get(comment.recipe_id) ?? 0) + 1,
+        );
+      }
+
+      const items: FeedRecipeItem[] = feedRows.map((row) => {
+        const mapped = mapRecipeRow(row);
+        const ownerProfile = row.owner_id
+          ? profileById.get(row.owner_id)
+          : undefined;
+        const likes = likeStats.get(row.id) ?? { count: 0, likedByMe: false };
+        return {
+          recipe: redactPublicCatalogRecipe(mapped),
+          creator: {
+            username: ownerProfile?.username ?? null,
+            displayName:
+              ownerProfile?.display_name?.trim() ||
+              mapped.authorName ||
+              "Community Chef",
+            avatarUrl: ownerProfile?.avatar_url ?? null,
+          },
+          likeCount: likes.count,
+          likedByMe: likes.likedByMe,
+          commentCount: commentCounts.get(row.id) ?? 0,
+        };
+      });
+
+      if (sort === "most_liked") {
+        items.sort(
+          (a, b) =>
+            b.likeCount - a.likeCount ||
+            b.recipe.createdAt.localeCompare(a.recipe.createdAt) ||
+            b.recipe.id.localeCompare(a.recipe.id),
+        );
+      }
+
+      const totalCount = items.length;
+      const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
+      const safePage = Math.min(page, totalPages);
+      const start = (safePage - 1) * pageSize;
+
+      return {
+        ok: true,
+        data: {
+          items: items.slice(start, start + pageSize),
+          totalCount,
+          page: safePage,
+          pageSize,
+          totalPages,
+          sort,
+        },
+      };
+    },
+
+    async getRecipeLikes(
+      recipeId: string,
+    ): Promise<BackendResult<RecipeLikesSummary>> {
+      const publicCheck = await requirePublicRecipeSupabase(supabase, recipeId);
+      if (!publicCheck.ok) return publicCheck;
+
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      return fetchSupabaseLikesSummary(supabase, recipeId, user?.id ?? null);
+    },
+
+    async likeRecipe(
+      recipeId: string,
+    ): Promise<BackendResult<RecipeLikesSummary>> {
+      const auth = await requireAuthenticatedUser("like recipes");
+      if (!auth.ok) return auth;
+
+      const publicCheck = await requirePublicRecipeSupabase(supabase, recipeId);
+      if (!publicCheck.ok) return publicCheck;
+
+      const { error } = await supabase
+        .from("recipe_likes")
+        .upsert(
+          { user_id: auth.data.id, recipe_id: recipeId },
+          { onConflict: "user_id,recipe_id", ignoreDuplicates: true },
+        );
+
+      if (error) {
+        return {
+          ok: false,
+          error: {
+            code: "backend_error",
+            message: error.message || "Unable to like recipe.",
+          },
+        };
+      }
+
+      return fetchSupabaseLikesSummary(supabase, recipeId, auth.data.id);
+    },
+
+    async unlikeRecipe(
+      recipeId: string,
+    ): Promise<BackendResult<RecipeLikesSummary>> {
+      const auth = await requireAuthenticatedUser("unlike recipes");
+      if (!auth.ok) return auth;
+
+      const publicCheck = await requirePublicRecipeSupabase(supabase, recipeId);
+      if (!publicCheck.ok) return publicCheck;
+
+      const { error } = await supabase
+        .from("recipe_likes")
+        .delete()
+        .eq("user_id", auth.data.id)
+        .eq("recipe_id", recipeId);
+
+      if (error) {
+        return {
+          ok: false,
+          error: {
+            code: "backend_error",
+            message: error.message || "Unable to unlike recipe.",
+          },
+        };
+      }
+
+      return fetchSupabaseLikesSummary(supabase, recipeId, auth.data.id);
+    },
+
+    async listRecipeComments(
+      recipeId: string,
+    ): Promise<BackendResult<RecipeComment[]>> {
+      const publicCheck = await requirePublicRecipeSupabase(supabase, recipeId);
+      if (!publicCheck.ok) return publicCheck;
+
+      const { data, error } = await supabase
+        .from("recipe_comments")
+        .select(
+          "id, recipe_id, user_id, body, created_at, updated_at, profiles(username, display_name, avatar_url)",
+        )
+        .eq("recipe_id", recipeId)
+        .order("created_at", { ascending: true })
+        .order("id", { ascending: true })
+        .returns<SupabaseRecipeCommentRow[]>();
+
+      if (error) {
+        return {
+          ok: false,
+          error: {
+            code: "backend_error",
+            message: error.message || "Unable to load comments.",
+          },
+        };
+      }
+
+      return { ok: true, data: (data ?? []).map(mapSupabaseCommentRow) };
+    },
+
+    async createRecipeComment(
+      recipeId: string,
+      input: CreateRecipeCommentInput,
+    ): Promise<BackendResult<RecipeComment>> {
+      const auth = await requireAuthenticatedUser("post comments");
+      if (!auth.ok) return auth;
+
+      const publicCheck = await requirePublicRecipeSupabase(supabase, recipeId);
+      if (!publicCheck.ok) return publicCheck;
+
+      const { data: profileRow } = await supabase
+        .from("profiles")
+        .select("username, display_name, avatar_url")
+        .eq("id", auth.data.id)
+        .maybeSingle<{
+          username: string | null;
+          display_name: string | null;
+          avatar_url: string | null;
+        }>();
+
+      if (!profileRow?.username) {
+        return {
+          ok: false,
+          error: {
+            code: "forbidden",
+            message: "Set a @username in your profile before commenting.",
+          },
+        };
+      }
+
+      const parsed = parseWithValidation(
+        recipeCommentBodySchema,
+        input,
+        "Please enter a comment between 1 and 500 characters.",
+      );
+      if (!parsed.ok) return parsed;
+
+      const { data, error } = await supabase
+        .from("recipe_comments")
+        .insert({
+          recipe_id: recipeId,
+          user_id: auth.data.id,
+          body: parsed.data.body,
+        })
+        .select("id, recipe_id, user_id, body, created_at, updated_at")
+        .single<{
+          id: string;
+          recipe_id: string;
+          user_id: string;
+          body: string;
+          created_at: string;
+          updated_at: string;
+        }>();
+
+      if (error || !data) {
+        return {
+          ok: false,
+          error: {
+            code: "backend_error",
+            message: error?.message || "Unable to post comment.",
+          },
+        };
+      }
+
+      return {
+        ok: true,
+        data: {
+          id: data.id,
+          recipeId: data.recipe_id,
+          userId: data.user_id,
+          username: profileRow.username,
+          displayName: profileRow.display_name?.trim() || "Chef",
+          avatarUrl: profileRow.avatar_url ?? null,
+          body: data.body,
+          createdAt: data.created_at,
+          updatedAt: data.updated_at,
+        },
+      };
+    },
+
+    async updateRecipeComment(
+      recipeId: string,
+      commentId: string,
+      input: UpdateRecipeCommentInput,
+    ): Promise<BackendResult<RecipeComment>> {
+      const auth = await requireAuthenticatedUser("edit comments");
+      if (!auth.ok) return auth;
+
+      const publicCheck = await requirePublicRecipeSupabase(supabase, recipeId);
+      if (!publicCheck.ok) return publicCheck;
+
+      const { data: existing, error: fetchError } = await supabase
+        .from("recipe_comments")
+        .select("id, user_id")
+        .eq("id", commentId)
+        .eq("recipe_id", recipeId)
+        .maybeSingle<{ id: string; user_id: string }>();
+
+      if (fetchError) {
+        return {
+          ok: false,
+          error: {
+            code: "backend_error",
+            message: fetchError.message || "Unable to load comment.",
+          },
+        };
+      }
+
+      if (!existing) {
+        return {
+          ok: false,
+          error: { code: "not_found", message: "Comment not found." },
+        };
+      }
+
+      if (existing.user_id !== auth.data.id) {
+        return {
+          ok: false,
+          error: {
+            code: "forbidden",
+            message: "You can only edit your own comments.",
+          },
+        };
+      }
+
+      const parsed = parseWithValidation(
+        recipeCommentBodySchema,
+        input,
+        "Please enter a comment between 1 and 500 characters.",
+      );
+      if (!parsed.ok) return parsed;
+
+      const { data, error } = await supabase
+        .from("recipe_comments")
+        .update({ body: parsed.data.body })
+        .eq("id", commentId)
+        .eq("recipe_id", recipeId)
+        .eq("user_id", auth.data.id)
+        .select(
+          "id, recipe_id, user_id, body, created_at, updated_at, profiles(username, display_name, avatar_url)",
+        )
+        .single<SupabaseRecipeCommentRow>();
+
+      if (error || !data) {
+        return {
+          ok: false,
+          error: {
+            code: "backend_error",
+            message: error?.message || "Unable to update comment.",
+          },
+        };
+      }
+
+      return { ok: true, data: mapSupabaseCommentRow(data) };
+    },
+
+    async deleteRecipeComment(
+      recipeId: string,
+      commentId: string,
+    ): Promise<BackendResult<void>> {
+      const auth = await requireAuthenticatedUser("delete comments");
+      if (!auth.ok) return auth;
+
+      const publicCheck = await requirePublicRecipeSupabase(supabase, recipeId);
+      if (!publicCheck.ok) return publicCheck;
+
+      const { data: existing, error: fetchError } = await supabase
+        .from("recipe_comments")
+        .select("id, user_id")
+        .eq("id", commentId)
+        .eq("recipe_id", recipeId)
+        .maybeSingle<{ id: string; user_id: string }>();
+
+      if (fetchError) {
+        return {
+          ok: false,
+          error: {
+            code: "backend_error",
+            message: fetchError.message || "Unable to load comment.",
+          },
+        };
+      }
+
+      if (!existing) {
+        return {
+          ok: false,
+          error: { code: "not_found", message: "Comment not found." },
+        };
+      }
+
+      const isAuthor = existing.user_id === auth.data.id;
+      const isRecipeOwner = publicCheck.data.owner_id === auth.data.id;
+      if (!isAuthor && !isRecipeOwner) {
+        return {
+          ok: false,
+          error: {
+            code: "forbidden",
+            message: "You do not have permission to delete this comment.",
+          },
+        };
+      }
+
+      const { error } = await supabase
+        .from("recipe_comments")
+        .delete()
+        .eq("id", commentId)
+        .eq("recipe_id", recipeId);
+
+      if (error) {
+        return {
+          ok: false,
+          error: {
+            code: "backend_error",
+            message: error.message || "Unable to delete comment.",
+          },
+        };
+      }
+
+      return { ok: true, data: undefined };
+    },
+  };
+}
+
+interface SupabaseRecipeCommentRow {
+  id: string;
+  recipe_id: string;
+  user_id: string;
+  body: string;
+  created_at: string;
+  updated_at: string;
+  profiles?:
+    | {
+        username: string | null;
+        display_name: string | null;
+        avatar_url: string | null;
+      }
+    | Array<{
+        username: string | null;
+        display_name: string | null;
+        avatar_url: string | null;
+      }>
+    | null;
+}
+
+function mapSupabaseCommentRow(row: SupabaseRecipeCommentRow): RecipeComment {
+  const profile = Array.isArray(row.profiles)
+    ? row.profiles[0]
+    : row.profiles;
+  return {
+    id: row.id,
+    recipeId: row.recipe_id,
+    userId: row.user_id,
+    username: profile?.username ?? "chef",
+    displayName: profile?.display_name?.trim() || "Chef",
+    avatarUrl: profile?.avatar_url ?? null,
+    body: row.body,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+async function requirePublicRecipeSupabase(
+  supabase: SupabaseClient,
+  recipeId: string,
+): Promise<BackendResult<{ id: string; owner_id: string | null }>> {
+  const { data, error } = await supabase
+    .from("recipes")
+    .select("id, owner_id, is_public")
+    .eq("id", recipeId)
+    .maybeSingle<{ id: string; owner_id: string | null; is_public: boolean }>();
+
+  if (error) {
+    return {
+      ok: false,
+      error: {
+        code: "backend_error",
+        message: error.message || "Unable to verify Recipe.",
+      },
+    };
+  }
+
+  if (!data || !data.is_public) {
+    return {
+      ok: false,
+      error: { code: "not_found", message: "Public recipe not found." },
+    };
+  }
+
+  return { ok: true, data: { id: data.id, owner_id: data.owner_id } };
+}
+
+async function fetchSupabaseLikesSummary(
+  supabase: SupabaseClient,
+  recipeId: string,
+  currentUserId: string | null,
+): Promise<BackendResult<RecipeLikesSummary>> {
+  const { data, error } = await supabase
+    .from("recipe_likes")
+    .select(
+      "user_id, created_at, profiles(username, display_name, avatar_url)",
+    )
+    .eq("recipe_id", recipeId)
+    .order("created_at", { ascending: false })
+    .returns<
+      Array<{
+        user_id: string;
+        created_at: string;
+        profiles?:
+          | {
+              username: string | null;
+              display_name: string | null;
+              avatar_url: string | null;
+            }
+          | Array<{
+              username: string | null;
+              display_name: string | null;
+              avatar_url: string | null;
+            }>
+          | null;
+      }>
+    >();
+
+  if (error) {
+    return {
+      ok: false,
+      error: {
+        code: "backend_error",
+        message: error.message || "Unable to load likes.",
+      },
+    };
+  }
+
+  const rows = data ?? [];
+  const likedBy: RecipeLiker[] = rows.map((row) => {
+    const profile = Array.isArray(row.profiles)
+      ? row.profiles[0]
+      : row.profiles;
+    return {
+      userId: row.user_id,
+      username: profile?.username ?? null,
+      displayName: profile?.display_name?.trim() || "Chef",
+      avatarUrl: profile?.avatar_url ?? null,
+      createdAt: row.created_at,
+    };
+  });
+
+  return {
+    ok: true,
+    data: {
+      recipeId,
+      likeCount: rows.length,
+      likedByMe: currentUserId
+        ? rows.some((row) => row.user_id === currentUserId)
+        : false,
+      likedBy,
     },
   };
 }

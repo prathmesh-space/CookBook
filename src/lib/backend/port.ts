@@ -9,6 +9,9 @@ import type {
   CookbookResult,
   CookLog,
   CreateCookLogInput,
+  CreateRecipeCommentInput,
+  FeedPageResult,
+  FeedQuery,
   GroceryItem,
   GroceryListBatchResult,
   MealPlanQuery,
@@ -19,6 +22,8 @@ import type {
   PublicProfile,
   Recipe,
   RecipeAuthorInput,
+  RecipeComment,
+  RecipeLikesSummary,
   RecipeNote,
   ScheduleMealInput,
   SignInInput,
@@ -26,6 +31,7 @@ import type {
   SignUpResult,
   UpdateCookLogInput,
   UpdatePlannedMealInput,
+  UpdateRecipeCommentInput,
   UploadRecipeImageInput,
   UpsertRecipeNoteInput,
   UserProfile,
@@ -141,5 +147,25 @@ export interface AppBackend {
   deleteCookLog(
     recipeId: string,
     logId: string,
+  ): Promise<BackendResult<void>>;
+  queryFeedRecipes(query?: FeedQuery): Promise<BackendResult<FeedPageResult>>;
+  getRecipeLikes(recipeId: string): Promise<BackendResult<RecipeLikesSummary>>;
+  likeRecipe(recipeId: string): Promise<BackendResult<RecipeLikesSummary>>;
+  unlikeRecipe(recipeId: string): Promise<BackendResult<RecipeLikesSummary>>;
+  listRecipeComments(
+    recipeId: string,
+  ): Promise<BackendResult<RecipeComment[]>>;
+  createRecipeComment(
+    recipeId: string,
+    input: CreateRecipeCommentInput,
+  ): Promise<BackendResult<RecipeComment>>;
+  updateRecipeComment(
+    recipeId: string,
+    commentId: string,
+    input: UpdateRecipeCommentInput,
+  ): Promise<BackendResult<RecipeComment>>;
+  deleteRecipeComment(
+    recipeId: string,
+    commentId: string,
   ): Promise<BackendResult<void>>;
 }
