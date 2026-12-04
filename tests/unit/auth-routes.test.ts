@@ -63,6 +63,7 @@ describe("Auth and Profile Route Handlers", () => {
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
           displayName: "Chef Ada",
+          username: "chef_ada",
           email: "ada@example.com",
           password: "password-123",
         }),
@@ -79,6 +80,7 @@ describe("Auth and Profile Route Handlers", () => {
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
           displayName: "Chef Ada",
+          username: "chef_ada_2",
           email: "ada@example.com",
           password: "password-123",
         }),
@@ -226,6 +228,7 @@ describe("Auth and Profile Route Handlers", () => {
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
           displayName: "Chef Ada",
+          username: "chef_ada_profile",
           email: "ada@example.com",
           password: "password-123",
         }),

@@ -1,0 +1,163 @@
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { ProfileSettingsForm } from "@/components/auth/ProfileSettingsForm";
+import { PublicProfileView } from "@/components/profile/PublicProfileView";
+import type { PublicProfile, Recipe, UserProfile } from "@/lib/domain/types";
+
+const refreshMock = vi.fn();
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({
+    refresh: refreshMock,
+    push: vi.fn(),
+  }),
+}));
+
+function makePublicRecipe(id: string, title: string): Recipe {
+  return {
+    id,
+    ownerId: null,
+    source: "custom",
+    isPublic: true,
+    authorName: "Chef Ada",
+    title,
+    summary: `Summary for ${title}`,
+    cuisines: ["Italian"],
+    mealSlots: ["dinner"],
+    dietTags: ["vegetarian"],
+    intolerances: [],
+    servings: 2,
+    prepMinutes: 25,
+    imageUrl: null,
+    ingredients: [{ name: "pasta", amount: 200, unit: "g" }],
+    instructions: [{ stepNumber: 1, text: "Cook pasta." }],
+    nutritionPerServing: null,
+    createdAt: "2026-12-01T00:00:00.000Z",
+    updatedAt: "2026-12-01T00:00:00.000Z",
+  };
+}
+
+describe("ProfileSettingsForm & PublicProfileView", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    refreshMock.mockReset();
+  });
+
+  it("prompts OAuth users without a username to claim @username and submits profile + Top 3 updates", async () => {
+    const user = userEvent.setup();
+    const initialProfile: UserProfile = {
+      id: "user-oauth",
+      email: "oauth@example.com",
+      displayName: "OAuth Chef",
+      username: null,
+      bio: null,
+      socialLinks: {},
+      topRecipeIds: [],
+      avatarUrl: null,
+      dietaryPreferences: ["vegetarian"],
+    };
+
+    const availableRecipes = [
+      makePublicRecipe("pub-1", "Lemon Pasta"),
+      makePublicRecipe("pub-2", "Garlic Focaccia"),
+    ];
+
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          profile: {
+            ...initialProfile,
+            username: "oauth_chef",
+            bio: "Weeknight pasta lover.",
+            socialLinks: { website: "https://oauthchef.example.com" },
+            topRecipeIds: ["pub-1"],
+          },
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      ),
+    );
+
+    render(
+      <ProfileSettingsForm
+        initialProfile={initialProfile}
+        availablePublicRecipes={availableRecipes}
+      />,
+    );
+
+    expect(
+      screen.getByText(/choose a @username/i),
+    ).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText(/username/i), "oauth_chef");
+    await user.type(screen.getByLabelText(/bio/i), "Weeknight pasta lover.");
+    await user.type(
+      screen.getByLabelText(/website/i),
+      "https://oauthchef.example.com",
+    );
+    await user.click(screen.getByRole("button", { name: /pin lemon pasta/i }));
+    await user.click(screen.getByRole("button", { name: /save profile/i }));
+
+    await waitFor(() => {
+      expect(fetchSpy).toHaveBeenCalledWith(
+        "/api/profile",
+        expect.objectContaining({
+          method: "PATCH",
+        }),
+      );
+      expect(screen.getByRole("status")).toHaveTextContent(/profile updated/i);
+    });
+  });
+
+  it("renders Letterboxd-style PublicProfileView with avatar, @username, bio, social links, stats, Top 3, and Published Recipes", () => {
+    const publicProfile: PublicProfile = {
+      id: "user-1",
+      username: "chef_ada",
+      displayName: "Chef Ada",
+      avatarUrl: null,
+      bio: "Baking sourdough and seasonal tarts.",
+      socialLinks: {
+        website: "https://ada.example.com",
+        instagram: "https://instagram.com/chef_ada",
+        youtube: null,
+        tiktok: null,
+      },
+      stats: {
+        publishedRecipesCount: 2,
+        likesReceivedCount: 0,
+      },
+      topRecipes: [makePublicRecipe("top-1", "Sourdough Boule")],
+      publishedRecipes: [
+        makePublicRecipe("pub-1", "Sourdough Boule"),
+        makePublicRecipe("pub-2", "Pear Galette"),
+      ],
+    };
+
+    render(<PublicProfileView profile={publicProfile} isOwner />);
+
+    expect(screen.getByText("Chef Ada")).toBeInTheDocument();
+    expect(screen.getByText("@chef_ada")).toBeInTheDocument();
+    expect(
+      screen.getByText("Baking sourdough and seasonal tarts."),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("2 recipes published · 0 likes received"),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /website/i })).toHaveAttribute(
+      "href",
+      "https://ada.example.com",
+    );
+    expect(screen.getByRole("link", { name: /instagram/i })).toHaveAttribute(
+      "href",
+      "https://instagram.com/chef_ada",
+    );
+    expect(screen.getByText("Top 3 Favorites")).toBeInTheDocument();
+    expect(screen.getByText("Published Recipes")).toBeInTheDocument();
+    expect(screen.getAllByText("Sourdough Boule").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText("Pear Galette")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /edit profile/i })).toHaveAttribute(
+      "href",
+      "/profile",
+    );
+  });
+});

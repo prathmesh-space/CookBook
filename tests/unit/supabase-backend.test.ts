@@ -1028,6 +1028,7 @@ describe("SupabaseAppBackend", () => {
 
     const signUp = await backend.signUpWithEmail({
       displayName: "Chef Ada",
+      username: "chef_ada",
       email: "ada@example.com",
       password: "secure-password-1",
     });
@@ -1049,6 +1050,7 @@ describe("SupabaseAppBackend", () => {
 
     const duplicate = await backend.signUpWithEmail({
       displayName: "Other",
+      username: "other_chef",
       email: "taken@example.com",
       password: "secure-password-1",
     });

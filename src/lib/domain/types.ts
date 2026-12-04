@@ -217,12 +217,40 @@ export interface GroceryListBatchResult {
   mealCount?: number;
 }
 
+export interface SocialLinks {
+  website?: string | null;
+  instagram?: string | null;
+  youtube?: string | null;
+  tiktok?: string | null;
+}
+
 export interface UserProfile {
   id: string;
   email: string;
   displayName: string;
+  username?: string | null;
+  bio?: string | null;
+  socialLinks?: SocialLinks;
+  topRecipeIds?: string[];
   avatarUrl: string | null;
   dietaryPreferences: string[];
+}
+
+export interface PublicProfileStats {
+  publishedRecipesCount: number;
+  likesReceivedCount: number;
+}
+
+export interface PublicProfile {
+  id: string;
+  username: string;
+  displayName: string;
+  avatarUrl: string | null;
+  bio: string | null;
+  socialLinks: SocialLinks;
+  stats: PublicProfileStats;
+  topRecipes: Recipe[];
+  publishedRecipes: Recipe[];
 }
 
 export interface UserSession {
@@ -235,6 +263,7 @@ export interface SignUpInput {
   email: string;
   password: string;
   displayName: string;
+  username: string;
 }
 
 export interface SignInInput {
@@ -244,6 +273,10 @@ export interface SignInInput {
 
 export interface ProfileUpdateInput {
   displayName?: string;
+  username?: string;
+  bio?: string | null;
+  socialLinks?: SocialLinks;
+  topRecipeIds?: string[];
   avatarUrl?: string | null;
   dietaryPreferences?: string[];
 }
@@ -257,6 +290,7 @@ export type BackendErrorCode =
   | "validation_error"
   | "invalid_credentials"
   | "email_taken"
+  | "username_taken"
   | "oauth_unavailable"
   | "oauth_failed"
   | "unauthorized"

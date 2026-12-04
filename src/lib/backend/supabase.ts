@@ -4,6 +4,7 @@ import {
   profileUpdateSchema,
   signInSchema,
   signUpSchema,
+  usernameSchema,
 } from "@/lib/auth/validation";
 import type { AppBackend, BackendHealthStatus } from "@/lib/backend/port";
 import type {
@@ -25,6 +26,7 @@ import type {
   NutritionPerServing,
   PlannedMeal,
   ProfileUpdateInput,
+  PublicProfile,
   Recipe,
   RecipeAuthorInput,
   RecipeIngredient,
@@ -34,6 +36,7 @@ import type {
   SignInInput,
   SignUpInput,
   SignUpResult,
+  SocialLinks,
   UpdatePlannedMealInput,
   UploadRecipeImageInput,
   UserProfile,
@@ -62,6 +65,7 @@ import {
   MEAL_SLOTS,
   normalizeCatalogQuery,
   normalizeCatalogTag,
+  redactPublicCatalogRecipe,
   tokenizeSearchQuery,
 } from "@/lib/recipes/catalog";
 import {
@@ -72,9 +76,15 @@ import {
 interface ProfileRow {
   id: string;
   display_name: string | null;
+  username?: string | null;
+  bio?: string | null;
+  social_links?: SocialLinks | null;
   avatar_url: string | null;
   dietary_preferences: string[] | null;
 }
+
+const PROFILE_SELECT_COLUMNS =
+  "id, display_name, username, bio, social_links, avatar_url, dietary_preferences";
 
 interface RecipeRow {
   id: string;
@@ -331,8 +341,12 @@ function resolveDisplayNameFromUser(user: User, preferred?: string): string {
   return emailLocal || "Chef";
 }
 
-function mapProfileRow(row: ProfileRow, email: string): UserProfile {
-  return {
+function mapProfileRow(
+  row: ProfileRow,
+  email: string,
+  topRecipeIds?: string[],
+): UserProfile {
+  const profile: UserProfile = {
     id: row.id,
     email,
     displayName: row.display_name?.trim() || "Chef",
@@ -341,6 +355,28 @@ function mapProfileRow(row: ProfileRow, email: string): UserProfile {
       ? [...row.dietary_preferences]
       : [],
   };
+  if (row.username !== undefined) {
+    profile.username = row.username ?? null;
+  }
+  if (row.bio !== undefined) {
+    profile.bio = row.bio ?? null;
+  }
+  if (row.social_links !== undefined) {
+    profile.socialLinks = row.social_links ?? {};
+  }
+  if (topRecipeIds !== undefined) {
+    profile.topRecipeIds = topRecipeIds;
+  }
+  return profile;
+}
+
+function isUsernameTakenError(error: { code?: string; message?: string }): boolean {
+  return (
+    error.code === "23505" ||
+    /profiles_username_lower_unique_idx|duplicate key.*username/i.test(
+      error.message ?? "",
+    )
+  );
 }
 
 function isEmailTakenError(error: AuthError): boolean {
@@ -355,11 +391,12 @@ async function ensureProfileForUser(
   supabase: SupabaseClient,
   user: User,
   preferredDisplayName?: string,
+  preferredUsername?: string,
 ): Promise<BackendResult<UserProfile>> {
   const email = user.email ?? "";
   const { data: existing, error: selectError } = await supabase
     .from("profiles")
-    .select("id, display_name, avatar_url, dietary_preferences")
+    .select(PROFILE_SELECT_COLUMNS)
     .eq("id", user.id)
     .maybeSingle<ProfileRow>();
 
@@ -374,25 +411,43 @@ async function ensureProfileForUser(
   }
 
   if (existing) {
+    const patch: Partial<ProfileRow> = {};
     if (
       preferredDisplayName &&
       preferredDisplayName.trim().length > 0 &&
       existing.display_name !== preferredDisplayName.trim()
     ) {
+      patch.display_name = preferredDisplayName.trim();
+    }
+    if (preferredUsername && !existing.username) {
+      patch.username = preferredUsername.trim().toLowerCase();
+    }
+
+    if (Object.keys(patch).length > 0) {
       const { data: updated, error: updateError } = await supabase
         .from("profiles")
-        .update({ display_name: preferredDisplayName.trim() })
+        .update(patch)
         .eq("id", user.id)
-        .select("id, display_name, avatar_url, dietary_preferences")
+        .select(PROFILE_SELECT_COLUMNS)
         .single<ProfileRow>();
 
       if (updateError || !updated) {
+        if (updateError && isUsernameTakenError(updateError)) {
+          return {
+            ok: false,
+            error: {
+              code: "username_taken",
+              message: "That username is already taken.",
+              fieldErrors: { username: ["That username is already taken."] },
+            },
+          };
+        }
         return {
           ok: false,
           error: {
             code: "backend_error",
             message:
-              updateError?.message || "Unable to synchronize profile name.",
+              updateError?.message || "Unable to synchronize profile.",
           },
         };
       }
@@ -408,20 +463,37 @@ async function ensureProfileForUser(
   );
   const displayName = resolveDisplayNameFromUser(user, preferredDisplayName);
 
+  const upsertPayload: {
+    id: string;
+    display_name: string;
+    avatar_url: string | null;
+    username?: string;
+  } = {
+    id: user.id,
+    display_name: displayName,
+    avatar_url: avatarUrl,
+  };
+  if (preferredUsername) {
+    upsertPayload.username = preferredUsername.trim().toLowerCase();
+  }
+
   const { data: inserted, error: upsertError } = await supabase
     .from("profiles")
-    .upsert(
-      {
-        id: user.id,
-        display_name: displayName,
-        avatar_url: avatarUrl,
-      },
-      { onConflict: "id" },
-    )
-    .select("id, display_name, avatar_url, dietary_preferences")
+    .upsert(upsertPayload, { onConflict: "id" })
+    .select(PROFILE_SELECT_COLUMNS)
     .single<ProfileRow>();
 
   if (upsertError || !inserted) {
+    if (upsertError && isUsernameTakenError(upsertError)) {
+      return {
+        ok: false,
+        error: {
+          code: "username_taken",
+          message: "That username is already taken.",
+          fieldErrors: { username: ["That username is already taken."] },
+        },
+      };
+    }
     return {
       ok: false,
       error: {
@@ -663,13 +735,14 @@ export function createSupabaseAppBackend(supabase: SupabaseClient): AppBackend {
       );
       if (!parsed.ok) return parsed;
 
-      const { displayName, email, password } = parsed.data;
+      const { displayName, username, email, password } = parsed.data;
       const { data, error } = await supabase.auth.signUp({
         email,
         password,
         options: {
           data: {
             display_name: displayName,
+            username,
           },
         },
       });
@@ -717,6 +790,7 @@ export function createSupabaseAppBackend(supabase: SupabaseClient): AppBackend {
         supabase,
         data.user,
         displayName,
+        username,
       );
       if (!profileResult.ok) return profileResult;
 
@@ -842,7 +916,27 @@ export function createSupabaseAppBackend(supabase: SupabaseClient): AppBackend {
     async getProfile(profileId?: string): Promise<BackendResult<UserProfile>> {
       const owned = await requireOwnedProfile(profileId, "view your profile");
       if (!owned.ok) return owned;
-      return { ok: true, data: owned.data.profile };
+
+      const { data: topRows } = await supabase
+        .from("profile_top_recipes")
+        .select("recipe_id, position, recipes!inner(id, is_public)")
+        .eq("profile_id", owned.data.user.id)
+        .eq("recipes.is_public", true)
+        .order("position", { ascending: true });
+
+      const topRecipeIds = Array.isArray(topRows)
+        ? topRows
+            .map((row: { recipe_id?: string }) => row.recipe_id)
+            .filter((id): id is string => typeof id === "string")
+        : [];
+
+      return {
+        ok: true,
+        data: {
+          ...owned.data.profile,
+          topRecipeIds,
+        },
+      };
     },
 
     async updateProfile(
@@ -858,6 +952,10 @@ export function createSupabaseAppBackend(supabase: SupabaseClient): AppBackend {
         profileUpdateSchema,
         {
           displayName: input.displayName,
+          username: input.username,
+          bio: input.bio,
+          socialLinks: input.socialLinks,
+          topRecipeIds: input.topRecipeIds,
           avatarUrl: input.avatarUrl,
           dietaryPreferences: input.dietaryPreferences,
         },
@@ -865,9 +963,98 @@ export function createSupabaseAppBackend(supabase: SupabaseClient): AppBackend {
       );
       if (!parsed.ok) return parsed;
 
+      if (parsed.data.topRecipeIds !== undefined) {
+        if (parsed.data.topRecipeIds.length > 0) {
+          const { data: pubRows, error: pubError } = await supabase
+            .from("recipes")
+            .select("id, is_public")
+            .in("id", parsed.data.topRecipeIds);
+
+          if (pubError) {
+            return {
+              ok: false,
+              error: {
+                code: "backend_error",
+                message: pubError.message || "Unable to verify Top 3 recipes.",
+              },
+            };
+          }
+
+          const publicIds = new Set(
+            (pubRows ?? [])
+              .filter((r: { id: string; is_public: boolean }) => r.is_public)
+              .map((r: { id: string }) => r.id),
+          );
+          for (const id of parsed.data.topRecipeIds) {
+            if (!publicIds.has(id)) {
+              return {
+                ok: false,
+                error: {
+                  code: "validation_error",
+                  message: "Top 3 favorites can only include public recipes.",
+                  fieldErrors: {
+                    topRecipeIds: [
+                      "Only public recipes can be pinned to Top 3.",
+                    ],
+                  },
+                },
+              };
+            }
+          }
+        }
+
+        const { error: deleteTopError } = await supabase
+          .from("profile_top_recipes")
+          .delete()
+          .eq("profile_id", owned.data.user.id);
+        if (deleteTopError) {
+          return {
+            ok: false,
+            error: {
+              code: "backend_error",
+              message:
+                deleteTopError.message || "Unable to update Top 3 recipes.",
+            },
+          };
+        }
+
+        if (parsed.data.topRecipeIds.length > 0) {
+          const rows = parsed.data.topRecipeIds.map((recipeId, index) => ({
+            profile_id: owned.data.user.id,
+            recipe_id: recipeId,
+            position: index + 1,
+          }));
+          const { error: insertTopError } = await supabase
+            .from("profile_top_recipes")
+            .insert(rows);
+          if (insertTopError) {
+            return {
+              ok: false,
+              error: {
+                code: "backend_error",
+                message:
+                  insertTopError.message || "Unable to save Top 3 recipes.",
+              },
+            };
+          }
+        }
+      }
+
       const patch: Partial<ProfileRow> = {};
       if (parsed.data.displayName !== undefined) {
         patch.display_name = parsed.data.displayName;
+      }
+      if (parsed.data.username !== undefined) {
+        patch.username = parsed.data.username;
+      }
+      if (parsed.data.bio !== undefined) {
+        patch.bio = parsed.data.bio;
+      }
+      if (parsed.data.socialLinks !== undefined) {
+        patch.social_links = {
+          ...(owned.data.profile.socialLinks ?? {}),
+          ...parsed.data.socialLinks,
+        };
       }
       if (parsed.data.avatarUrl !== undefined) {
         patch.avatar_url = parsed.data.avatarUrl;
@@ -877,17 +1064,33 @@ export function createSupabaseAppBackend(supabase: SupabaseClient): AppBackend {
       }
 
       if (Object.keys(patch).length === 0) {
-        return { ok: true, data: owned.data.profile };
+        return {
+          ok: true,
+          data:
+            parsed.data.topRecipeIds !== undefined
+              ? { ...owned.data.profile, topRecipeIds: parsed.data.topRecipeIds }
+              : owned.data.profile,
+        };
       }
 
       const { data: updated, error } = await supabase
         .from("profiles")
         .update(patch)
         .eq("id", owned.data.user.id)
-        .select("id, display_name, avatar_url, dietary_preferences")
+        .select(PROFILE_SELECT_COLUMNS)
         .single<ProfileRow>();
 
       if (error || !updated) {
+        if (error && isUsernameTakenError(error)) {
+          return {
+            ok: false,
+            error: {
+              code: "username_taken",
+              message: "That username is already taken.",
+              fieldErrors: { username: ["That username is already taken."] },
+            },
+          };
+        }
         return {
           ok: false,
           error: {
@@ -899,8 +1102,136 @@ export function createSupabaseAppBackend(supabase: SupabaseClient): AppBackend {
 
       return {
         ok: true,
-        data: mapProfileRow(updated, owned.data.user.email ?? ""),
+        data: mapProfileRow(
+          updated,
+          owned.data.user.email ?? "",
+          parsed.data.topRecipeIds,
+        ),
       };
+    },
+
+    async getPublicProfileByUsername(
+      rawUsername: string,
+    ): Promise<BackendResult<PublicProfile>> {
+      const parsed = usernameSchema.safeParse(rawUsername);
+      if (!parsed.success) {
+        return {
+          ok: false,
+          error: {
+            code: "not_found",
+            message: "Public profile not found.",
+          },
+        };
+      }
+
+      const { data: profileData, error: rpcError } = await supabase
+        .rpc("get_public_profile", { p_username: parsed.data })
+        .maybeSingle<{
+          id: string;
+          username: string;
+          display_name: string | null;
+          avatar_url: string | null;
+          bio: string | null;
+          social_links: SocialLinks | null;
+        }>();
+
+      if (rpcError) {
+        return {
+          ok: false,
+          error: {
+            code: "backend_error",
+            message: rpcError.message || "Unable to load public profile.",
+          },
+        };
+      }
+
+      if (!profileData) {
+        return {
+          ok: false,
+          error: {
+            code: "not_found",
+            message: "Public profile not found.",
+          },
+        };
+      }
+
+      const [{ data: publishedRows }, { data: topRows }] = await Promise.all([
+        supabase
+          .from("recipes")
+          .select(RECIPE_SELECT_COLUMNS)
+          .eq("owner_id", profileData.id)
+          .eq("is_public", true)
+          .order("updated_at", { ascending: false }),
+        supabase
+          .from("profile_top_recipes")
+          .select(`position, recipes!inner(${RECIPE_SELECT_COLUMNS})`)
+          .eq("profile_id", profileData.id)
+          .eq("recipes.is_public", true)
+          .order("position", { ascending: true })
+          .limit(3),
+      ]);
+
+      const publishedRecipes = ((publishedRows ?? []) as RecipeRow[])
+        .map(mapRecipeRow)
+        .map(redactPublicCatalogRecipe);
+
+      const topRecipes = (
+        (topRows ?? []) as unknown as Array<{ recipes: RecipeRow | null }>
+      )
+        .map((row) => row.recipes)
+        .filter((r): r is RecipeRow => Boolean(r && r.is_public))
+        .map(mapRecipeRow)
+        .map(redactPublicCatalogRecipe);
+
+      return {
+        ok: true,
+        data: {
+          id: profileData.id,
+          username: profileData.username,
+          displayName: profileData.display_name?.trim() || "Chef",
+          avatarUrl: profileData.avatar_url ?? null,
+          bio: profileData.bio ?? null,
+          socialLinks: profileData.social_links ?? {},
+          stats: {
+            publishedRecipesCount: publishedRecipes.length,
+            likesReceivedCount: 0,
+          },
+          topRecipes,
+          publishedRecipes,
+        },
+      };
+    },
+
+    async pinTopRecipe(recipeId: string): Promise<BackendResult<UserProfile>> {
+      const current = await this.getProfile();
+      if (!current.ok) return current;
+      const existingIds = current.data.topRecipeIds ?? [];
+      if (existingIds.includes(recipeId)) {
+        return current;
+      }
+      if (existingIds.length >= 3) {
+        return {
+          ok: false,
+          error: {
+            code: "validation_error",
+            message: "You can pin at most 3 favorite recipes.",
+          },
+        };
+      }
+      return this.updateProfile({
+        topRecipeIds: [...existingIds, recipeId],
+      });
+    },
+
+    async unpinTopRecipe(
+      recipeId: string,
+    ): Promise<BackendResult<UserProfile>> {
+      const current = await this.getProfile();
+      if (!current.ok) return current;
+      const nextIds = (current.data.topRecipeIds ?? []).filter(
+        (id) => id !== recipeId,
+      );
+      return this.updateProfile({ topRecipeIds: nextIds });
     },
 
     async listCatalogRecipes(): Promise<Recipe[]> {
@@ -1435,6 +1766,21 @@ export function createSupabaseAppBackend(supabase: SupabaseClient): AppBackend {
           supabase,
           owned.data.user,
         );
+        if (profileResult.ok && profileResult.data.username === null) {
+          return {
+            ok: false,
+            error: {
+              code: "validation_error",
+              message:
+                "Choose a @username in your Profile before publishing recipes.",
+              fieldErrors: {
+                username: [
+                  "Choose a @username in your Profile before publishing.",
+                ],
+              },
+            },
+          };
+        }
         patch.author_name = profileResult.ok
           ? profileResult.data.displayName
           : resolveDisplayNameFromUser(owned.data.user);

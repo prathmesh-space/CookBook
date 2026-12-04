@@ -68,6 +68,7 @@ describe("AppBackend meal planner persistence", () => {
 
     const signUp = await backend.signUpWithEmail({
       email: "planner@example.com",
+      username: "planner_chef",
       password: "Password123!",
       displayName: "Planner Chef",
     });

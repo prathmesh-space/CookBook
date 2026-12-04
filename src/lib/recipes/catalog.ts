@@ -351,12 +351,33 @@ export function buildCatalogSearchParams(query: CatalogQuery): URLSearchParams {
 }
 
 /**
- * Strips private owner UUIDs before returning public Catalog recipes to clients.
+ * Strips private owner UUIDs, favorite flags, and any non-public fields before
+ * returning public recipes to clients.
  */
 export function redactPublicCatalogRecipe(recipe: Recipe): Recipe {
   return {
-    ...recipe,
+    id: recipe.id,
     ownerId: null,
+    source: recipe.source,
+    isPublic: recipe.isPublic,
+    sourceRecipeId: recipe.sourceRecipeId ?? null,
+    authorName: recipe.authorName ?? null,
+    title: recipe.title,
+    summary: recipe.summary,
+    cuisines: [...recipe.cuisines],
+    mealSlots: [...recipe.mealSlots],
+    dietTags: [...recipe.dietTags],
+    intolerances: recipe.intolerances ? [...recipe.intolerances] : [],
+    servings: recipe.servings,
+    prepMinutes: recipe.prepMinutes,
+    imageUrl: recipe.imageUrl,
+    ingredients: recipe.ingredients.map((item) => ({ ...item })),
+    instructions: recipe.instructions.map((step) => ({ ...step })),
+    nutritionPerServing: recipe.nutritionPerServing
+      ? { ...recipe.nutritionPerServing }
+      : null,
+    createdAt: recipe.createdAt,
+    updatedAt: recipe.updatedAt,
   };
 }
 

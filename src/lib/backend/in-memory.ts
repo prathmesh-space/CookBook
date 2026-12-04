@@ -5,6 +5,7 @@ import {
   profileUpdateSchema,
   signInSchema,
   signUpSchema,
+  usernameSchema,
 } from "@/lib/auth/validation";
 import type { AppBackend, BackendHealthStatus } from "@/lib/backend/port";
 import type {
@@ -23,6 +24,7 @@ import type {
   NutritionGoalInput,
   PlannedMeal,
   ProfileUpdateInput,
+  PublicProfile,
   Recipe,
   RecipeAuthorInput,
   ScheduleMealInput,
@@ -50,7 +52,10 @@ import {
   parseRecipeAuthorInput,
   validateRecipeImageUpload,
 } from "@/lib/recipes/authoring";
-import { queryCatalogRecipes as filterAndPaginateCatalog } from "@/lib/recipes/catalog";
+import {
+  queryCatalogRecipes as filterAndPaginateCatalog,
+  redactPublicCatalogRecipe,
+} from "@/lib/recipes/catalog";
 import {
   getPublishForbiddenError,
   queryCookbookRecipes as filterAndCountCookbook,
@@ -82,6 +87,7 @@ export interface StoredRecipeImage {
 export interface InMemoryStore {
   accountsById: Map<string, StoredAccount>;
   userIdByEmail: Map<string, string>;
+  userIdByUsername: Map<string, string>;
   sessions: Map<string, string>;
   recipes: Recipe[];
   plannedMeals: PlannedMeal[];
@@ -136,6 +142,7 @@ export function createInMemoryStore(
   return {
     accountsById: new Map(),
     userIdByEmail: new Map(),
+    userIdByUsername: new Map(),
     sessions: new Map(),
     recipes: structuredClone(initial.recipes ?? []),
     plannedMeals: [],
@@ -177,6 +184,9 @@ export function createInMemoryAppBackend(
     if (!store.accountsById.has(profile.id)) {
       store.accountsById.set(profile.id, { profile, passwordHash: null });
       store.userIdByEmail.set(emailKey, profile.id);
+      if (profile.username) {
+        store.userIdByUsername.set(profile.username.toLowerCase(), profile.id);
+      }
     }
     const token = randomUUID();
     store.sessions.set(token, profile.id);
@@ -339,7 +349,7 @@ export function createInMemoryAppBackend(
       );
       if (!parsed.ok) return parsed;
 
-      const { displayName, email, password } = parsed.data;
+      const { displayName, username, email, password } = parsed.data;
       if (store.userIdByEmail.has(email)) {
         return {
           ok: false,
@@ -349,12 +359,26 @@ export function createInMemoryAppBackend(
           },
         };
       }
+      if (store.userIdByUsername.has(username)) {
+        return {
+          ok: false,
+          error: {
+            code: "username_taken",
+            message: "That username is already taken.",
+            fieldErrors: { username: ["That username is already taken."] },
+          },
+        };
+      }
 
       const userId = randomUUID();
       const profile: UserProfile = {
         id: userId,
         email,
         displayName,
+        username,
+        bio: null,
+        socialLinks: {},
+        topRecipeIds: [],
         avatarUrl: null,
         dietaryPreferences: [],
       };
@@ -364,6 +388,7 @@ export function createInMemoryAppBackend(
         passwordHash: hashPassword(password),
       });
       store.userIdByEmail.set(email, userId);
+      store.userIdByUsername.set(username, userId);
 
       const session = createSessionForUser(userId);
       return {
@@ -455,6 +480,10 @@ export function createInMemoryAppBackend(
           id: targetUserId,
           email: normalizedEmail,
           displayName: oauthSeed.displayName.trim() || "Chef",
+          username: null,
+          bio: null,
+          socialLinks: {},
+          topRecipeIds: [],
           avatarUrl: oauthSeed.avatarUrl ?? null,
           dietaryPreferences: [],
         };
@@ -481,9 +510,16 @@ export function createInMemoryAppBackend(
       const ownership = validateTargetOwnership(profileId, "view your profile");
       if (!ownership.ok) return ownership;
 
+      const profile = ownership.data.profile;
+      if (profile.topRecipeIds?.length) {
+        profile.topRecipeIds = profile.topRecipeIds.filter((id) =>
+          store.recipes.some((r) => r.id === id && r.isPublic),
+        );
+      }
+
       return {
         ok: true,
-        data: structuredClone(ownership.data.profile),
+        data: structuredClone(profile),
       };
     },
 
@@ -500,6 +536,10 @@ export function createInMemoryAppBackend(
         profileUpdateSchema,
         {
           displayName: input.displayName,
+          username: input.username,
+          bio: input.bio,
+          socialLinks: input.socialLinks,
+          topRecipeIds: input.topRecipeIds,
           avatarUrl: input.avatarUrl,
           dietaryPreferences: input.dietaryPreferences,
         },
@@ -508,8 +548,58 @@ export function createInMemoryAppBackend(
       if (!parsed.ok) return parsed;
 
       const targetProfile = ownership.data.profile;
+
+      if (parsed.data.username !== undefined) {
+        const existingOwner = store.userIdByUsername.get(parsed.data.username);
+        if (existingOwner && existingOwner !== targetProfile.id) {
+          return {
+            ok: false,
+            error: {
+              code: "username_taken",
+              message: "That username is already taken.",
+              fieldErrors: { username: ["That username is already taken."] },
+            },
+          };
+        }
+      }
+
+      if (parsed.data.topRecipeIds !== undefined) {
+        for (const recipeId of parsed.data.topRecipeIds) {
+          const found = store.recipes.find((r) => r.id === recipeId);
+          if (!found || !found.isPublic) {
+            return {
+              ok: false,
+              error: {
+                code: "validation_error",
+                message: "Top 3 favorites can only include public recipes.",
+                fieldErrors: {
+                  topRecipeIds: ["Only public recipes can be pinned to Top 3."],
+                },
+              },
+            };
+          }
+        }
+        targetProfile.topRecipeIds = parsed.data.topRecipeIds;
+      }
+
+      if (parsed.data.username !== undefined) {
+        if (targetProfile.username) {
+          store.userIdByUsername.delete(targetProfile.username.toLowerCase());
+        }
+        targetProfile.username = parsed.data.username;
+        store.userIdByUsername.set(parsed.data.username, targetProfile.id);
+      }
       if (parsed.data.displayName !== undefined) {
         targetProfile.displayName = parsed.data.displayName;
+      }
+      if (parsed.data.bio !== undefined) {
+        targetProfile.bio = parsed.data.bio;
+      }
+      if (parsed.data.socialLinks !== undefined) {
+        targetProfile.socialLinks = {
+          ...(targetProfile.socialLinks ?? {}),
+          ...parsed.data.socialLinks,
+        };
       }
       if (parsed.data.avatarUrl !== undefined) {
         targetProfile.avatarUrl = parsed.data.avatarUrl;
@@ -522,6 +612,115 @@ export function createInMemoryAppBackend(
         ok: true,
         data: structuredClone(targetProfile),
       };
+    },
+
+    async getPublicProfileByUsername(
+      rawUsername: string,
+    ): Promise<BackendResult<PublicProfile>> {
+      const parsed = usernameSchema.safeParse(rawUsername);
+      if (!parsed.success) {
+        return {
+          ok: false,
+          error: {
+            code: "not_found",
+            message: "Public profile not found.",
+          },
+        };
+      }
+
+      const userId = store.userIdByUsername.get(parsed.data);
+      const account = userId ? store.accountsById.get(userId) : undefined;
+      if (!account || !account.profile.username) {
+        return {
+          ok: false,
+          error: {
+            code: "not_found",
+            message: "Public profile not found.",
+          },
+        };
+      }
+
+      const profile = account.profile;
+      const publishedRecipes = store.recipes
+        .filter((recipe) => recipe.ownerId === profile.id && recipe.isPublic)
+        .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+        .map(redactPublicCatalogRecipe);
+
+      const topRecipes = (profile.topRecipeIds ?? [])
+        .map((id) => store.recipes.find((r) => r.id === id && r.isPublic))
+        .filter((r): r is Recipe => Boolean(r))
+        .slice(0, 3)
+        .map(redactPublicCatalogRecipe);
+
+      return {
+        ok: true,
+        data: {
+          id: profile.id,
+          username: profile.username!,
+          displayName: profile.displayName,
+          avatarUrl: profile.avatarUrl,
+          bio: profile.bio ?? null,
+          socialLinks: structuredClone(profile.socialLinks ?? {}),
+          stats: {
+            publishedRecipesCount: publishedRecipes.length,
+            likesReceivedCount: 0,
+          },
+          topRecipes,
+          publishedRecipes,
+        },
+      };
+    },
+
+    async pinTopRecipe(recipeId: string): Promise<BackendResult<UserProfile>> {
+      const actor = requireAuthenticatedAccount("pin a favorite recipe");
+      if (!actor.ok) return actor;
+
+      const recipe = store.recipes.find((r) => r.id === recipeId);
+      if (!recipe || !recipe.isPublic) {
+        return {
+          ok: false,
+          error: {
+            code: "validation_error",
+            message: "Only public recipes can be pinned to Top 3.",
+          },
+        };
+      }
+
+      const profile = actor.data.profile;
+      const current = (profile.topRecipeIds ?? []).filter((id) =>
+        store.recipes.some((r) => r.id === id && r.isPublic),
+      );
+
+      if (current.includes(recipeId)) {
+        profile.topRecipeIds = current;
+        return { ok: true, data: structuredClone(profile) };
+      }
+
+      if (current.length >= 3) {
+        return {
+          ok: false,
+          error: {
+            code: "validation_error",
+            message: "You can pin at most 3 favorite recipes.",
+          },
+        };
+      }
+
+      profile.topRecipeIds = [...current, recipeId];
+      return { ok: true, data: structuredClone(profile) };
+    },
+
+    async unpinTopRecipe(
+      recipeId: string,
+    ): Promise<BackendResult<UserProfile>> {
+      const actor = requireAuthenticatedAccount("unpin a favorite recipe");
+      if (!actor.ok) return actor;
+
+      const profile = actor.data.profile;
+      profile.topRecipeIds = (profile.topRecipeIds ?? []).filter(
+        (id) => id !== recipeId,
+      );
+      return { ok: true, data: structuredClone(profile) };
     },
 
     async listCatalogRecipes(): Promise<Recipe[]> {
@@ -758,9 +957,30 @@ export function createInMemoryAppBackend(
       }
 
       const nextPublic = Boolean(isPublic);
+      if (nextPublic && account.profile.username === null) {
+        return {
+          ok: false,
+          error: {
+            code: "validation_error",
+            message: "Choose a @username in your Profile before publishing recipes.",
+            fieldErrors: {
+              username: ["Choose a @username in your Profile before publishing."],
+            },
+          },
+        };
+      }
+
       recipe.isPublic = nextPublic;
       if (nextPublic) {
         recipe.authorName = account.profile.displayName;
+      } else {
+        for (const acc of store.accountsById.values()) {
+          if (acc.profile.topRecipeIds?.length) {
+            acc.profile.topRecipeIds = acc.profile.topRecipeIds.filter(
+              (id) => id !== recipe.id,
+            );
+          }
+        }
       }
       recipe.updatedAt = new Date().toISOString();
 
@@ -791,6 +1011,13 @@ export function createInMemoryAppBackend(
       for (const grocery of store.groceryItems) {
         if (grocery.sourceRecipeId === deletedId) {
           grocery.sourceRecipeId = null;
+        }
+      }
+      for (const acc of store.accountsById.values()) {
+        if (acc.profile.topRecipeIds?.length) {
+          acc.profile.topRecipeIds = acc.profile.topRecipeIds.filter(
+            (id) => id !== deletedId,
+          );
         }
       }
 

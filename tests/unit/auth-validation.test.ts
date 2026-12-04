@@ -7,16 +7,19 @@ import {
   sanitizeNextPath,
 } from "@/lib/auth/routes";
 import {
+  isReservedUsername,
   normalizeEmail,
   profileUpdateSchema,
   signInSchema,
   signUpSchema,
+  usernameSchema,
 } from "@/lib/auth/validation";
 
 describe("Auth validation schemas", () => {
-  it("validates and trims sign-up inputs", () => {
+  it("validates and trims sign-up inputs including username", () => {
     const parsed = signUpSchema.safeParse({
       displayName: "  Chef Ada  ",
+      username: "  Chef_Ada-1  ",
       email: "  Ada@Example.COM ",
       password: "secure-password-123",
     });
@@ -25,6 +28,7 @@ describe("Auth validation schemas", () => {
     if (parsed.success) {
       expect(parsed.data).toEqual({
         displayName: "Chef Ada",
+        username: "chef_ada-1",
         email: "ada@example.com",
         password: "secure-password-123",
       });
@@ -34,6 +38,7 @@ describe("Auth validation schemas", () => {
   it("rejects invalid sign-up inputs with descriptive errors", () => {
     const parsed = signUpSchema.safeParse({
       displayName: "A",
+      username: "ab",
       email: "not-an-email",
       password: "short",
     });
@@ -42,9 +47,23 @@ describe("Auth validation schemas", () => {
     if (!parsed.success) {
       const fields = parsed.error.flatten().fieldErrors;
       expect(fields.displayName?.length).toBeGreaterThan(0);
+      expect(fields.username?.length).toBeGreaterThan(0);
       expect(fields.email?.length).toBeGreaterThan(0);
       expect(fields.password?.length).toBeGreaterThan(0);
     }
+  });
+
+  it("enforces username format, length, and reserved slug rules", () => {
+    expect(usernameSchema.safeParse("ada_lovelace-99").success).toBe(true);
+    expect(usernameSchema.safeParse("ab").success).toBe(false);
+    expect(usernameSchema.safeParse("a".repeat(31)).success).toBe(false);
+    expect(usernameSchema.safeParse("chef.ada").success).toBe(false);
+    expect(usernameSchema.safeParse("@chefada").success).toBe(false);
+    expect(usernameSchema.safeParse("admin").success).toBe(false);
+    expect(usernameSchema.safeParse("profile").success).toBe(false);
+    expect(usernameSchema.safeParse("API").success).toBe(false);
+    expect(isReservedUsername("cookbook")).toBe(true);
+    expect(isReservedUsername("chef_ada")).toBe(false);
   });
 
   it("normalizes email and validates sign-in inputs", () => {
@@ -81,6 +100,47 @@ describe("Auth validation schemas", () => {
       avatarUrl: "javascript:alert(1)",
     });
     expect(badAvatar.success).toBe(false);
+  });
+
+  it("validates username, bio (max 280), typed socialLinks, and topRecipeIds (max 3) in profile updates", () => {
+    const valid = profileUpdateSchema.safeParse({
+      username: "  Ada_Cooks ",
+      bio: "  Sourdough and weeknight pasta.  ",
+      socialLinks: {
+        website: "https://ada.example.com",
+        instagram: "https://instagram.com/adacooks",
+        youtube: "",
+        tiktok: null,
+      },
+      topRecipeIds: ["r-1", "r-2", "r-3"],
+    });
+    expect(valid.success).toBe(true);
+    if (valid.success) {
+      expect(valid.data.username).toBe("ada_cooks");
+      expect(valid.data.bio).toBe("Sourdough and weeknight pasta.");
+      expect(valid.data.socialLinks).toEqual({
+        website: "https://ada.example.com",
+        instagram: "https://instagram.com/adacooks",
+        youtube: null,
+        tiktok: null,
+      });
+      expect(valid.data.topRecipeIds).toEqual(["r-1", "r-2", "r-3"]);
+    }
+
+    const tooLongBio = profileUpdateSchema.safeParse({
+      bio: "x".repeat(281),
+    });
+    expect(tooLongBio.success).toBe(false);
+
+    const badSocial = profileUpdateSchema.safeParse({
+      socialLinks: { website: "javascript:alert(1)" },
+    });
+    expect(badSocial.success).toBe(false);
+
+    const tooManyTop = profileUpdateSchema.safeParse({
+      topRecipeIds: ["r-1", "r-2", "r-3", "r-4"],
+    });
+    expect(tooManyTop.success).toBe(false);
   });
 });
 
