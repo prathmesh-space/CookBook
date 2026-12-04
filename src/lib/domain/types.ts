@@ -1,6 +1,6 @@
 export type MealSlot = "breakfast" | "lunch" | "dinner" | "snack";
 
-export type RecipeSource = "curated" | "custom" | "ai" | "saved_copy";
+export type RecipeSource = "curated" | "custom" | "ai" | "saved_copy" | "imported";
 
 export interface RecipeIngredient {
   name: string;
@@ -26,6 +26,7 @@ export interface RecipeAuthorInput {
   cookMinutes?: number | null;
   imageUrl?: string | null;
   sourceRecipeId?: string | null;
+  sourceUrl?: string | null;
   ingredients: RecipeIngredient[];
   instructions: Array<{ stepNumber?: number; text: string }>;
   nutritionPerServing?: NutritionPerServing | null;
@@ -91,6 +92,7 @@ export interface Recipe {
   prepMinutes: number | null;
   cookMinutes?: number | null;
   imageUrl: string | null;
+  sourceUrl?: string | null;
   ingredients: RecipeIngredient[];
   instructions: RecipeInstruction[];
   nutritionPerServing: NutritionPerServing | null;
@@ -129,7 +131,7 @@ export interface CatalogPageResult {
   facets: CatalogFacets;
 }
 
-export type CookbookSourceFilter = "all" | "saved_copy" | "custom" | "ai";
+export type CookbookSourceFilter = "all" | "saved_copy" | "custom" | "ai" | "imported";
 
 export interface CookbookQuery {
   query?: string;
@@ -142,6 +144,7 @@ export interface CookbookCounts {
   savedCopy: number;
   custom: number;
   ai: number;
+  imported: number;
   favorites: number;
 }
 

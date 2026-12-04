@@ -19,6 +19,7 @@ describe("Recipe authoring validation and normalization", () => {
       prepMinutes: 25,
       cookMinutes: 15,
       imageUrl: "/api/recipe-images/user-1/cover.png",
+      sourceUrl: null,
       ingredients: [
         { name: "  chickpeas  ", amount: 2, unit: " cups ", usdaFdcId: 173757 },
         { name: "olive oil", amount: 1.5, unit: "tbsp" },
@@ -51,6 +52,7 @@ describe("Recipe authoring validation and normalization", () => {
       prepMinutes: 25,
       cookMinutes: 15,
       imageUrl: "/api/recipe-images/user-1/cover.png",
+      sourceUrl: null,
       ingredients: [
         { name: "chickpeas", amount: 2, unit: "cups", usdaFdcId: 173757 },
         { name: "olive oil", amount: 1.5, unit: "tbsp" },

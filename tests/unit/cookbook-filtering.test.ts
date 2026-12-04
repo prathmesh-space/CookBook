@@ -87,6 +87,7 @@ describe("Cookbook pure filtering, counts, and URL params", () => {
       savedCopy: 1,
       custom: 1,
       ai: 1,
+      imported: 0,
       favorites: 2,
     });
   });
@@ -104,6 +105,7 @@ describe("Cookbook pure filtering, counts, and URL params", () => {
       savedCopy: 1,
       custom: 1,
       ai: 1,
+      imported: 0,
       favorites: 2,
     });
 

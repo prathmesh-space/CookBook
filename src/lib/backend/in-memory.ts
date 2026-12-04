@@ -320,10 +320,14 @@ export function createInMemoryAppBackend(
 
   function createOwnedRecipe(
     input: RecipeAuthorInput,
-    source: "custom" | "ai",
+    source: "custom" | "ai" | "imported",
   ): BackendResult<Recipe> {
     const actor = requireAuthenticatedAccount(
-      source === "ai" ? "save AI recipes" : "create custom recipes",
+      source === "ai"
+        ? "save AI recipes"
+        : source === "imported"
+          ? "import recipes"
+          : "create custom recipes",
     );
     if (!actor.ok) return actor;
 
@@ -965,6 +969,12 @@ export function createInMemoryAppBackend(
       input: RecipeAuthorInput,
     ): Promise<BackendResult<Recipe>> {
       return createOwnedRecipe(input, "ai");
+    },
+
+    async createImportedRecipe(
+      input: RecipeAuthorInput,
+    ): Promise<BackendResult<Recipe>> {
+      return createOwnedRecipe(input, "imported");
     },
 
     async updateCookbookRecipe(

@@ -734,6 +734,7 @@ describe("AppBackend (in-memory adapter)", () => {
       savedCopy: 1,
       custom: 1,
       ai: 1,
+      imported: 0,
       favorites: 1,
     });
     expect(unified.data.items.map((r) => r.id)).not.toContain("bob-custom");
