@@ -16,6 +16,7 @@ import type {
   NutritionGoalInput,
   PlannedMeal,
   ProfileUpdateInput,
+  PublicProfile,
   Recipe,
   RecipeAuthorInput,
   RecipeNote,
@@ -55,6 +56,11 @@ export interface AppBackend {
   updateProfile(
     input: ProfileUpdateInput & { profileId?: string },
   ): Promise<BackendResult<UserProfile>>;
+  getPublicProfileByUsername(
+    username: string,
+  ): Promise<BackendResult<PublicProfile>>;
+  pinTopRecipe(recipeId: string): Promise<BackendResult<UserProfile>>;
+  unpinTopRecipe(recipeId: string): Promise<BackendResult<UserProfile>>;
   listCatalogRecipes(): Promise<Recipe[]>;
   queryCatalogRecipes(
     query?: CatalogQuery,

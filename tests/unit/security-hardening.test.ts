@@ -442,6 +442,7 @@ describe("Security hardening controls", () => {
       email: "ada-sec-notes@example.com",
       password: "Password123!",
       displayName: "Chef Ada",
+      username: "ada-sec-notes",
     });
 
     const created = await ada.createCustomRecipe({

@@ -55,11 +55,13 @@ describe("AppBackend Private Notes and Cook Logs", () => {
       email: "ada-notes@example.com",
       password: "Password123!",
       displayName: "Chef Ada",
+      username: "ada-notes",
     });
     await bob.signUpWithEmail({
       email: "bob-notes@example.com",
       password: "Password123!",
       displayName: "Chef Bob",
+      username: "bob-notes",
     });
 
     // 1. Public catalog recipe: Ada can add private note & cook log; Bob sees nothing of Ada's

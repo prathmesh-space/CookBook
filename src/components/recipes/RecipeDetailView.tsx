@@ -264,6 +264,45 @@ export function RecipeDetailView({
     );
   }
 
+  async function handlePinToTop3() {
+    if (!requireSignedIn("Sign in to pin recipes to your Top 3 favorites.")) {
+      return;
+    }
+
+    setIsMutating(true);
+    setFeedback(null);
+    try {
+      const response = await fetch("/api/profile/top-recipes", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ recipeId: recipe.id }),
+      });
+      const body = (await response.json()) as {
+        error?: { message?: string };
+      };
+      if (!response.ok) {
+        setFeedback({
+          kind: "error",
+          message: body.error?.message || "Unable to pin recipe to Top 3.",
+        });
+        return;
+      }
+      setFeedback({
+        kind: "success",
+        message: `Pinned "${recipe.title}" to your Top 3 favorites.`,
+        actionHref: "/profile",
+        actionLabel: "Manage Top 3",
+      });
+    } catch {
+      setFeedback({
+        kind: "error",
+        message: "Unable to pin recipe to Top 3 right now.",
+      });
+    } finally {
+      setIsMutating(false);
+    }
+  }
+
   async function handleRemoveFromCookbook() {
     if (!requireSignedIn("Sign in to remove recipes from your Cookbook.")) {
       return;
@@ -431,6 +470,16 @@ export function RecipeDetailView({
                   >
                     View in Cookbook
                   </Link>
+                )}
+                {isPublic && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={isMutating}
+                    onClick={() => void handlePinToTop3()}
+                  >
+                    Pin to Top 3
+                  </Button>
                 )}
               </>
             ) : (

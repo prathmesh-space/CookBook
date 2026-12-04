@@ -19,6 +19,8 @@ export function createSignupPostHandler(
     const result = await context.backend.signUpWithEmail({
       displayName:
         typeof body.data.displayName === "string" ? body.data.displayName : "",
+      username:
+        typeof body.data.username === "string" ? body.data.username : "",
       email: typeof body.data.email === "string" ? body.data.email : "",
       password:
         typeof body.data.password === "string" ? body.data.password : "",

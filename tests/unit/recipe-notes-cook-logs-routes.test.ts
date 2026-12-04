@@ -83,11 +83,13 @@ describe("Recipe Notes & Cook Logs API routes", () => {
       email: "ada-route@example.com",
       password: "Password123!",
       displayName: "Chef Ada",
+      username: "ada-route",
     });
     await bob.signUpWithEmail({
       email: "bob-route@example.com",
       password: "Password123!",
       displayName: "Chef Bob",
+      username: "bob-route",
     });
 
     const adaNotes = createRecipeNotesHandlers(makeContext(ada));
