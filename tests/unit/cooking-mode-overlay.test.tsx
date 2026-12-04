@@ -358,4 +358,21 @@ describe("CookingModeOverlay", () => {
       screen.queryByRole("group", { name: /step 2 ingredients/i }),
     ).not.toBeInTheDocument();
   });
+
+  it("renders a quick Cooked It! trigger when onCookedIt is provided", async () => {
+    const user = userEvent.setup();
+    const onCookedIt = vi.fn().mockResolvedValue(true);
+
+    renderOverlay({ onCookedIt });
+
+    const cookedBtn = screen.getByRole("button", { name: /cooked it!/i });
+    await user.click(cookedBtn);
+
+    expect(onCookedIt).toHaveBeenCalledTimes(1);
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: /cooked it!/i })).toHaveTextContent(
+        /logged/i,
+      );
+    });
+  });
 });

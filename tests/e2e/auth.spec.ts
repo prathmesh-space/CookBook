@@ -65,6 +65,7 @@ test.describe("Authentication, profile bootstrap, and route protection", () => {
     await expect(page).toHaveURL(/\/signup$/);
 
     await page.getByLabel(/display name/i).fill("Chef Ada");
+    await page.getByLabel(/username/i).fill(`chef_ada_${Date.now()}`);
     await page.getByLabel(/email/i).fill(email);
     await page.getByLabel(/password/i).fill("password-123");
     await page.getByRole("button", { name: /create account/i }).click();
@@ -140,6 +141,7 @@ test.describe("Authentication, profile bootstrap, and route protection", () => {
       const seeded = await apiContext.post("/api/auth/signup", {
         data: {
           displayName: "Chef Grace",
+          username: `chef_grace_${Date.now()}`,
           email,
           password: "correct-password-1",
         },

@@ -161,6 +161,9 @@ export function getAppBackend(): AppBackend {
     signOut: forwardMethod("signOut"),
     getProfile: forwardMethod("getProfile"),
     updateProfile: forwardMethod("updateProfile"),
+    getPublicProfileByUsername: forwardMethod("getPublicProfileByUsername"),
+    pinTopRecipe: forwardMethod("pinTopRecipe"),
+    unpinTopRecipe: forwardMethod("unpinTopRecipe"),
     listCatalogRecipes: forwardMethod("listCatalogRecipes"),
     queryCatalogRecipes: forwardMethod("queryCatalogRecipes"),
     getCatalogRecipeById: forwardMethod("getCatalogRecipeById"),
@@ -188,6 +191,13 @@ export function getAppBackend(): AppBackend {
     setGroceryItemChecked: forwardMethod("setGroceryItemChecked"),
     deleteGroceryItem: forwardMethod("deleteGroceryItem"),
     clearCheckedGroceryItems: forwardMethod("clearCheckedGroceryItems"),
+    getRecipeNote: forwardMethod("getRecipeNote"),
+    upsertRecipeNote: forwardMethod("upsertRecipeNote"),
+    deleteRecipeNote: forwardMethod("deleteRecipeNote"),
+    listCookLogs: forwardMethod("listCookLogs"),
+    createCookLog: forwardMethod("createCookLog"),
+    updateCookLog: forwardMethod("updateCookLog"),
+    deleteCookLog: forwardMethod("deleteCookLog"),
   };
 }
 

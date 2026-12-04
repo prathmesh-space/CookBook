@@ -11,6 +11,7 @@ const ERROR_STATUS_MAP: Record<BackendErrorCode, number> = {
   forbidden: 403,
   not_found: 404,
   email_taken: 409,
+  username_taken: 409,
   oauth_unavailable: 503,
   oauth_failed: 400,
   backend_error: 500,
