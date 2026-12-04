@@ -392,4 +392,151 @@ describe("RecipeDetailView", () => {
       screen.getByRole("button", { name: /start cooking/i }),
     ).toBeDisabled();
   });
+
+  it("renders Private Kitchen Notes & Cook Log panel, saves private notes, and logs/edits/deletes cook history", async () => {
+    const user = userEvent.setup();
+    const oats = BASELINE_CATALOG_RECIPES[0];
+
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            note: {
+              userId: "user-1",
+              recipeId: oats.id,
+              note: "Use oat milk",
+              createdAt: "2026-12-01T10:00:00.000Z",
+              updatedAt: "2026-12-01T10:00:00.000Z",
+            },
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        ),
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            log: {
+              id: "log-2",
+              userId: "user-1",
+              recipeId: oats.id,
+              cookedAt: "2026-12-04T08:00:00.000Z",
+              note: "Added toasted pecans",
+              createdAt: "2026-12-04T08:00:00.000Z",
+              updatedAt: "2026-12-04T08:00:00.000Z",
+            },
+          }),
+          { status: 201, headers: { "content-type": "application/json" } },
+        ),
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            log: {
+              id: "log-2",
+              userId: "user-1",
+              recipeId: oats.id,
+              cookedAt: "2026-12-04T08:00:00.000Z",
+              note: "Added toasted walnuts",
+              createdAt: "2026-12-04T08:00:00.000Z",
+              updatedAt: "2026-12-04T08:05:00.000Z",
+            },
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        ),
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ deletedId: "log-1" }), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        }),
+      );
+
+    render(
+      <RecipeDetailView
+        recipe={oats}
+        mode="catalog"
+        isAuthenticated={true}
+        initialPrivateNote={null}
+        initialCookLogs={[
+          {
+            id: "log-1",
+            userId: "user-1",
+            recipeId: oats.id,
+            cookedAt: "2026-12-01T08:00:00.000Z",
+            note: "Initial batch",
+            createdAt: "2026-12-01T08:00:00.000Z",
+            updatedAt: "2026-12-01T08:00:00.000Z",
+          },
+        ]}
+      />,
+    );
+
+    const kitchenPanel = screen.getByRole("region", {
+      name: /private kitchen notes & cook log/i,
+    });
+    expect(within(kitchenPanel).getByText(/cooked 1 time/i)).toBeInTheDocument();
+    expect(within(kitchenPanel).getByText(/last cooked/i)).toBeInTheDocument();
+    expect(within(kitchenPanel).getByText("Initial batch")).toBeInTheDocument();
+
+    // Save private note
+    const noteInput = within(kitchenPanel).getByLabelText(/private note/i);
+    await user.type(noteInput, "Use oat milk");
+    await user.click(
+      within(kitchenPanel).getByRole("button", { name: /save note/i }),
+    );
+    await waitFor(() => {
+      expect(fetchSpy).toHaveBeenCalledWith(
+        `/api/recipes/${oats.id}/notes`,
+        expect.objectContaining({ method: "PUT" }),
+      );
+    });
+
+    // Log "Cooked It!"
+    const cookNoteInput = within(kitchenPanel).getByLabelText(/cook log note/i);
+    await user.type(cookNoteInput, "Added toasted pecans");
+    await user.click(
+      within(kitchenPanel).getByRole("button", { name: /cooked it!/i }),
+    );
+
+    await waitFor(() => {
+      expect(
+        within(kitchenPanel).getByText(/cooked 2 times/i),
+      ).toBeInTheDocument();
+    });
+    expect(
+      within(kitchenPanel).getByText("Added toasted pecans"),
+    ).toBeInTheDocument();
+
+    // Edit the new cook log entry
+    const historyList = within(kitchenPanel).getByRole("list", {
+      name: /cook history/i,
+    });
+    const items = within(historyList).getAllByRole("listitem");
+    await user.click(within(items[0]).getByRole("button", { name: /edit/i }));
+    const editInput = within(items[0]).getByLabelText(/edit cook log note/i);
+    await user.clear(editInput);
+    await user.type(editInput, "Added toasted walnuts");
+    await user.click(within(items[0]).getByRole("button", { name: /^save$/i }));
+
+    await waitFor(() => {
+      expect(
+        within(kitchenPanel).getByText("Added toasted walnuts"),
+      ).toBeInTheDocument();
+    });
+
+    // Delete the older cook log entry
+    const updatedItems = within(historyList).getAllByRole("listitem");
+    await user.click(
+      within(updatedItems[1]).getByRole("button", { name: /delete/i }),
+    );
+    await waitFor(() => {
+      expect(
+        within(kitchenPanel).getByText(/cooked 1 time/i),
+      ).toBeInTheDocument();
+    });
+    expect(
+      within(kitchenPanel).queryByText("Initial batch"),
+    ).not.toBeInTheDocument();
+  });
 });

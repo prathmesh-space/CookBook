@@ -55,6 +55,7 @@ export interface CookingModeOverlayProps {
   checkedIndices: ReadonlySet<number>;
   onToggleIngredient: (index: number) => void;
   onClearChecked: () => void;
+  onCookedIt?: () => Promise<boolean> | boolean | void;
   onClose: () => void;
 }
 
@@ -429,10 +430,12 @@ export function CookingModeOverlay({
   checkedIndices,
   onToggleIngredient,
   onClearChecked,
+  onCookedIt,
   onClose,
 }: CookingModeOverlayProps) {
   const [currentIndex, setCurrentIndex] = React.useState(0);
   const [isIngredientsOpen, setIsIngredientsOpen] = React.useState(false);
+  const [cookStatus, setCookStatus] = React.useState<"idle" | "saving" | "logged">("idle");
   const [timers, setTimers] = React.useState<ActiveCookingTimer[]>([]);
   const touchOriginRef = React.useRef<{ x: number; y: number } | null>(null);
   const alertedIdsRef = React.useRef<Set<string>>(new Set());
@@ -671,6 +674,35 @@ export function CookingModeOverlay({
               <Sun className="h-3.5 w-3.5" aria-hidden="true" />
               Screen awake
             </span>
+          )}
+          {onCookedIt && (
+            <button
+              type="button"
+              disabled={cookStatus === "saving"}
+              onClick={async () => {
+                setCookStatus("saving");
+                try {
+                  const result = await onCookedIt();
+                  setCookStatus(result === false ? "idle" : "logged");
+                } catch {
+                  setCookStatus("idle");
+                }
+              }}
+              aria-label="Cooked It!"
+              className={cn(
+                "inline-flex h-10 items-center gap-1.5 rounded-lg border px-3 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300",
+                cookStatus === "logged"
+                  ? "border-emerald-400/60 bg-emerald-500/20 text-emerald-100"
+                  : "border-amber-400/50 bg-amber-400/15 text-amber-200 hover:bg-amber-400/25",
+              )}
+            >
+              <Check className="h-4 w-4" aria-hidden="true" />
+              {cookStatus === "saving"
+                ? "Logging..."
+                : cookStatus === "logged"
+                  ? "Cooked It! · Logged"
+                  : "Cooked It!"}
+            </button>
           )}
           <button
             type="button"

@@ -16,6 +16,8 @@ import type {
   CatalogQuery,
   CookbookQuery,
   CookbookResult,
+  CookLog,
+  CreateCookLogInput,
   GroceryItem,
   GroceryListBatchResult,
   MealPlanQuery,
@@ -25,12 +27,15 @@ import type {
   ProfileUpdateInput,
   Recipe,
   RecipeAuthorInput,
+  RecipeNote,
   ScheduleMealInput,
   SignInInput,
   SignUpInput,
   SignUpResult,
+  UpdateCookLogInput,
   UpdatePlannedMealInput,
   UploadRecipeImageInput,
+  UpsertRecipeNoteInput,
   UserProfile,
   UserSession,
 } from "@/lib/domain/types";
@@ -44,6 +49,11 @@ import {
   manualGroceryItemSchema,
   mergeGroceryItemDrafts,
 } from "@/lib/grocery/aggregator";
+import {
+  createCookLogSchema,
+  updateCookLogSchema,
+  upsertRecipeNoteSchema,
+} from "@/lib/recipes/kitchen-log";
 import { parseNutritionGoalInput } from "@/lib/health/nutrition-goals";
 import type { UsdaFoodProfile } from "@/lib/nutrition/providers";
 import {
@@ -86,6 +96,8 @@ export interface InMemoryStore {
   recipes: Recipe[];
   plannedMeals: PlannedMeal[];
   groceryItems: GroceryItem[];
+  recipeNotes: Map<string, RecipeNote>;
+  cookLogs: CookLog[];
   nutritionGoals: Map<string, NutritionGoal>;
   recipeImages: Map<string, StoredRecipeImage>;
   usdaFoodCache: Map<number, UsdaFoodProfile>;
@@ -140,6 +152,8 @@ export function createInMemoryStore(
     recipes: structuredClone(initial.recipes ?? []),
     plannedMeals: [],
     groceryItems: [],
+    recipeNotes: new Map(),
+    cookLogs: [],
     nutritionGoals: new Map(),
     recipeImages: new Map(),
     usdaFoodCache: new Map(),
@@ -1106,7 +1120,232 @@ export function createInMemoryAppBackend(
 
       return { ok: true, data: { deletedCount } };
     },
+
+    async getRecipeNote(
+      recipeId: string,
+    ): Promise<BackendResult<RecipeNote | null>> {
+      const actor = requireAuthenticatedAccount("view Private Notes");
+      if (!actor.ok) return actor;
+
+      const visible = requireVisibleRecipeInMemory(
+        store,
+        recipeId,
+        actor.data.profile.id,
+      );
+      if (!visible.ok) return visible;
+
+      const key = `${actor.data.profile.id}:${recipeId}`;
+      const existing = store.recipeNotes.get(key) ?? null;
+      return { ok: true, data: existing ? structuredClone(existing) : null };
+    },
+
+    async upsertRecipeNote(
+      recipeId: string,
+      input: UpsertRecipeNoteInput,
+    ): Promise<BackendResult<RecipeNote>> {
+      const actor = requireAuthenticatedAccount("save Private Notes");
+      if (!actor.ok) return actor;
+
+      const visible = requireVisibleRecipeInMemory(
+        store,
+        recipeId,
+        actor.data.profile.id,
+      );
+      if (!visible.ok) return visible;
+
+      const parsed = parseWithValidation(
+        upsertRecipeNoteSchema,
+        input,
+        "Invalid Private Note payload.",
+      );
+      if (!parsed.ok) return parsed;
+
+      const key = `${actor.data.profile.id}:${recipeId}`;
+      const existing = store.recipeNotes.get(key);
+      const now = new Date().toISOString();
+      const record: RecipeNote = {
+        userId: actor.data.profile.id,
+        recipeId,
+        note: parsed.data.note,
+        createdAt: existing?.createdAt ?? now,
+        updatedAt: now,
+      };
+      store.recipeNotes.set(key, record);
+      return { ok: true, data: structuredClone(record) };
+    },
+
+    async deleteRecipeNote(recipeId: string): Promise<BackendResult<void>> {
+      const actor = requireAuthenticatedAccount("delete Private Notes");
+      if (!actor.ok) return actor;
+
+      const visible = requireVisibleRecipeInMemory(
+        store,
+        recipeId,
+        actor.data.profile.id,
+      );
+      if (!visible.ok) return visible;
+
+      store.recipeNotes.delete(`${actor.data.profile.id}:${recipeId}`);
+      return { ok: true, data: undefined };
+    },
+
+    async listCookLogs(recipeId: string): Promise<BackendResult<CookLog[]>> {
+      const actor = requireAuthenticatedAccount("view Cook Logs");
+      if (!actor.ok) return actor;
+
+      const visible = requireVisibleRecipeInMemory(
+        store,
+        recipeId,
+        actor.data.profile.id,
+      );
+      if (!visible.ok) return visible;
+
+      const logs = store.cookLogs
+        .filter(
+          (log) =>
+            log.userId === actor.data.profile.id && log.recipeId === recipeId,
+        )
+        .sort((a, b) => {
+          const timeDiff = Date.parse(b.cookedAt) - Date.parse(a.cookedAt);
+          if (timeDiff !== 0) return timeDiff;
+          return Date.parse(b.createdAt) - Date.parse(a.createdAt);
+        });
+
+      return { ok: true, data: structuredClone(logs) };
+    },
+
+    async createCookLog(
+      recipeId: string,
+      input: CreateCookLogInput = {},
+    ): Promise<BackendResult<CookLog>> {
+      const actor = requireAuthenticatedAccount("log cooking");
+      if (!actor.ok) return actor;
+
+      const visible = requireVisibleRecipeInMemory(
+        store,
+        recipeId,
+        actor.data.profile.id,
+      );
+      if (!visible.ok) return visible;
+
+      const parsed = parseWithValidation(
+        createCookLogSchema,
+        input,
+        "Invalid Cook Log payload.",
+      );
+      if (!parsed.ok) return parsed;
+
+      const now = new Date().toISOString();
+      const cookedAt = parsed.data.cookedAt
+        ? new Date(parsed.data.cookedAt).toISOString()
+        : now;
+      const log: CookLog = {
+        id: randomUUID(),
+        userId: actor.data.profile.id,
+        recipeId,
+        cookedAt,
+        note: parsed.data.note ?? "",
+        createdAt: now,
+        updatedAt: now,
+      };
+      store.cookLogs.push(log);
+      return { ok: true, data: structuredClone(log) };
+    },
+
+    async updateCookLog(
+      recipeId: string,
+      logId: string,
+      input: UpdateCookLogInput,
+    ): Promise<BackendResult<CookLog>> {
+      const actor = requireAuthenticatedAccount("update Cook Logs");
+      if (!actor.ok) return actor;
+
+      const visible = requireVisibleRecipeInMemory(
+        store,
+        recipeId,
+        actor.data.profile.id,
+      );
+      if (!visible.ok) return visible;
+
+      const parsed = parseWithValidation(
+        updateCookLogSchema,
+        input,
+        "Invalid Cook Log update payload.",
+      );
+      if (!parsed.ok) return parsed;
+
+      const existing = store.cookLogs.find(
+        (log) =>
+          log.id === logId &&
+          log.recipeId === recipeId &&
+          log.userId === actor.data.profile.id,
+      );
+      if (!existing) {
+        return {
+          ok: false,
+          error: { code: "not_found", message: "Cook Log entry not found." },
+        };
+      }
+
+      if (parsed.data.cookedAt !== undefined) {
+        existing.cookedAt = new Date(parsed.data.cookedAt).toISOString();
+      }
+      if (parsed.data.note !== undefined) {
+        existing.note = parsed.data.note;
+      }
+      existing.updatedAt = new Date().toISOString();
+      return { ok: true, data: structuredClone(existing) };
+    },
+
+    async deleteCookLog(
+      recipeId: string,
+      logId: string,
+    ): Promise<BackendResult<void>> {
+      const actor = requireAuthenticatedAccount("delete Cook Logs");
+      if (!actor.ok) return actor;
+
+      const visible = requireVisibleRecipeInMemory(
+        store,
+        recipeId,
+        actor.data.profile.id,
+      );
+      if (!visible.ok) return visible;
+
+      const idx = store.cookLogs.findIndex(
+        (log) =>
+          log.id === logId &&
+          log.recipeId === recipeId &&
+          log.userId === actor.data.profile.id,
+      );
+      if (idx === -1) {
+        return {
+          ok: false,
+          error: { code: "not_found", message: "Cook Log entry not found." },
+        };
+      }
+
+      store.cookLogs.splice(idx, 1);
+      return { ok: true, data: undefined };
+    },
   };
+}
+
+function requireVisibleRecipeInMemory(
+  store: InMemoryStore,
+  recipeId: string,
+  userId: string,
+): BackendResult<Recipe> {
+  const recipe = store.recipes.find(
+    (item) =>
+      item.id === recipeId && (item.isPublic || item.ownerId === userId),
+  );
+  if (!recipe) {
+    return {
+      ok: false,
+      error: { code: "not_found", message: "Recipe not found." },
+    };
+  }
+  return { ok: true, data: recipe };
 }
 
 function applyInMemoryGroceryDrafts(

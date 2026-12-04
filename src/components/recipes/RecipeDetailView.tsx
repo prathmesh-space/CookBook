@@ -20,6 +20,7 @@ import {
   Users,
 } from "lucide-react";
 import { CookingModeOverlay } from "@/components/recipes/CookingModeOverlay";
+import { PrivateKitchenLogPanel } from "@/components/recipes/PrivateKitchenLogPanel";
 import { RecipeCoverImage } from "@/components/recipes/RecipeCoverImage";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -32,8 +33,9 @@ import {
   ToastRegion,
 } from "@/components/ui/toast";
 import { buildLoginRedirectUrl } from "@/lib/auth/routes";
-import type { Recipe } from "@/lib/domain/types";
+import type { CookLog, Recipe, RecipeNote } from "@/lib/domain/types";
 import { addRecipeToGroceryListRequest } from "@/lib/grocery/grocery-client";
+import { createCookLogRequest } from "@/lib/recipes/kitchen-log-client";
 import {
   formatCatalogTagLabel,
   MEAL_SLOT_LABELS,
@@ -70,6 +72,8 @@ export interface RecipeDetailViewProps {
   isAuthenticated?: boolean;
   initialSavedRecipeId?: string | null;
   initialNotice?: string | null;
+  initialPrivateNote?: RecipeNote | null;
+  initialCookLogs?: CookLog[];
 }
 
 export function RecipeDetailView({
@@ -80,6 +84,8 @@ export function RecipeDetailView({
   isAuthenticated = false,
   initialSavedRecipeId = null,
   initialNotice = null,
+  initialPrivateNote = null,
+  initialCookLogs = [],
 }: RecipeDetailViewProps) {
   const router = useRouter();
   const baseServings = clampServings(recipe.servings);
@@ -101,6 +107,10 @@ export function RecipeDetailView({
   );
   const [isMutating, setIsMutating] = React.useState(false);
   const [isCookingMode, setIsCookingMode] = React.useState(false);
+  const [privateNote, setPrivateNote] = React.useState<RecipeNote | null>(
+    initialPrivateNote,
+  );
+  const [cookLogs, setCookLogs] = React.useState<CookLog[]>(initialCookLogs);
   const [feedback, setFeedback] = React.useState<RecipeFeedback | null>(null);
   const [toasts, setToasts] = React.useState<ToastNotification[]>(() =>
     initialNotice
@@ -152,6 +162,33 @@ export function RecipeDetailView({
     if (isAuthenticated) return true;
     setFeedback({ kind: "auth", message: actionMessage });
     return false;
+  }
+
+  function pushSuccessToast(message: string) {
+    setToasts((prev) => [
+      ...prev,
+      { id: createToastId(), kind: "success", message },
+    ]);
+  }
+
+  async function handleQuickCookedIt(): Promise<boolean> {
+    if (!requireSignedIn("Sign in to log cooking.")) {
+      setIsCookingMode(false);
+      return false;
+    }
+
+    const result = await createCookLogRequest(recipe.id);
+    if (!result.ok) {
+      setFeedback(feedbackFromFailure(result));
+      if (result.unauthorized) {
+        setIsCookingMode(false);
+      }
+      return false;
+    }
+
+    setCookLogs((prev) => [result.data.log, ...prev]);
+    pushSuccessToast("Logged to your Cook Log!");
+    return true;
   }
 
   async function handleToggleCatalogSave() {
@@ -731,6 +768,17 @@ export function RecipeDetailView({
           </CardContent>
         </Card>
       </div>
+      <PrivateKitchenLogPanel
+        recipeId={recipe.id}
+        isAuthenticated={isAuthenticated}
+        signInHref={signInHref}
+        privateNote={privateNote}
+        onPrivateNoteChange={setPrivateNote}
+        cookLogs={cookLogs}
+        onCookLogsChange={setCookLogs}
+        onAuthError={(message) => setFeedback({ kind: "auth", message })}
+        onSuccessToast={pushSuccessToast}
+      />
       <ToastRegion
         toasts={toasts}
         onDismiss={(id) =>
@@ -747,6 +795,7 @@ export function RecipeDetailView({
           checkedIndices={checkedIndices}
           onToggleIngredient={toggleIngredient}
           onClearChecked={() => setCheckedIndices(new Set())}
+          onCookedIt={isAuthenticated ? handleQuickCookedIt : undefined}
           onClose={() => setIsCookingMode(false)}
         />
       )}

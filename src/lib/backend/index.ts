@@ -187,6 +187,13 @@ export function getAppBackend(): AppBackend {
     setGroceryItemChecked: forwardMethod("setGroceryItemChecked"),
     deleteGroceryItem: forwardMethod("deleteGroceryItem"),
     clearCheckedGroceryItems: forwardMethod("clearCheckedGroceryItems"),
+    getRecipeNote: forwardMethod("getRecipeNote"),
+    upsertRecipeNote: forwardMethod("upsertRecipeNote"),
+    deleteRecipeNote: forwardMethod("deleteRecipeNote"),
+    listCookLogs: forwardMethod("listCookLogs"),
+    createCookLog: forwardMethod("createCookLog"),
+    updateCookLog: forwardMethod("updateCookLog"),
+    deleteCookLog: forwardMethod("deleteCookLog"),
   };
 }
 
