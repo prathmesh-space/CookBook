@@ -428,7 +428,11 @@ export function redactPublicCatalogRecipe(recipe: Recipe): Recipe {
     source: recipe.source,
     isPublic: recipe.isPublic,
     sourceRecipeId: recipe.sourceRecipeId ?? null,
+    adaptedFrom: recipe.adaptedFrom
+      ? { ...recipe.adaptedFrom }
+      : (recipe.adaptedFrom ?? null),
     authorName: recipe.authorName ?? null,
+    authorUsername: recipe.authorUsername ?? null,
     title: recipe.title,
     summary: recipe.summary,
     cuisines: [...recipe.cuisines],
@@ -437,6 +441,7 @@ export function redactPublicCatalogRecipe(recipe: Recipe): Recipe {
     intolerances: recipe.intolerances ? [...recipe.intolerances] : [],
     servings: recipe.servings,
     prepMinutes: recipe.prepMinutes,
+    cookMinutes: recipe.cookMinutes ?? null,
     imageUrl: recipe.imageUrl,
     ingredients: recipe.ingredients.map((item) => ({ ...item })),
     instructions: recipe.instructions.map((step) => ({ ...step })),

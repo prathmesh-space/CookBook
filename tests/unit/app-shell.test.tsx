@@ -201,4 +201,29 @@ describe("AppShell navigation parity", () => {
     );
     expect(replaceMock).not.toHaveBeenCalled();
   });
+
+  it("renders a quick link to /u/[username] when signed in with a username", () => {
+    render(
+      <AppShell
+        session={{
+          user: {
+            id: "user-1",
+            email: "ada@example.com",
+            displayName: "Chef Ada",
+            username: "chef_ada",
+            avatarUrl: null,
+            dietaryPreferences: [],
+          },
+        }}
+      >
+        <div>Page content</div>
+      </AppShell>,
+    );
+
+    const profileLink = screen.getByRole("link", { name: "Chef Ada" });
+    expect(profileLink).toHaveAttribute("href", "/profile");
+
+    const publicProfileLink = screen.getByRole("link", { name: "@chef_ada" });
+    expect(publicProfileLink).toHaveAttribute("href", "/u/chef_ada");
+  });
 });

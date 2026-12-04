@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 import { RecipeCoverImage } from "@/components/recipes/RecipeCoverImage";
 import { Badge } from "@/components/ui/badge";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
@@ -135,7 +135,7 @@ export function RecipeImporter() {
     try {
       window.sessionStorage.setItem(
         COOKBOOK_IMPORT_DRAFT_STORAGE_KEY,
-        JSON.stringify(result.draft),
+        JSON.stringify({ ...result.draft, source: "imported" }),
       );
     } catch {
       // Ignore storage quota issues and still navigate

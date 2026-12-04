@@ -82,6 +82,7 @@ export interface Recipe {
   sourceRecipeId?: string | null;
   adaptedFrom?: { id: string; title: string } | null;
   authorName?: string | null;
+  authorUsername?: string | null;
   title: string;
   summary: string;
   cuisines: string[];

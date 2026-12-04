@@ -16,7 +16,7 @@ alter table public.profiles
     username is null
     or (
       username = lower(username)
-      and username ~ '^[a-z0-9_-]{3,30}$'
+      and username ~ '^[a-z0-9][a-z0-9_-]{2,29}$'
     )
   );
 

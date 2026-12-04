@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { Heart, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -147,9 +148,12 @@ export function RecipeLikesButton({
                   className="flex items-center gap-2 text-xs"
                 >
                   {liker.avatarUrl ? (
-                    <img
+                    <Image
                       src={liker.avatarUrl}
                       alt={liker.displayName}
+                      width={24}
+                      height={24}
+                      unoptimized
                       className="h-6 w-6 rounded-full object-cover"
                     />
                   ) : (

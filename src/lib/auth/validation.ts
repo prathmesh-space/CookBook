@@ -63,8 +63,8 @@ export const usernameSchema = z
   .trim()
   .transform((value) => value.toLowerCase())
   .refine(
-    (value) => /^[a-z0-9_-]{3,30}$/.test(value),
-    "Username must be 3–30 characters using lowercase letters, numbers, underscores, or hyphens.",
+    (value) => /^[a-z0-9][a-z0-9_-]{2,29}$/.test(value),
+    "Username must be 3–30 characters, start with a lowercase letter or number, and use lowercase letters, numbers, underscores, or hyphens.",
   )
   .refine(
     (value) => !isReservedUsername(value),

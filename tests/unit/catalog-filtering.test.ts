@@ -4,6 +4,7 @@ import {
   buildCatalogSearchParams,
   parseCatalogSearchParams,
   queryCatalogRecipes,
+  redactPublicCatalogRecipe,
 } from "@/lib/recipes/catalog";
 
 function makeRecipe(overrides: Partial<Recipe>): Recipe {
@@ -242,5 +243,28 @@ describe("Catalog filtering, search, pagination, and URL params", () => {
       page: 1,
       pageSize: 6,
     });
+  });
+
+  it("redactPublicCatalogRecipe strips ownerId and isFavorite while preserving cookMinutes, adaptedFrom, and authorUsername", () => {
+    const recipe = makeRecipe({
+      id: "pub-custom-1",
+      ownerId: "secret-owner-uuid",
+      source: "custom",
+      isPublic: true,
+      authorName: "Chef Ada",
+      authorUsername: "chef_ada",
+      cookMinutes: 25,
+      adaptedFrom: { id: "orig-1", title: "Original Dish" },
+      isFavorite: true,
+    });
+
+    const redacted = redactPublicCatalogRecipe(recipe);
+
+    expect(redacted.ownerId).toBeNull();
+    expect("isFavorite" in redacted).toBe(false);
+    expect(redacted.cookMinutes).toBe(25);
+    expect(redacted.adaptedFrom).toEqual({ id: "orig-1", title: "Original Dish" });
+    expect(redacted.authorName).toBe("Chef Ada");
+    expect(redacted.authorUsername).toBe("chef_ada");
   });
 });

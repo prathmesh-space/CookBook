@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { CookLog } from "@/lib/domain/types";
 
-export const MAX_KITCHEN_NOTE_LENGTH = 4000;
+export const MAX_KITCHEN_NOTE_LENGTH = 2000;
 export const MAX_COOK_LOG_NOTE_LENGTH = 1000;
 
 export const upsertRecipeNoteSchema = z.object({

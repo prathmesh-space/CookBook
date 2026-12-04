@@ -1584,9 +1584,20 @@ export function createSupabaseAppBackend(supabase: SupabaseClient): AppBackend {
         };
       }
 
+      let authorUsername: string | null = null;
+      if (data.owner_id) {
+        const { data: profileData } = await supabase
+          .from("profiles")
+          .select("username")
+          .eq("id", data.owner_id)
+          .maybeSingle<{ username: string | null }>();
+        authorUsername = profileData?.username ?? null;
+      }
+
+      const mapped = await attachAdaptedFrom(mapRecipeRow(data));
       return {
         ok: true,
-        data: await attachAdaptedFrom(mapRecipeRow(data)),
+        data: { ...mapped, authorUsername },
       };
     },
 
@@ -1661,9 +1672,20 @@ export function createSupabaseAppBackend(supabase: SupabaseClient): AppBackend {
         };
       }
 
+      let authorUsername: string | null = null;
+      if (data.owner_id) {
+        const { data: profileData } = await supabase
+          .from("profiles")
+          .select("username")
+          .eq("id", data.owner_id)
+          .maybeSingle<{ username: string | null }>();
+        authorUsername = profileData?.username ?? null;
+      }
+
+      const mapped = await attachAdaptedFrom(mapRecipeRow(data));
       return {
         ok: true,
-        data: await attachAdaptedFrom(mapRecipeRow(data)),
+        data: { ...mapped, authorUsername },
       };
     },
 

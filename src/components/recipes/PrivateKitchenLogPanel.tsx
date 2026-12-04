@@ -44,16 +44,19 @@ export function PrivateKitchenLogPanel({
   onAuthError,
   onSuccessToast,
 }: PrivateKitchenLogPanelProps) {
-  const [noteDraft, setNoteDraft] = React.useState(privateNote?.note ?? "");
+  const propNote = privateNote?.note ?? "";
+  const [prevPropNote, setPrevPropNote] = React.useState(propNote);
+  const [noteDraft, setNoteDraft] = React.useState(propNote);
   const [cookNoteDraft, setCookNoteDraft] = React.useState("");
   const [editingLogId, setEditingLogId] = React.useState<string | null>(null);
   const [editingLogNote, setEditingLogNote] = React.useState("");
   const [busyAction, setBusyAction] = React.useState<string | null>(null);
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
 
-  React.useEffect(() => {
-    setNoteDraft(privateNote?.note ?? "");
-  }, [privateNote?.note]);
+  if (propNote !== prevPropNote) {
+    setPrevPropNote(propNote);
+    setNoteDraft(propNote);
+  }
 
   const summaryText = React.useMemo(
     () => formatCookLogSummary(cookLogs),

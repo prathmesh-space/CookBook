@@ -316,4 +316,78 @@ describe("RecipeAuthorForm", () => {
     expect(sentBody.sourceRecipeId).toBe(original.id);
     expect(sentBody.cookMinutes).toBe(15);
   });
+
+  it("prefills imported draft from sessionStorage and preserves source=imported and sourceUrl on POST /api/cookbook", async () => {
+    const user = userEvent.setup();
+    window.sessionStorage.setItem(
+      "cookbook_import_draft",
+      JSON.stringify({
+        title: "Crispy Chili Noodles",
+        summary: "Spicy 15-minute noodles.",
+        cuisines: ["Chinese"],
+        mealSlots: ["dinner"],
+        dietTags: ["vegan"],
+        intolerances: [],
+        servings: 2,
+        prepMinutes: 5,
+        cookMinutes: 10,
+        imageUrl: null,
+        source: "imported",
+        sourceUrl: "https://blocked-blog.example.com/noodles",
+        ingredients: [{ name: "Noodles", amount: 200, unit: "g" }],
+        instructions: [
+          { stepNumber: 1, text: "Boil noodles and toss with chili oil." },
+        ],
+        nutritionPerServing: {
+          calories: 420,
+          proteinG: 12,
+          carbsG: 62,
+          fatG: 14,
+          sugarG: 3,
+          source: "usda",
+        },
+      }),
+    );
+
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            recipe: {
+              ...BASELINE_CATALOG_RECIPES[0],
+              id: "imported-edited-1",
+              title: "Crispy Chili Noodles",
+              source: "imported",
+              sourceUrl: "https://blocked-blog.example.com/noodles",
+              isPublic: false,
+            },
+          }),
+          { status: 201, headers: { "content-type": "application/json" } },
+        ),
+      );
+
+    render(<RecipeAuthorForm mode="create" />);
+
+    expect(screen.getByLabelText(/^title$/i)).toHaveValue(
+      "Crispy Chili Noodles",
+    );
+
+    await user.click(screen.getByRole("button", { name: /save recipe/i }));
+
+    await waitFor(() => {
+      expect(pushMock).toHaveBeenCalledWith(
+        "/cookbook/imported-edited-1?notice=created",
+      );
+    });
+
+    const postCall = fetchSpy.mock.calls.find(
+      ([u, opts]) =>
+        String(u).endsWith("/api/cookbook") && opts?.method === "POST",
+    );
+    expect(postCall).toBeDefined();
+    const sentBody = JSON.parse(String(postCall![1]?.body));
+    expect(sentBody.source).toBe("imported");
+    expect(sentBody.sourceUrl).toBe("https://blocked-blog.example.com/noodles");
+  });
 });

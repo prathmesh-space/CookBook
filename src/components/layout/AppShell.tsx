@@ -155,6 +155,15 @@ export function AppShell({ session, children }: AppShellProps) {
                     {session.user.displayName}
                   </Badge>
                 </Link>
+                {session.user.username && (
+                  <Link
+                    href={`/u/${session.user.username}`}
+                    onClick={closeMobileMenu}
+                    className="hidden sm:inline-flex rounded-sm px-1.5 py-1 text-xs font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    @{session.user.username}
+                  </Link>
+                )}
                 <Button
                   type="button"
                   variant="outline"

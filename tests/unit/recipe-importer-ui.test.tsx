@@ -103,7 +103,12 @@ describe("RecipeImporter UI", () => {
 
     // Test Edit Draft handoff
     fireEvent.click(screen.getByRole("button", { name: /Edit Draft/i }));
-    expect(window.sessionStorage.getItem("cookbook_import_draft")).toContain("Crispy Chili Noodles");
+    const storedDraft = JSON.parse(
+      window.sessionStorage.getItem("cookbook_import_draft") ?? "{}",
+    );
+    expect(storedDraft.title).toBe("Crispy Chili Noodles");
+    expect(storedDraft.source).toBe("imported");
+    expect(storedDraft.sourceUrl).toBe("https://blocked-blog.example.com/noodles");
     expect(pushMock).toHaveBeenCalledWith("/cookbook/new?from=import");
 
     // Test Save to Cookbook

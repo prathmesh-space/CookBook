@@ -55,6 +55,9 @@ describe("Auth validation schemas", () => {
 
   it("enforces username format, length, and reserved slug rules", () => {
     expect(usernameSchema.safeParse("ada_lovelace-99").success).toBe(true);
+    expect(usernameSchema.safeParse("0chef_ada").success).toBe(true);
+    expect(usernameSchema.safeParse("_chefada").success).toBe(false);
+    expect(usernameSchema.safeParse("-chefada").success).toBe(false);
     expect(usernameSchema.safeParse("ab").success).toBe(false);
     expect(usernameSchema.safeParse("a".repeat(31)).success).toBe(false);
     expect(usernameSchema.safeParse("chef.ada").success).toBe(false);

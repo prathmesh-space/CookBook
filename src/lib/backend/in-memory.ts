@@ -835,9 +835,19 @@ export function createInMemoryAppBackend(
         };
       }
 
+      const ownerAccount = recipe.ownerId
+        ? store.accountsById.get(recipe.ownerId)
+        : undefined;
+
       return {
         ok: true,
-        data: structuredClone(attachAdaptedFrom(recipe)),
+        data: structuredClone(
+          attachAdaptedFrom({
+            ...recipe,
+            authorUsername:
+              ownerAccount?.profile.username ?? recipe.authorUsername ?? null,
+          }),
+        ),
       };
     },
 
@@ -887,7 +897,13 @@ export function createInMemoryAppBackend(
 
       return {
         ok: true,
-        data: structuredClone(attachAdaptedFrom(recipe)),
+        data: structuredClone(
+          attachAdaptedFrom({
+            ...recipe,
+            authorUsername:
+              actor.data.profile.username ?? recipe.authorUsername ?? null,
+          }),
+        ),
       };
     },
 
@@ -1011,7 +1027,8 @@ export function createInMemoryAppBackend(
       const parsed = parseRecipeAuthorInput(input);
       if (!parsed.ok) return parsed;
 
-      const { sourceRecipeId: _ignoredSourceId, ...updatableFields } = parsed.data;
+      const updatableFields = { ...parsed.data };
+      delete updatableFields.sourceRecipeId;
       Object.assign(owned.data.recipe, updatableFields, {
         updatedAt: new Date().toISOString(),
       });

@@ -37,14 +37,17 @@ export function RecipeShareButton({
   size = "default",
   variant = "outline",
 }: RecipeShareButtonProps) {
+  const recipeKey = `${recipe.id}:${recipe.isPublic}`;
+  const [prevRecipeKey, setPrevRecipeKey] = React.useState(recipeKey);
   const [isPromptOpen, setIsPromptOpen] = React.useState(false);
   const [isBusy, setIsBusy] = React.useState(false);
   const [statusMessage, setStatusMessage] = React.useState<string | null>(null);
 
-  React.useEffect(() => {
+  if (recipeKey !== prevRecipeKey) {
+    setPrevRecipeKey(recipeKey);
     setIsPromptOpen(false);
     setStatusMessage(null);
-  }, [recipe.id, recipe.isPublic]);
+  }
 
   const origin =
     typeof window !== "undefined" ? window.location.origin : "";
@@ -60,6 +63,18 @@ export function RecipeShareButton({
 
   async function handleShareClick() {
     if (recipe.isPublic) {
+      if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
+        try {
+          await navigator.share({ title: recipe.title, url: publicUrl });
+          announceSuccess("Shared recipe link.");
+          return;
+        } catch (error) {
+          if (error instanceof DOMException && error.name === "AbortError") {
+            return;
+          }
+          // Fall through to clipboard copy when Web Share fails
+        }
+      }
       const copied = await copyToClipboard(publicUrl);
       if (copied) {
         announceSuccess("Copied public recipe link.");

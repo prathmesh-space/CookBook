@@ -419,14 +419,27 @@ export function RecipeDetailView({
                 {baseServings === 1 ? "serving" : "servings"}
               </dd>
             </div>
-            {(authorName || isPublic || mode === "catalog") && (
+            {(authorName ||
+              (recipe.authorUsername && (isPublic || mode === "catalog")) ||
+              isPublic ||
+              mode === "catalog") && (
               <div>
                 <dt className="sr-only">Author</dt>
-                <dd>
-                  {getCatalogAttributionLabel({
-                    source: recipe.source,
-                    authorName,
-                  })}
+                <dd className="flex flex-wrap items-center gap-1.5">
+                  <span>
+                    {getCatalogAttributionLabel({
+                      source: recipe.source,
+                      authorName,
+                    })}
+                  </span>
+                  {recipe.authorUsername && (isPublic || mode === "catalog") && (
+                    <Link
+                      href={`/u/${recipe.authorUsername}`}
+                      className="font-medium text-primary underline underline-offset-4 hover:text-primary/80"
+                    >
+                      @{recipe.authorUsername}
+                    </Link>
+                  )}
                 </dd>
               </div>
             )}

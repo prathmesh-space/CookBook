@@ -49,6 +49,7 @@ import {
   COOKBOOK_IMPORT_DRAFT_STORAGE_KEY,
   computeUsdaNutritionRequest,
   createCustomRecipeRequest,
+  saveImportedRecipeRequest,
   updateCookbookRecipeRequest,
   uploadRecipeImageRequest,
 } from "@/lib/recipes/cookbook-client";
@@ -112,46 +113,77 @@ function parseMacroFieldNumber(raw: string): number {
   return Number(trimmed);
 }
 
+type StoredImportDraft = Partial<RecipeAuthorInput> & {
+  source?: string;
+};
+
+function readImportDraft(
+  mode: "create" | "edit",
+  initialRecipe: Recipe | undefined,
+): StoredImportDraft | null {
+  if (mode !== "create" || initialRecipe || typeof window === "undefined") {
+    return null;
+  }
+  try {
+    const raw = window.sessionStorage.getItem(COOKBOOK_IMPORT_DRAFT_STORAGE_KEY);
+    if (!raw) return null;
+    return JSON.parse(raw) as StoredImportDraft;
+  } catch {
+    return null;
+  }
+}
+
 export function RecipeAuthorForm({
   mode,
   initialRecipe,
 }: RecipeAuthorFormProps) {
   const router = useRouter();
+  const [importDraft] = React.useState<StoredImportDraft | null>(() =>
+    readImportDraft(mode, initialRecipe),
+  );
+  const initialDraft = initialRecipe ?? importDraft;
+  const isImportedDraft =
+    mode === "create" &&
+    !initialRecipe &&
+    (importDraft?.source === "imported" || Boolean(importDraft?.sourceUrl));
+  const [sourceUrl] = React.useState<string | null>(
+    initialRecipe?.sourceUrl ?? importDraft?.sourceUrl ?? null,
+  );
 
-  const [title, setTitle] = React.useState(initialRecipe?.title ?? "");
-  const [summary, setSummary] = React.useState(initialRecipe?.summary ?? "");
+  const [title, setTitle] = React.useState(initialDraft?.title ?? "");
+  const [summary, setSummary] = React.useState(initialDraft?.summary ?? "");
   const [cuisinesInput, setCuisinesInput] = React.useState(
-    (initialRecipe?.cuisines ?? []).join(", "),
+    (initialDraft?.cuisines ?? []).join(", "),
   );
   const [mealSlots, setMealSlots] = React.useState<MealSlot[]>(
-    initialRecipe?.mealSlots ?? [],
+    initialDraft?.mealSlots ?? [],
   );
   const [dietTags, setDietTags] = React.useState<string[]>(
-    initialRecipe?.dietTags ?? [],
+    initialDraft?.dietTags ?? [],
   );
   const [servingsInput, setServingsInput] = React.useState(
-    String(initialRecipe?.servings ?? 2),
+    String(initialDraft?.servings ?? 2),
   );
   const [prepMinutesInput, setPrepMinutesInput] = React.useState(
-    initialRecipe?.prepMinutes !== null &&
-      initialRecipe?.prepMinutes !== undefined
-      ? String(initialRecipe.prepMinutes)
+    initialDraft?.prepMinutes !== null &&
+      initialDraft?.prepMinutes !== undefined
+      ? String(initialDraft.prepMinutes)
       : "",
   );
   const [cookMinutesInput, setCookMinutesInput] = React.useState(
-    initialRecipe?.cookMinutes !== null &&
-      initialRecipe?.cookMinutes !== undefined
-      ? String(initialRecipe.cookMinutes)
+    initialDraft?.cookMinutes !== null &&
+      initialDraft?.cookMinutes !== undefined
+      ? String(initialDraft.cookMinutes)
       : "",
   );
   const [imageUrl, setImageUrl] = React.useState<string | null>(
-    initialRecipe?.imageUrl ?? null,
+    initialDraft?.imageUrl ?? null,
   );
 
   const [ingredients, setIngredients] = React.useState<IngredientDraftRow[]>(
     () =>
-      initialRecipe && initialRecipe.ingredients.length > 0
-        ? initialRecipe.ingredients.map((item, idx) => ({
+      initialDraft?.ingredients && initialDraft.ingredients.length > 0
+        ? initialDraft.ingredients.map((item, idx) => ({
             localId: `ing-init-${idx}`,
             name: item.name,
             amount: String(item.amount),
@@ -162,9 +194,9 @@ export function RecipeAuthorForm({
   );
 
   const [steps, setSteps] = React.useState<StepDraftRow[]>(() =>
-    initialRecipe && initialRecipe.instructions.length > 0
-      ? [...initialRecipe.instructions]
-          .sort((a, b) => a.stepNumber - b.stepNumber)
+    initialDraft?.instructions && initialDraft.instructions.length > 0
+      ? [...initialDraft.instructions]
+          .sort((a, b) => (a.stepNumber ?? 0) - (b.stepNumber ?? 0))
           .map((step, idx) => ({
             localId: `step-init-${idx}`,
             text: step.text,
@@ -173,11 +205,11 @@ export function RecipeAuthorForm({
   );
 
   const [macros, setMacros] = React.useState<Record<MacroKey, string>>(() =>
-    initialMacroStrings(initialRecipe?.nutritionPerServing),
+    initialMacroStrings(initialDraft?.nutritionPerServing),
   );
   const [nutritionSource, setNutritionSource] = React.useState<
     "usda" | "manual" | "estimated" | null
-  >(initialRecipe?.nutritionPerServing?.source ?? null);
+  >(initialDraft?.nutritionPerServing?.source ?? null);
 
   const [fieldErrors, setFieldErrors] = React.useState<Record<string, string>>(
     {},
@@ -194,53 +226,9 @@ export function RecipeAuthorForm({
   React.useEffect(() => {
     if (mode !== "create" || initialRecipe) return;
     try {
-      const raw = window.sessionStorage.getItem(COOKBOOK_IMPORT_DRAFT_STORAGE_KEY);
-      if (!raw) return;
-      const draft = JSON.parse(raw) as Partial<RecipeAuthorInput>;
       window.sessionStorage.removeItem(COOKBOOK_IMPORT_DRAFT_STORAGE_KEY);
-
-      if (draft.title) setTitle(draft.title);
-      if (draft.summary) setSummary(draft.summary);
-      if (Array.isArray(draft.cuisines)) {
-        setCuisinesInput(draft.cuisines.join(", "));
-      }
-      if (Array.isArray(draft.mealSlots)) setMealSlots(draft.mealSlots);
-      if (Array.isArray(draft.dietTags)) setDietTags(draft.dietTags);
-      if (typeof draft.servings === "number") {
-        setServingsInput(String(draft.servings));
-      }
-      if (draft.prepMinutes !== undefined && draft.prepMinutes !== null) {
-        setPrepMinutesInput(String(draft.prepMinutes));
-      }
-      if (draft.cookMinutes !== undefined && draft.cookMinutes !== null) {
-        setCookMinutesInput(String(draft.cookMinutes));
-      }
-      if (draft.imageUrl) setImageUrl(draft.imageUrl);
-      if (Array.isArray(draft.ingredients) && draft.ingredients.length > 0) {
-        setIngredients(
-          draft.ingredients.map((item, idx) => ({
-            localId: `ing-imp-${idx}`,
-            name: item.name,
-            amount: String(item.amount),
-            unit: item.unit,
-            usdaFdcId: item.usdaFdcId,
-          })),
-        );
-      }
-      if (Array.isArray(draft.instructions) && draft.instructions.length > 0) {
-        setSteps(
-          draft.instructions.map((step, idx) => ({
-            localId: `step-imp-${idx}`,
-            text: step.text,
-          })),
-        );
-      }
-      if (draft.nutritionPerServing) {
-        setMacros(initialMacroStrings(draft.nutritionPerServing));
-        setNutritionSource(draft.nutritionPerServing.source);
-      }
     } catch {
-      // Ignore malformed draft storage
+      // Ignore storage access errors
     }
   }, [initialRecipe, mode]);
 
@@ -497,6 +485,7 @@ export function RecipeAuthorForm({
       ...(mode === "create" && initialRecipe?.sourceRecipeId
         ? { sourceRecipeId: initialRecipe.sourceRecipeId }
         : {}),
+      ...(sourceUrl ? { sourceUrl } : {}),
       ingredients: ingredients.map((row) => ({
         name: row.name,
         amount: row.amount.trim() ? Number(row.amount) : Number.NaN,
@@ -557,7 +546,9 @@ export function RecipeAuthorForm({
 
     const res =
       mode === "create"
-        ? await createCustomRecipeRequest(dataToSave)
+        ? isImportedDraft
+          ? await saveImportedRecipeRequest(dataToSave)
+          : await createCustomRecipeRequest(dataToSave)
         : await updateCookbookRecipeRequest(initialRecipe!.id, dataToSave);
 
     setIsSubmitting(false);
