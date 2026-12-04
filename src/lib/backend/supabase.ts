@@ -62,6 +62,9 @@ import {
   MEAL_SLOTS,
   normalizeCatalogQuery,
   normalizeCatalogTag,
+  RANDOM_PICKS_COUNT,
+  resolveCatalogMode,
+  sampleRandomCatalogItems,
   tokenizeSearchQuery,
 } from "@/lib/recipes/catalog";
 import {
@@ -922,10 +925,11 @@ export function createSupabaseAppBackend(supabase: SupabaseClient): AppBackend {
       query?: CatalogQuery,
     ): Promise<BackendResult<CatalogPageResult>> {
       const normalized = normalizeCatalogQuery(query);
+      const mode = resolveCatalogMode(normalized);
 
       const { data: facetData, error: facetError } = await supabase
         .from("recipes")
-        .select("cuisines, meal_slots, diet_tags, intolerances")
+        .select("id, cuisines, meal_slots, diet_tags, intolerances")
         .eq("is_public", true);
 
       if (facetError) {
@@ -938,9 +942,70 @@ export function createSupabaseAppBackend(supabase: SupabaseClient): AppBackend {
         };
       }
 
-      const facets = extractFacetsFromRows(
-        (facetData ?? []) as RecipeFacetRow[],
-      );
+      const facetRows = (facetData ?? []) as Array<
+        RecipeFacetRow & { id: string }
+      >;
+      const facets = extractFacetsFromRows(facetRows);
+
+      if (mode === "random_picks") {
+        const totalCount = facetRows.length;
+        if (totalCount === 0) {
+          return {
+            ok: true,
+            data: {
+              mode: "random_picks",
+              items: [],
+              totalCount: 0,
+              page: 1,
+              pageSize: RANDOM_PICKS_COUNT,
+              totalPages: 0,
+              facets,
+            },
+          };
+        }
+
+        const pickedIds = sampleRandomCatalogItems(
+          facetRows.map((row) => row.id),
+          RANDOM_PICKS_COUNT,
+        );
+        const { data: pickedRows, error: pickedError } = await supabase
+          .from("recipes")
+          .select(RECIPE_SELECT_COLUMNS)
+          .eq("is_public", true)
+          .in("id", pickedIds);
+
+        if (pickedError) {
+          return {
+            ok: false,
+            error: {
+              code: "backend_error",
+              message:
+                pickedError.message || "Unable to query Catalog recipes.",
+            },
+          };
+        }
+
+        const rowById = new Map(
+          ((pickedRows ?? []) as RecipeRow[]).map((row) => [row.id, row]),
+        );
+        const orderedItems = pickedIds
+          .map((id) => rowById.get(id))
+          .filter((row): row is RecipeRow => Boolean(row))
+          .map(mapRecipeRow);
+
+        return {
+          ok: true,
+          data: {
+            mode: "random_picks",
+            items: orderedItems,
+            totalCount,
+            page: 1,
+            pageSize: RANDOM_PICKS_COUNT,
+            totalPages: 1,
+            facets,
+          },
+        };
+      }
 
       const cuisineByLower = new Map(
         facets.cuisines.map((item) => [item.toLowerCase(), item]),
@@ -953,6 +1018,7 @@ export function createSupabaseAppBackend(supabase: SupabaseClient): AppBackend {
         return {
           ok: true,
           data: {
+            mode: "search",
             items: [],
             totalCount: 0,
             page: 1,
@@ -1040,6 +1106,7 @@ export function createSupabaseAppBackend(supabase: SupabaseClient): AppBackend {
       return {
         ok: true,
         data: {
+          mode: "search",
           items: rows.map(mapRecipeRow),
           totalCount,
           page: effectivePage,
