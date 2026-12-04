@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { createInMemoryAppBackend } from "@/lib/backend/in-memory";
+import {
+  createInMemoryAppBackend,
+  createInMemoryStore,
+} from "@/lib/backend/in-memory";
 import type { Recipe } from "@/lib/domain/types";
 
 function makeRecipe(overrides: Partial<Recipe>): Recipe {
@@ -135,6 +138,7 @@ describe("AppBackend (in-memory adapter)", () => {
 
     const signUpResult = await backend.signUpWithEmail({
       displayName: "  Chef Ada  ",
+      username: "chef_ada",
       email: "Ada@Example.com",
       password: "password-123",
     });
@@ -158,6 +162,7 @@ describe("AppBackend (in-memory adapter)", () => {
 
     const duplicate = await backend.signUpWithEmail({
       displayName: "Imposter",
+      username: "imposter_chef",
       email: "ada@example.com",
       password: "different-password",
     });
@@ -176,6 +181,7 @@ describe("AppBackend (in-memory adapter)", () => {
 
     await backend.signUpWithEmail({
       displayName: "Chef Ada",
+      username: "chef_ada",
       email: "ada@example.com",
       password: "password-123",
     });
@@ -249,11 +255,13 @@ describe("AppBackend (in-memory adapter)", () => {
 
     const userAResult = await backendA.signUpWithEmail({
       displayName: "Chef Ada",
+      username: "chef_ada",
       email: "ada@example.com",
       password: "password-123",
     });
     const userBResult = await backendB.signUpWithEmail({
       displayName: "Chef Ben",
+      username: "chef_ben",
       email: "ben@example.com",
       password: "password-456",
     });
@@ -559,6 +567,7 @@ describe("AppBackend (in-memory adapter)", () => {
 
     await backendA.signUpWithEmail({
       displayName: "Chef Ada",
+      username: "chef_ada",
       email: "ada@example.com",
       password: "password-123",
     });
@@ -725,6 +734,7 @@ describe("AppBackend (in-memory adapter)", () => {
       savedCopy: 1,
       custom: 1,
       ai: 1,
+      imported: 0,
       favorites: 1,
     });
     expect(unified.data.items.map((r) => r.id)).not.toContain("bob-custom");
@@ -795,11 +805,13 @@ describe("AppBackend (in-memory adapter)", () => {
 
     await backendA.signUpWithEmail({
       displayName: "Chef Ada",
+      username: "chef_ada",
       email: "ada@example.com",
       password: "password-123",
     });
     await backendB.signUpWithEmail({
       displayName: "Chef Bob",
+      username: "chef_bob",
       email: "bob@example.com",
       password: "password-456",
     });
@@ -1047,5 +1059,151 @@ describe("AppBackend (in-memory adapter)", () => {
     if (!bobCopyAfterUnpublish.ok) return;
     expect(bobCopyAfterUnpublish.data.title).toBe("Ada Herb Focaccia");
     expect(bobCopyAfterUnpublish.data.authorName).toBe("Chef Ada");
+  });
+
+  it("hydrates variation drafts without persisting, validates sourceRecipeId on createCustomRecipe, and resolves adaptedFrom only for public originals", async () => {
+    const store = createInMemoryStore({
+      recipes: [
+        makeRecipe({
+          id: "pub-pasta",
+          ownerId: "user-ada",
+          source: "custom",
+          isPublic: true,
+          authorName: "Chef Ada",
+          title: "Lemon Garlic Pasta",
+          prepMinutes: 10,
+          cookMinutes: 18,
+          isFavorite: true,
+        }),
+        makeRecipe({
+          id: "ada-private",
+          ownerId: "user-ada",
+          source: "custom",
+          isPublic: false,
+          authorName: "Chef Ada",
+          title: "Ada Secret Broth",
+          prepMinutes: 15,
+          cookMinutes: 45,
+        }),
+      ],
+    });
+
+    const guest = createInMemoryAppBackend({ store, session: null });
+    const ada = createInMemoryAppBackend({
+      store,
+      session: {
+        user: {
+          id: "user-ada",
+          email: "ada@example.com",
+          displayName: "Chef Ada",
+          avatarUrl: null,
+          dietaryPreferences: [],
+        },
+      },
+    });
+    const bob = createInMemoryAppBackend({
+      store,
+      session: {
+        user: {
+          id: "user-bob",
+          email: "bob@example.com",
+          displayName: "Chef Bob",
+          avatarUrl: null,
+          dietaryPreferences: [],
+        },
+      },
+    });
+
+    // Guest cannot hydrate a variation draft
+    expect(await guest.getVariationDraft("pub-pasta")).toMatchObject({
+      ok: false,
+      error: { code: "unauthorized" },
+    });
+
+    // Bob cannot hydrate Ada's private recipe
+    expect(await bob.getVariationDraft("ada-private")).toMatchObject({
+      ok: false,
+      error: { code: "not_found" },
+    });
+
+    // Ada can hydrate her own private recipe
+    const adaOwnDraft = await ada.getVariationDraft("ada-private");
+    expect(adaOwnDraft.ok).toBe(true);
+    if (!adaOwnDraft.ok) return;
+    expect(adaOwnDraft.data.title).toBe("Ada Secret Broth (Variation)");
+    expect(adaOwnDraft.data.cookMinutes).toBe(45);
+    expect(adaOwnDraft.data.sourceRecipeId).toBe("ada-private");
+
+    // Bob hydrates public recipe without persisting any row in store
+    const initialCount = store.recipes.length;
+    const bobDraft = await bob.getVariationDraft("pub-pasta");
+    expect(bobDraft.ok).toBe(true);
+    if (!bobDraft.ok) return;
+    expect(bobDraft.data.title).toBe("Lemon Garlic Pasta (Variation)");
+    expect(bobDraft.data.source).toBe("custom");
+    expect(bobDraft.data.isPublic).toBe(false);
+    expect(bobDraft.data.isFavorite).toBe(false);
+    expect(bobDraft.data.sourceRecipeId).toBe("pub-pasta");
+    expect(bobDraft.data.prepMinutes).toBe(10);
+    expect(bobDraft.data.cookMinutes).toBe(18);
+    expect(store.recipes).toHaveLength(initialCount);
+
+    // Bob cannot create a custom recipe referencing Ada's private recipe or a missing ID
+    expect(
+      await bob.createCustomRecipe({
+        title: "Sneaky Variation",
+        servings: 2,
+        ingredients: [{ name: "Water", amount: 1, unit: "cup" }],
+        instructions: [{ text: "Boil" }],
+        sourceRecipeId: "ada-private",
+      }),
+    ).toMatchObject({ ok: false, error: { code: "not_found" } });
+
+    expect(
+      await bob.createCustomRecipe({
+        title: "Missing Source Variation",
+        servings: 2,
+        ingredients: [{ name: "Water", amount: 1, unit: "cup" }],
+        instructions: [{ text: "Boil" }],
+        sourceRecipeId: "does-not-exist",
+      }),
+    ).toMatchObject({ ok: false, error: { code: "not_found" } });
+
+    // Bob saves his variation of the public recipe
+    const created = await bob.createCustomRecipe({
+      title: bobDraft.data.title,
+      summary: bobDraft.data.summary,
+      servings: bobDraft.data.servings,
+      prepMinutes: bobDraft.data.prepMinutes,
+      cookMinutes: bobDraft.data.cookMinutes,
+      ingredients: bobDraft.data.ingredients,
+      instructions: bobDraft.data.instructions,
+      sourceRecipeId: bobDraft.data.sourceRecipeId,
+    });
+    expect(created.ok).toBe(true);
+    if (!created.ok) return;
+    expect(created.data.source).toBe("custom");
+    expect(created.data.isPublic).toBe(false);
+    expect(created.data.sourceRecipeId).toBe("pub-pasta");
+    expect(created.data.cookMinutes).toBe(18);
+
+    // Bob publishes his variation -> Catalog & Cookbook show adaptedFrom linking to original
+    const published = await bob.setRecipePublished(created.data.id, true);
+    expect(published.ok && published.data.isPublic).toBe(true);
+
+    const catalogVariation = await guest.getCatalogRecipeById(created.data.id);
+    expect(catalogVariation.ok).toBe(true);
+    if (!catalogVariation.ok) return;
+    expect(catalogVariation.data.adaptedFrom).toEqual({
+      id: "pub-pasta",
+      title: "Lemon Garlic Pasta",
+    });
+
+    // If Ada unpublishes the original, adaptedFrom disappears
+    await ada.setRecipePublished("pub-pasta", false);
+    const afterUnpublish = await guest.getCatalogRecipeById(created.data.id);
+    expect(afterUnpublish.ok).toBe(true);
+    if (!afterUnpublish.ok) return;
+    expect(afterUnpublish.data.adaptedFrom).toBeNull();
   });
 });

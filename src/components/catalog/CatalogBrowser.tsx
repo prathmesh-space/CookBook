@@ -9,6 +9,7 @@ import {
   Clock,
   Loader2,
   Search,
+  Shuffle,
   X,
 } from "lucide-react";
 import { RecipeCoverImage } from "@/components/recipes/RecipeCoverImage";
@@ -25,7 +26,6 @@ import { Label } from "@/components/ui/label";
 import { buildLoginRedirectUrl } from "@/lib/auth/routes";
 import type {
   CatalogPageResult,
-  CatalogQuery,
   MealSlot,
   Recipe,
 } from "@/lib/domain/types";
@@ -34,6 +34,7 @@ import {
   DEFAULT_CATALOG_PAGE_SIZE,
   formatCatalogTagLabel,
   MEAL_SLOT_LABELS,
+  type NormalizedCatalogQuery,
 } from "@/lib/recipes/catalog";
 import {
   getCatalogAttributionLabel,
@@ -47,7 +48,7 @@ import { cn } from "@/lib/utils";
 
 export interface CatalogBrowserProps {
   initialResult: CatalogPageResult;
-  initialQuery: Required<CatalogQuery>;
+  initialQuery: NormalizedCatalogQuery;
   isAuthenticated?: boolean;
   initialSavedMap?: Record<string, string>;
 }
@@ -115,7 +116,7 @@ export function CatalogBrowser({
   initialSavedMap = {},
 }: CatalogBrowserProps) {
   const [result, setResult] = React.useState<CatalogPageResult>(initialResult);
-  const [query, setQuery] = React.useState<Required<CatalogQuery>>(initialQuery);
+  const [query, setQuery] = React.useState<NormalizedCatalogQuery>(initialQuery);
   const [searchInput, setSearchInput] = React.useState(initialQuery.query);
   const [isLoading, setIsLoading] = React.useState(false);
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
@@ -138,7 +139,7 @@ export function CatalogBrowser({
   }, []);
 
   const fetchCatalog = React.useCallback(
-    async (nextQuery: Required<CatalogQuery>) => {
+    async (nextQuery: NormalizedCatalogQuery) => {
       if (debounceRef.current) {
         clearTimeout(debounceRef.current);
         debounceRef.current = null;
@@ -162,6 +163,7 @@ export function CatalogBrowser({
 
       try {
         const response = await fetch(apiUrl, {
+          cache: "no-store",
           signal: controller.signal,
         });
 
@@ -273,6 +275,18 @@ export function CatalogBrowser({
   function handleResetFilters() {
     lastSubmittedSearchRef.current = "";
     setSearchInput("");
+    void fetchCatalog({
+      query: "",
+      diets: [],
+      intolerances: [],
+      cuisines: [],
+      mealSlots: [],
+      page: 1,
+      pageSize: query.pageSize || DEFAULT_CATALOG_PAGE_SIZE,
+    });
+  }
+
+  function handleShufflePicks() {
     void fetchCatalog({
       query: "",
       diets: [],
@@ -433,19 +447,36 @@ export function CatalogBrowser({
         <p>
           {result.totalCount === 0
             ? "Showing 0 Recipes"
-            : `Showing ${startItem}\u2013${endItem} of ${result.totalCount} Recipes`}
+            : result.mode === "random_picks"
+              ? `Showing ${result.items.length} random picks of ${result.totalCount} Recipes`
+              : `Showing ${startItem}\u2013${endItem} of ${result.totalCount} Recipes`}
         </p>
 
-        {isLoading && (
-          <div
-            role="status"
-            aria-live="polite"
-            className="inline-flex items-center gap-2 font-medium text-foreground"
-          >
-            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-            <span>Loading Catalog recipes...</span>
-          </div>
-        )}
+        <div className="flex items-center gap-3">
+          {result.mode === "random_picks" && result.totalCount > 0 && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={isLoading}
+              onClick={handleShufflePicks}
+            >
+              <Shuffle className="h-4 w-4" aria-hidden="true" />
+              Shuffle Picks
+            </Button>
+          )}
+
+          {isLoading && (
+            <div
+              role="status"
+              aria-live="polite"
+              className="inline-flex items-center gap-2 font-medium text-foreground"
+            >
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+              <span>Loading Catalog recipes...</span>
+            </div>
+          )}
+        </div>
       </div>
 
       {errorMessage && (
@@ -648,7 +679,7 @@ export function CatalogBrowser({
         )}
       </div>
 
-      {result.totalPages > 1 && (
+      {result.mode === "search" && result.totalPages > 1 && (
         <nav
           aria-label="Catalog pagination"
           className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4"

@@ -117,7 +117,7 @@ export function AppShell({ session, children }: AppShellProps) {
 
   return (
     <div className="flex min-h-screen flex-col bg-background text-foreground">
-      <header className="sticky top-0 z-30 border-b border-border bg-background/95 backdrop-blur">
+      <header className="sticky top-0 z-30 border-b border-border bg-background/95 backdrop-blur print:hidden">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-2 px-4 sm:gap-4 sm:px-6">
           <Link
             href="/"
@@ -155,6 +155,15 @@ export function AppShell({ session, children }: AppShellProps) {
                     {session.user.displayName}
                   </Badge>
                 </Link>
+                {session.user.username && (
+                  <Link
+                    href={`/u/${session.user.username}`}
+                    onClick={closeMobileMenu}
+                    className="hidden sm:inline-flex rounded-sm px-1.5 py-1 text-xs font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    @{session.user.username}
+                  </Link>
+                )}
                 <Button
                   type="button"
                   variant="outline"

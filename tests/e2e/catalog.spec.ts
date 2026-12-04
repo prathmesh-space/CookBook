@@ -26,22 +26,51 @@ test.describe("Public Catalog discovery and Recipe detail view", () => {
     await expect(
       page.getByRole("heading", { level: 1, name: "Catalog" }),
     ).toBeVisible();
-    await expect(page.getByText(/Showing 1–6 of 15 Recipes/i)).toBeVisible();
-    await expect(page.getByText("Berry Overnight Oats")).toBeVisible();
+    await expect(
+      page.getByText(/Showing 6 random picks of 15 Recipes/i),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: /shuffle picks/i }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("navigation", { name: /catalog pagination/i }),
+    ).toBeHidden();
 
     const hasHorizontalOverflow = await page.evaluate(
       () => document.documentElement.scrollWidth > window.innerWidth,
     );
     expect(hasHorizontalOverflow).toBe(false);
 
-    // Pagination moves cleanly to page 2
+    // Shuffle Picks requests fresh random picks via /api/catalog without pagination
+    const shuffleResponsePromise = page.waitForResponse(
+      (resp) =>
+        resp.url().includes("/api/catalog") &&
+        resp.request().method() === "GET" &&
+        resp.status() === 200,
+    );
+    await page.getByRole("button", { name: /shuffle picks/i }).click();
+    const shuffleResponse = await shuffleResponsePromise;
+    const shuffleBody = await shuffleResponse.json();
+    expect(shuffleBody.mode).toBe("random_picks");
+    expect(shuffleBody.items).toHaveLength(6);
+    await expect(
+      page.getByText(/Showing 6 random picks of 15 Recipes/i),
+    ).toBeVisible();
+
+    // Filtering transitions from random picks to paginated search
+    await page.getByRole("checkbox", { name: /^dinner$/i }).click();
+    await expect(
+      page.getByRole("button", { name: /shuffle picks/i }),
+    ).toBeHidden();
+    await expect(page).toHaveURL(/\/catalog\?slot=dinner$/);
+    await expect(
+      page.getByRole("navigation", { name: /catalog pagination/i }),
+    ).toBeVisible();
+
     await page.getByRole("button", { name: /^next$/i }).click();
-    await expect(page).toHaveURL(/\/catalog\?page=2$/);
-    await expect(page.getByText(/Showing 7–12 of 15 Recipes/i)).toBeVisible();
-    await expect(page.getByText("Tuscan White Bean & Kale Soup")).toBeVisible();
+    await expect(page).toHaveURL(/\/catalog\?slot=dinner&page=2$/);
 
     // Combine keyword search with diet, intolerance exclusion, cuisine, and Meal Slot filters
-    await page.getByRole("checkbox", { name: /^dinner$/i }).click();
     await page.getByRole("checkbox", { name: /^vegan$/i }).click();
     await page.getByRole("checkbox", { name: /^dairy$/i }).click();
     await page.getByLabel(/^cuisine$/i).selectOption("Indian");
@@ -59,7 +88,7 @@ test.describe("Public Catalog discovery and Recipe detail view", () => {
       page.getByText("Spiced Red Lentil Coconut Dahl"),
     ).toBeVisible();
 
-    // Empty state + Reset filters restores Catalog
+    // Empty state + Reset filters restores 6 random picks
     await page.getByLabel(/search catalog/i).fill("nonexistent-xyz-dish");
     await page.getByRole("button", { name: /^search$/i }).click();
     await expect(
@@ -67,9 +96,17 @@ test.describe("Public Catalog discovery and Recipe detail view", () => {
     ).toBeVisible();
 
     await page.getByRole("button", { name: /reset filters/i }).click();
-    await expect(page.getByText("Berry Overnight Oats")).toBeVisible();
+    await expect(
+      page.getByText(/Showing 6 random picks of 15 Recipes/i),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: /shuffle picks/i }),
+    ).toBeVisible();
 
-    // Open Recipe detail view and verify cover photo, metadata, scaling, checkboxes, steps, and nutrition
+    // Search for Berry Overnight Oats and open Recipe detail view
+    await page.getByLabel(/search catalog/i).fill("Berry Overnight Oats");
+    await page.getByRole("button", { name: /^search$/i }).click();
+    await expect(page.getByText("Berry Overnight Oats")).toBeVisible();
     await page.getByRole("link", { name: "Berry Overnight Oats" }).click();
     await expect(page).toHaveURL(
       /\/catalog\/10000000-0000-4000-8000-000000000001$/,
@@ -86,7 +123,7 @@ test.describe("Public Catalog discovery and Recipe detail view", () => {
     );
     expect(imageLoaded).toBe(true);
 
-    await expect(page.getByText(/10 min prep/i)).toBeVisible();
+    await expect(page.getByText("Prep 10m")).toBeVisible();
     await expect(page.getByText("American", { exact: true })).toBeVisible();
     await expect(page.getByText("Breakfast", { exact: true })).toBeVisible();
     await expect(page.getByText(/290 kcal/i)).toBeVisible();
@@ -99,13 +136,68 @@ test.describe("Public Catalog discovery and Recipe detail view", () => {
     await page.getByRole("button", { name: /increase servings/i }).click();
     await expect(page.getByLabel(/^servings$/i)).toHaveValue("4");
     await expect(page.getByText(/2 cup rolled oats/i)).toBeVisible();
-    await expect(page.getByText(/1\.5 cup plain yogurt/i)).toBeVisible();
+    await expect(page.getByText(/1 1\/2 cup plain yogurt/i)).toBeVisible();
+    const detailStep1Chips = page.getByRole("group", {
+      name: /step 1 ingredients/i,
+    });
+    await expect(detailStep1Chips.getByText("2 cup · rolled oats")).toBeVisible();
+    await expect(
+      detailStep1Chips.getByText("1 1/2 cup · plain yogurt"),
+    ).toBeVisible();
+    await expect(page.getByRole("button", { name: /^print$/i })).toBeVisible();
+    await page.emulateMedia({ media: "print" });
+    await expect(page.getByRole("button", { name: /^print$/i })).toBeHidden();
+    await expect(page.getByText(/printing for 4 servings/i)).toBeVisible();
+    await page.emulateMedia({ media: "screen" });
 
     // Check an ingredient
     const oatsCheckbox = page.getByRole("checkbox", { name: /rolled oats/i });
     await oatsCheckbox.check();
     await expect(oatsCheckbox).toBeChecked();
     await expect(page.getByText(/1 of 5 checked/i)).toBeVisible();
+
+    // Launch Cooking Mode, verify shared ingredient state, detected step timer, and clean exit
+    await page.getByRole("button", { name: /start cooking/i }).click();
+    const cookingDialog = page.getByRole("dialog", {
+      name: /cooking mode: berry overnight oats/i,
+    });
+    await expect(cookingDialog).toBeVisible();
+    await expect(cookingDialog.getByText(/step 1 of 3/i)).toBeVisible();
+    await expect(
+      cookingDialog
+        .getByRole("group", { name: /step 1 ingredients/i })
+        .getByText("2 cup · rolled oats"),
+    ).toBeVisible();
+
+    await cookingDialog
+      .getByRole("button", { name: /ingredients \(1\/5\)/i })
+      .click();
+    await expect(
+      cookingDialog.getByRole("checkbox", { name: /rolled oats/i }),
+    ).toBeChecked();
+    await expect(
+      cookingDialog.getByText(/1 1\/2 cup plain yogurt/i),
+    ).toBeVisible();
+    await cookingDialog
+      .getByRole("button", { name: /close ingredients/i })
+      .click();
+
+    await cookingDialog.getByRole("button", { name: /^next$/i }).click();
+    await cookingDialog.getByRole("button", { name: /^next$/i }).click();
+    await expect(cookingDialog.getByText(/step 3 of 3/i)).toBeVisible();
+
+    await cookingDialog
+      .getByRole("button", { name: /start 6 hr timer/i })
+      .click();
+    await expect(cookingDialog.getByText("6:00:00")).toBeVisible();
+    await cookingDialog
+      .getByRole("button", { name: /dismiss timer/i })
+      .click();
+
+    await cookingDialog
+      .getByRole("button", { name: /finish cooking/i })
+      .click();
+    await expect(cookingDialog).toBeHidden();
 
     const detailOverflow = await page.evaluate(
       () => document.documentElement.scrollWidth > window.innerWidth,
@@ -137,7 +229,7 @@ test.describe("Public Catalog discovery and Recipe detail view", () => {
     await expect(page).toHaveURL(/\/$/);
     await expect(page.getByRole("link", { name: "Chef Catalog" })).toBeVisible();
 
-    await page.goto("/catalog");
+    await page.goto("/catalog?q=Mediterranean%20Chickpea%20Herb%20Bowl");
     await expect(page.getByRole("link", { name: "Chef Catalog" })).toBeVisible();
     await expect(
       page.getByText("Mediterranean Chickpea Herb Bowl"),

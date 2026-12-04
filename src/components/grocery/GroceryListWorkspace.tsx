@@ -37,7 +37,7 @@ import {
   normalizeDateRange,
   toLocalDateString,
 } from "@/lib/planner/meal-plan";
-import { formatScaledAmount } from "@/lib/recipes/scaling";
+import { formatCulinaryAmount } from "@/lib/recipes/scaling";
 import { cn } from "@/lib/utils";
 
 export interface GroceryListWorkspaceProps {
@@ -48,7 +48,10 @@ function formatGroceryItemLabel(item: GroceryItem): string {
   if (item.amount === null) {
     return item.unit ? `${item.unit} ${item.name}` : item.name;
   }
-  const amountText = [formatScaledAmount(item.amount), item.unit]
+  const amountText = [
+    formatCulinaryAmount(item.amount, item.unit),
+    item.unit,
+  ]
     .filter(Boolean)
     .join(" ");
   return amountText ? `${amountText} ${item.name}` : item.name;

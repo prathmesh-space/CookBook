@@ -69,7 +69,7 @@ describe("AuthForm", () => {
     expect(pushMock).not.toHaveBeenCalled();
   });
 
-  it("submits signup with display name and navigates softly via Next router without full reload", async () => {
+  it("submits signup with display name and username and navigates softly via Next router without full reload", async () => {
     const user = userEvent.setup();
     const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
       new Response(
@@ -79,6 +79,7 @@ describe("AuthForm", () => {
               id: "user-1",
               email: "ada@example.com",
               displayName: "Chef Ada",
+              username: "chef_ada",
               avatarUrl: null,
               dietaryPreferences: [],
             },
@@ -95,6 +96,7 @@ describe("AuthForm", () => {
     expect(loginLink).toHaveAttribute("href", "/login?next=%2Fcookbook");
 
     await user.type(screen.getByLabelText(/display name/i), "Chef Ada");
+    await user.type(screen.getByLabelText(/username/i), "chef_ada");
     await user.type(screen.getByLabelText(/email/i), "ada@example.com");
     await user.type(screen.getByLabelText(/password/i), "password-123");
     await user.click(screen.getByRole("button", { name: /create account/i }));
@@ -104,6 +106,12 @@ describe("AuthForm", () => {
         "/api/auth/signup",
         expect.objectContaining({
           method: "POST",
+          body: JSON.stringify({
+            displayName: "Chef Ada",
+            username: "chef_ada",
+            email: "ada@example.com",
+            password: "password-123",
+          }),
         }),
       );
       expect(pushMock).toHaveBeenCalledWith("/cookbook");

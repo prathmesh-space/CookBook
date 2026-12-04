@@ -48,7 +48,13 @@ export function createCookbookHandlers(
       );
     }
 
-    if (Object.hasOwn(body.data, "sourceRecipeId")) {
+    const isSaveCopyPayload =
+      Object.hasOwn(body.data, "sourceRecipeId") &&
+      !Object.hasOwn(body.data, "title") &&
+      !Object.hasOwn(body.data, "ingredients") &&
+      !Object.hasOwn(body.data, "instructions");
+
+    if (isSaveCopyPayload) {
       const parsedSave = parseWithValidation(
         saveRecipeRequestSchema,
         body.data,
@@ -76,11 +82,17 @@ export function createCookbookHandlers(
     }
 
     const requestedSource =
-      body.data.source === "ai" ? "ai" : "custom";
+      body.data.source === "ai"
+        ? "ai"
+        : body.data.source === "imported"
+          ? "imported"
+          : "custom";
     const created =
       requestedSource === "ai"
         ? await context.backend.createAiRecipe(parsedRecipe.data)
-        : await context.backend.createCustomRecipe(parsedRecipe.data);
+        : requestedSource === "imported"
+          ? await context.backend.createImportedRecipe(parsedRecipe.data)
+          : await context.backend.createCustomRecipe(parsedRecipe.data);
     if (!created.ok) {
       return jsonBackendError(created.error, context);
     }

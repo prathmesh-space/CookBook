@@ -30,6 +30,7 @@ import type {
   AiChefRequestInput,
 } from "@/lib/recipes/ai-chef";
 import { MEAL_SLOT_LABELS, MEAL_SLOTS } from "@/lib/recipes/catalog";
+import { formatRecipeTiming } from "@/lib/recipes/timing";
 import {
   requestAiChefRecommendation,
   saveAiRecipeRequest,
@@ -162,6 +163,7 @@ export function AiChefWorkspace({
       intolerances: draft.intolerances,
       servings: draft.servings,
       prepMinutes: draft.prepMinutes,
+      cookMinutes: draft.cookMinutes,
       imageUrl: draft.imageUrl,
       ingredients: draft.ingredients,
       instructions: draft.instructions,
@@ -456,12 +458,18 @@ export function AiChefWorkspace({
                   <Users className="h-4 w-4" />
                   {draft.servings} servings
                 </span>
-                {draft.prepMinutes !== null && (
-                  <span className="inline-flex items-center gap-1.5">
-                    <Clock className="h-4 w-4" />
-                    {draft.prepMinutes} min
-                  </span>
-                )}
+                {(() => {
+                  const timingLabel = formatRecipeTiming(
+                    draft.prepMinutes,
+                    draft.cookMinutes,
+                  );
+                  return timingLabel ? (
+                    <span className="inline-flex items-center gap-1.5">
+                      <Clock className="h-4 w-4" />
+                      {timingLabel}
+                    </span>
+                  ) : null;
+                })()}
                 {draft.nutritionPerServing && (
                   <span className="font-medium text-foreground">
                     {draft.nutritionPerServing.calories} kcal ·{" "}

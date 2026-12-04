@@ -27,11 +27,13 @@ describe("AppBackend Nutrition Goal persistence", () => {
 
     await adaBackend.signUpWithEmail({
       email: "ada-health@example.com",
+      username: "ada_health",
       password: "Password123!",
       displayName: "Chef Ada",
     });
     await bobBackend.signUpWithEmail({
       email: "bob-health@example.com",
+      username: "bob_health",
       password: "Password123!",
       displayName: "Chef Bob",
     });

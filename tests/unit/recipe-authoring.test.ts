@@ -17,7 +17,9 @@ describe("Recipe authoring validation and normalization", () => {
       intolerances: ["Gluten", "gluten"],
       servings: 4,
       prepMinutes: 25,
+      cookMinutes: 15,
       imageUrl: "/api/recipe-images/user-1/cover.png",
+      sourceUrl: null,
       ingredients: [
         { name: "  chickpeas  ", amount: 2, unit: " cups ", usdaFdcId: 173757 },
         { name: "olive oil", amount: 1.5, unit: "tbsp" },
@@ -48,7 +50,9 @@ describe("Recipe authoring validation and normalization", () => {
       intolerances: ["gluten"],
       servings: 4,
       prepMinutes: 25,
+      cookMinutes: 15,
       imageUrl: "/api/recipe-images/user-1/cover.png",
+      sourceUrl: null,
       ingredients: [
         { name: "chickpeas", amount: 2, unit: "cups", usdaFdcId: 173757 },
         { name: "olive oil", amount: 1.5, unit: "tbsp" },
@@ -78,6 +82,7 @@ describe("Recipe authoring validation and normalization", () => {
       intolerances: [],
       servings: 0,
       prepMinutes: -5,
+      cookMinutes: 1500,
       imageUrl: "javascript:alert(1)",
       ingredients: [{ name: "  ", amount: 0, unit: "cup" }],
       instructions: [{ stepNumber: 1, text: "   " }],
@@ -97,6 +102,7 @@ describe("Recipe authoring validation and normalization", () => {
     expect(draft.fieldErrors["title"]).toBeDefined();
     expect(draft.fieldErrors["servings"]).toBeDefined();
     expect(draft.fieldErrors["prepMinutes"]).toBeDefined();
+    expect(draft.fieldErrors["cookMinutes"]).toBeDefined();
     expect(draft.fieldErrors["imageUrl"]).toBeDefined();
     expect(draft.fieldErrors["ingredients.0.name"]).toBeDefined();
     expect(draft.fieldErrors["ingredients.0.amount"]).toBeDefined();

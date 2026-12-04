@@ -68,7 +68,7 @@ test.describe("Meal-Plan Grocery List", () => {
       page.getByRole("heading", { name: /^grocery list$/i }),
     ).toBeVisible();
 
-    await expect(page.getByText(/2\.5 cup rolled oats/i)).toBeVisible();
+    await expect(page.getByText(/2 1\/2 cup rolled oats/i)).toBeVisible();
 
     // Add manual pantry item
     await page.getByLabel(/item name/i).fill("Paper towels");
@@ -85,7 +85,7 @@ test.describe("Meal-Plan Grocery List", () => {
 
     // Clear checked items and delete individual manual item
     await page.getByRole("button", { name: /clear checked/i }).click();
-    await expect(page.getByText(/2\.5 cup rolled oats/i)).not.toBeVisible();
+    await expect(page.getByText(/2 1\/2 cup rolled oats/i)).not.toBeVisible();
 
     await page.getByRole("button", { name: /delete paper towels/i }).click();
     await expect(

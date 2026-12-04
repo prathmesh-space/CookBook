@@ -58,6 +58,8 @@ export function getRecipeSourceLabel(recipe: Recipe): string {
       return recipe.isPublic ? "Published Recipe" : "Custom Recipe";
     case "ai":
       return recipe.isPublic ? "Published Recipe" : "AI Chef Recipe";
+    case "imported":
+      return "Imported Recipe";
   }
 }
 
@@ -83,6 +85,7 @@ export const COOKBOOK_SOURCE_FILTERS: readonly CookbookSourceFilter[] = [
   "saved_copy",
   "custom",
   "ai",
+  "imported",
 ] as const;
 
 export const COOKBOOK_SOURCE_FILTER_LABELS: Record<CookbookSourceFilter, string> = {
@@ -90,6 +93,7 @@ export const COOKBOOK_SOURCE_FILTER_LABELS: Record<CookbookSourceFilter, string>
   saved_copy: "Saved",
   custom: "Custom",
   ai: "AI Chef",
+  imported: "Imported",
 };
 
 export function isCookbookSourceFilter(
@@ -136,6 +140,7 @@ export function computeCookbookCounts(
   let savedCopy = 0;
   let custom = 0;
   let ai = 0;
+  let imported = 0;
   let favorites = 0;
 
   for (const recipe of recipes) {
@@ -144,10 +149,11 @@ export function computeCookbookCounts(
     if (recipe.source === "saved_copy") savedCopy += 1;
     else if (recipe.source === "custom") custom += 1;
     else if (recipe.source === "ai") ai += 1;
+    else if (recipe.source === "imported") imported += 1;
     if (recipe.isFavorite) favorites += 1;
   }
 
-  return { all, savedCopy, custom, ai, favorites };
+  return { all, savedCopy, custom, ai, imported, favorites };
 }
 
 export function queryCookbookRecipes(

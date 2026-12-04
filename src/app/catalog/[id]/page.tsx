@@ -55,9 +55,22 @@ export default async function CatalogRecipeDetailPage({
     );
   }
 
-  const initialSavedRecipeId = session
-    ? ((await loadSavedCatalogMap(backend))[result.data.id] ?? null)
-    : null;
+  const isRecipeOwner = Boolean(
+    session &&
+      result.data.ownerId &&
+      result.data.ownerId === session.user.id,
+  );
+
+  const [initialSavedRecipeId, noteResult, logsResult, likesResult, commentsResult] =
+    await Promise.all([
+      session
+        ? loadSavedCatalogMap(backend).then((map) => map[result.data.id] ?? null)
+        : Promise.resolve(null),
+      session ? backend.getRecipeNote(result.data.id) : Promise.resolve(null),
+      session ? backend.listCookLogs(result.data.id) : Promise.resolve(null),
+      backend.getRecipeLikes(result.data.id),
+      backend.listRecipeComments(result.data.id),
+    ]);
 
   return (
     <RecipeDetailView
@@ -65,6 +78,13 @@ export default async function CatalogRecipeDetailPage({
       mode="catalog"
       isAuthenticated={Boolean(session)}
       initialSavedRecipeId={initialSavedRecipeId}
+      initialPrivateNote={noteResult?.ok ? noteResult.data : null}
+      initialCookLogs={logsResult?.ok ? logsResult.data : []}
+      initialLikesSummary={likesResult.ok ? likesResult.data : null}
+      initialComments={commentsResult.ok ? commentsResult.data : []}
+      currentUserId={session?.user.id ?? null}
+      currentUsername={session?.user.username ?? null}
+      isRecipeOwner={isRecipeOwner}
     />
   );
 }

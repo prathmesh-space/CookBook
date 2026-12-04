@@ -31,7 +31,7 @@ describe("RecipeDetailView", () => {
     const image = screen.getByRole("img", { name: "Berry Overnight Oats" });
     expect(image).toHaveAttribute("src", "/images/recipes/berry-overnight-oats.svg");
 
-    expect(screen.getByText(/10 min/i)).toBeInTheDocument();
+    expect(screen.getByText("Prep 10m")).toBeInTheDocument();
     expect(screen.getByText("American")).toBeInTheDocument();
     expect(screen.getByText("Breakfast")).toBeInTheDocument();
     expect(screen.getByText(/vegetarian/i)).toBeInTheDocument();
@@ -55,6 +55,18 @@ describe("RecipeDetailView", () => {
     expect(within(nutritionSection).getByText(/^10\s*g$/i)).toBeInTheDocument();
   });
 
+  it("displays Prep, Cook, and Total timing when cookMinutes is present", () => {
+    const timedRecipe = {
+      ...BASELINE_CATALOG_RECIPES[0],
+      prepMinutes: 15,
+      cookMinutes: 25,
+    };
+    render(<RecipeDetailView recipe={timedRecipe} />);
+    expect(
+      screen.getByText("Prep 15m · Cook 25m · Total 40m"),
+    ).toBeInTheDocument();
+  });
+
   it("scales ingredient quantities interactively without altering per-serving nutrition and lets cooks check off ingredients", async () => {
     const user = userEvent.setup();
     const oats = BASELINE_CATALOG_RECIPES[0]; // base servings: 2
@@ -68,7 +80,7 @@ describe("RecipeDetailView", () => {
 
     expect(screen.getByLabelText(/^servings$/i)).toHaveValue(4);
     expect(screen.getByText(/2 cup rolled oats/i)).toBeInTheDocument();
-    expect(screen.getByText(/1\.5 cup plain yogurt/i)).toBeInTheDocument();
+    expect(screen.getByText(/1 1\/2 cup plain yogurt/i)).toBeInTheDocument();
 
     // Per-serving nutrition remains 290 kcal
     const nutritionSection = screen.getByRole("region", {
@@ -348,5 +360,302 @@ describe("RecipeDetailView", () => {
     expect(
       screen.getByRole("link", { name: /view grocery list/i }),
     ).toHaveAttribute("href", "/grocery-list");
+  });
+
+  it("launches Cooking Mode with shared servings and checked ingredients, restores body overflow on exit, and disables Start Cooking when instructions are empty", async () => {
+    const user = userEvent.setup();
+    const oats = BASELINE_CATALOG_RECIPES[0];
+
+    const { unmount } = render(<RecipeDetailView recipe={oats} />);
+
+    await user.click(screen.getByRole("button", { name: /start cooking/i }));
+
+    const dialog = screen.getByRole("dialog", {
+      name: /cooking mode: berry overnight oats/i,
+    });
+    expect(dialog).toBeInTheDocument();
+    expect(document.body.style.overflow).toBe("hidden");
+
+    await user.click(
+      within(dialog).getByRole("button", { name: /ingredients \(0\/5\)/i }),
+    );
+    const drawer = within(dialog).getByRole("region", {
+      name: /recipe ingredients/i,
+    });
+    await user.click(
+      within(drawer).getByRole("button", { name: /increase servings/i }),
+    );
+    await user.click(
+      within(drawer).getByRole("checkbox", { name: /rolled oats/i }),
+    );
+
+    await user.click(within(dialog).getByRole("button", { name: /^exit$/i }));
+    expect(
+      screen.queryByRole("dialog", { name: /cooking mode/i }),
+    ).not.toBeInTheDocument();
+    expect(document.body.style.overflow).toBe("");
+    expect(screen.getByLabelText(/^servings$/i)).toHaveValue(3);
+    expect(screen.getByText(/1 of 5 checked/i)).toBeInTheDocument();
+
+    unmount();
+
+    render(<RecipeDetailView recipe={{ ...oats, instructions: [] }} />);
+    expect(
+      screen.getByRole("button", { name: /start cooking/i }),
+    ).toBeDisabled();
+  });
+
+  it("renders step-matched inline ingredient chips that update live when servings change", async () => {
+    const user = userEvent.setup();
+    const oats = BASELINE_CATALOG_RECIPES[0]; // base servings: 2
+
+    render(<RecipeDetailView recipe={oats} />);
+
+    const step1Chips = screen.getByRole("group", { name: /step 1 ingredients/i });
+    expect(within(step1Chips).getByText("1 cup · rolled oats")).toBeInTheDocument();
+    expect(within(step1Chips).getByText("3/4 cup · plain yogurt")).toBeInTheDocument();
+    expect(within(step1Chips).getByText("2 tbsp · chia seeds")).toBeInTheDocument();
+    expect(within(step1Chips).getByText("1 tbsp · maple syrup")).toBeInTheDocument();
+    expect(within(step1Chips).queryByText(/mixed berries/i)).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /increase servings/i }));
+
+    expect(within(step1Chips).getByText("1 1/2 cup · rolled oats")).toBeInTheDocument();
+    expect(within(step1Chips).getByText("1 1/8 cup · plain yogurt")).toBeInTheDocument();
+    expect(within(step1Chips).getByText("3 tbsp · chia seeds")).toBeInTheDocument();
+    expect(within(step1Chips).getByText("1 1/2 tbsp · maple syrup")).toBeInTheDocument();
+  });
+
+  it("triggers window.print() from Print button with print-hidden chrome and preserved active servings scale", async () => {
+    const user = userEvent.setup();
+    const printSpy = vi.fn();
+    Object.defineProperty(window, "print", {
+      value: printSpy,
+      configurable: true,
+      writable: true,
+    });
+
+    const oats = BASELINE_CATALOG_RECIPES[0];
+    render(<RecipeDetailView recipe={oats} />);
+
+    await user.click(screen.getByRole("button", { name: /increase servings/i }));
+    const printButton = screen.getByRole("button", { name: /^print$/i });
+    await user.click(printButton);
+
+    expect(printSpy).toHaveBeenCalledTimes(1);
+    expect(printButton.closest(".print\\:hidden")).not.toBeNull();
+    expect(
+      screen.getByRole("link", { name: /back to catalog/i }).closest(".print\\:hidden"),
+    ).not.toBeNull();
+    expect(screen.getByText(/printing for 3 servings/i)).toBeInTheDocument();
+  });
+
+  it("renders Duplicate as Variation link in Catalog and Cookbook modes and Adapted from link when adaptedFrom is set", () => {
+    const oats = BASELINE_CATALOG_RECIPES[0];
+
+    const { rerender } = render(
+      <RecipeDetailView recipe={oats} mode="catalog" isAuthenticated={true} />,
+    );
+    const catalogVarLink = screen.getByRole("link", {
+      name: /duplicate as variation/i,
+    });
+    expect(catalogVarLink).toHaveAttribute(
+      "href",
+      `/cookbook/new?variationOf=${oats.id}`,
+    );
+    expect(screen.queryByText(/adapted from/i)).not.toBeInTheDocument();
+
+    const variationRecipe = {
+      ...oats,
+      id: "variation-1",
+      ownerId: "user-1",
+      source: "custom" as const,
+      isPublic: true,
+      sourceRecipeId: oats.id,
+      adaptedFrom: { id: oats.id, title: oats.title },
+      title: `${oats.title} (Variation)`,
+    };
+
+    rerender(
+      <RecipeDetailView
+        recipe={variationRecipe}
+        mode="cookbook"
+        isAuthenticated={true}
+      />,
+    );
+
+    const cookbookVarLink = screen.getByRole("link", {
+      name: /duplicate as variation/i,
+    });
+    expect(cookbookVarLink).toHaveAttribute(
+      "href",
+      `/cookbook/new?variationOf=${variationRecipe.id}`,
+    );
+
+    expect(screen.getByText(/adapted from/i)).toBeInTheDocument();
+    const adaptedLink = screen.getByRole("link", { name: oats.title });
+    expect(adaptedLink).toHaveAttribute("href", `/catalog/${oats.id}`);
+  });
+
+  it("renders Private Kitchen Notes & Cook Log panel, saves private notes, and logs/edits/deletes cook history", async () => {
+    const user = userEvent.setup();
+    const oats = BASELINE_CATALOG_RECIPES[0];
+
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            note: {
+              userId: "user-1",
+              recipeId: oats.id,
+              note: "Use oat milk",
+              createdAt: "2026-12-01T10:00:00.000Z",
+              updatedAt: "2026-12-01T10:00:00.000Z",
+            },
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        ),
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            log: {
+              id: "log-2",
+              userId: "user-1",
+              recipeId: oats.id,
+              cookedAt: "2026-12-04T08:00:00.000Z",
+              note: "Added toasted pecans",
+              createdAt: "2026-12-04T08:00:00.000Z",
+              updatedAt: "2026-12-04T08:00:00.000Z",
+            },
+          }),
+          { status: 201, headers: { "content-type": "application/json" } },
+        ),
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            log: {
+              id: "log-2",
+              userId: "user-1",
+              recipeId: oats.id,
+              cookedAt: "2026-12-04T08:00:00.000Z",
+              note: "Added toasted walnuts",
+              createdAt: "2026-12-04T08:00:00.000Z",
+              updatedAt: "2026-12-04T08:05:00.000Z",
+            },
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        ),
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ deletedId: "log-1" }), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        }),
+      );
+
+    render(
+      <RecipeDetailView
+        recipe={oats}
+        mode="catalog"
+        isAuthenticated={true}
+        initialPrivateNote={null}
+        initialCookLogs={[
+          {
+            id: "log-1",
+            userId: "user-1",
+            recipeId: oats.id,
+            cookedAt: "2026-12-01T08:00:00.000Z",
+            note: "Initial batch",
+            createdAt: "2026-12-01T08:00:00.000Z",
+            updatedAt: "2026-12-01T08:00:00.000Z",
+          },
+        ]}
+      />,
+    );
+
+    const kitchenPanel = screen.getByRole("region", {
+      name: /private kitchen notes & cook log/i,
+    });
+    expect(within(kitchenPanel).getByText(/cooked 1 time/i)).toBeInTheDocument();
+    expect(within(kitchenPanel).getByText(/last cooked/i)).toBeInTheDocument();
+    expect(within(kitchenPanel).getByText("Initial batch")).toBeInTheDocument();
+
+    // Save private note
+    const noteInput = within(kitchenPanel).getByLabelText(/private note/i);
+    await user.type(noteInput, "Use oat milk");
+    await user.click(
+      within(kitchenPanel).getByRole("button", { name: /save note/i }),
+    );
+    await waitFor(() => {
+      expect(fetchSpy).toHaveBeenCalledWith(
+        `/api/recipes/${oats.id}/notes`,
+        expect.objectContaining({ method: "PUT" }),
+      );
+    });
+
+    // Log "Cooked It!"
+    const cookNoteInput = within(kitchenPanel).getByLabelText(/cook log note/i);
+    await user.type(cookNoteInput, "Added toasted pecans");
+    await user.click(
+      within(kitchenPanel).getByRole("button", { name: /cooked it!/i }),
+    );
+
+    await waitFor(() => {
+      expect(
+        within(kitchenPanel).getByText(/cooked 2 times/i),
+      ).toBeInTheDocument();
+    });
+    expect(
+      within(kitchenPanel).getByText("Added toasted pecans"),
+    ).toBeInTheDocument();
+
+    // Edit the new cook log entry
+    const historyList = within(kitchenPanel).getByRole("list", {
+      name: /cook history/i,
+    });
+    const items = within(historyList).getAllByRole("listitem");
+    await user.click(within(items[0]).getByRole("button", { name: /edit/i }));
+    const editInput = within(items[0]).getByLabelText(/edit cook log note/i);
+    await user.clear(editInput);
+    await user.type(editInput, "Added toasted walnuts");
+    await user.click(within(items[0]).getByRole("button", { name: /^save$/i }));
+
+    await waitFor(() => {
+      expect(
+        within(kitchenPanel).getByText("Added toasted walnuts"),
+      ).toBeInTheDocument();
+    });
+
+    // Delete the older cook log entry
+    const updatedItems = within(historyList).getAllByRole("listitem");
+    await user.click(
+      within(updatedItems[1]).getByRole("button", { name: /delete/i }),
+    );
+    await waitFor(() => {
+      expect(
+        within(kitchenPanel).getByText(/cooked 1 time/i),
+      ).toBeInTheDocument();
+    });
+    expect(
+      within(kitchenPanel).queryByText("Initial batch"),
+    ).not.toBeInTheDocument();
+  });
+
+  it("renders creator @username link to /u/[username] on public recipes when authorUsername is present", () => {
+    const publicRecipe = {
+      ...BASELINE_CATALOG_RECIPES[0],
+      source: "custom" as const,
+      isPublic: true,
+      authorName: "Chef Ada",
+      authorUsername: "chef_ada",
+    };
+
+    render(<RecipeDetailView recipe={publicRecipe} mode="catalog" />);
+
+    const authorLink = screen.getByRole("link", { name: "@chef_ada" });
+    expect(authorLink).toHaveAttribute("href", "/u/chef_ada");
   });
 });

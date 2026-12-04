@@ -25,11 +25,15 @@ export default async function CookbookRecipeDetailPage({
   searchParams,
 }: CookbookRecipeDetailPageProps) {
   const { id } = await params;
-  await requireServerSession(`/cookbook/${id}`);
-  const [result, resolvedSearchParams] = await Promise.all([
-    getAppBackend().getCookbookRecipeById(id),
-    searchParams ? searchParams : Promise.resolve({}),
-  ]);
+  const session = await requireServerSession(`/cookbook/${id}`);
+  const backend = getAppBackend();
+  const [result, resolvedSearchParams, noteResult, logsResult] =
+    await Promise.all([
+      backend.getCookbookRecipeById(id),
+      searchParams ? searchParams : Promise.resolve({}),
+      backend.getRecipeNote(id),
+      backend.listCookLogs(id),
+    ]);
   const noticeKey = readSingleSearchParam(resolvedSearchParams, "notice");
   const initialNotice =
     noticeKey && Object.hasOwn(NOTICE_MESSAGES, noticeKey)
@@ -66,6 +70,13 @@ export default async function CookbookRecipeDetailPage({
     );
   }
 
+  const [likesResult, commentsResult] = result.data.isPublic
+    ? await Promise.all([
+        backend.getRecipeLikes(id),
+        backend.listRecipeComments(id),
+      ])
+    : [null, null];
+
   return (
     <RecipeDetailView
       recipe={result.data}
@@ -74,6 +85,13 @@ export default async function CookbookRecipeDetailPage({
       backLabel="Back to Cookbook"
       isAuthenticated={true}
       initialNotice={initialNotice}
+      initialPrivateNote={noteResult.ok ? noteResult.data : null}
+      initialCookLogs={logsResult.ok ? logsResult.data : []}
+      initialLikesSummary={likesResult?.ok ? likesResult.data : null}
+      initialComments={commentsResult?.ok ? commentsResult.data : []}
+      currentUserId={session.user.id}
+      currentUsername={session.user.username ?? null}
+      isRecipeOwner={true}
     />
   );
 }

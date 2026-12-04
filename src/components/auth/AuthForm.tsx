@@ -39,6 +39,7 @@ export function AuthForm({
   const safeNext = sanitizeNextPath(nextPath, "/");
 
   const [displayName, setDisplayName] = React.useState("");
+  const [username, setUsername] = React.useState("");
   const [email, setEmail] = React.useState("");
   const [password, setPassword] = React.useState("");
   const [errorMessage, setErrorMessage] = React.useState<string | null>(
@@ -66,7 +67,7 @@ export function AuthForm({
     try {
       const endpoint = isSignup ? "/api/auth/signup" : "/api/auth/login";
       const payload = isSignup
-        ? { displayName, email, password }
+        ? { displayName, username, email, password }
         : { email, password };
 
       const response = await fetch(endpoint, {
@@ -188,34 +189,65 @@ export function AuthForm({
 
         <form onSubmit={handleSubmit} className="space-y-4" noValidate>
           {isSignup && (
-            <div className="space-y-1.5">
-              <Label htmlFor="auth-display-name">Display name</Label>
-              <Input
-                id="auth-display-name"
-                name="displayName"
-                type="text"
-                autoComplete="name"
-                placeholder="Chef Ada"
-                value={displayName}
-                onChange={(event) => setDisplayName(event.target.value)}
-                aria-invalid={Boolean(fieldErrors.displayName?.length)}
-                aria-describedby={
-                  fieldErrors.displayName?.length
-                    ? "auth-display-name-error"
-                    : undefined
-                }
-                required
-                disabled={busy}
-              />
-              {fieldErrors.displayName?.[0] && (
-                <p
-                  id="auth-display-name-error"
-                  className="text-xs text-red-700"
-                >
-                  {fieldErrors.displayName[0]}
-                </p>
-              )}
-            </div>
+            <>
+              <div className="space-y-1.5">
+                <Label htmlFor="auth-display-name">Display name</Label>
+                <Input
+                  id="auth-display-name"
+                  name="displayName"
+                  type="text"
+                  autoComplete="name"
+                  placeholder="Chef Ada"
+                  value={displayName}
+                  onChange={(event) => setDisplayName(event.target.value)}
+                  aria-invalid={Boolean(fieldErrors.displayName?.length)}
+                  aria-describedby={
+                    fieldErrors.displayName?.length
+                      ? "auth-display-name-error"
+                      : undefined
+                  }
+                  required
+                  disabled={busy}
+                />
+                {fieldErrors.displayName?.[0] && (
+                  <p
+                    id="auth-display-name-error"
+                    className="text-xs text-red-700"
+                  >
+                    {fieldErrors.displayName[0]}
+                  </p>
+                )}
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="auth-username">Username</Label>
+                <Input
+                  id="auth-username"
+                  name="username"
+                  type="text"
+                  autoComplete="username"
+                  placeholder="chef_ada"
+                  value={username}
+                  onChange={(event) => setUsername(event.target.value)}
+                  aria-invalid={Boolean(fieldErrors.username?.length)}
+                  aria-describedby={
+                    fieldErrors.username?.length
+                      ? "auth-username-error"
+                      : undefined
+                  }
+                  required
+                  disabled={busy}
+                />
+                {fieldErrors.username?.[0] && (
+                  <p
+                    id="auth-username-error"
+                    className="text-xs text-red-700"
+                  >
+                    {fieldErrors.username[0]}
+                  </p>
+                )}
+              </div>
+            </>
           )}
 
           <div className="space-y-1.5">

@@ -180,6 +180,7 @@ describe("Cookbook API Route Handlers", () => {
       savedCopy: 1,
       custom: 1,
       ai: 0,
+      imported: 0,
       favorites: 1,
     });
 
@@ -448,5 +449,56 @@ describe("Cookbook API Route Handlers", () => {
         )
       ).status,
     ).toBe(200);
+  });
+
+  it("creates custom variations with sourceRecipeId via POST /api/cookbook without conflating them with saved_copy", async () => {
+    const store = createInMemoryStore({ recipes: BASELINE_CATALOG_RECIPES });
+    const adaCtx = () => Promise.resolve(makeContextForUser(store, ada));
+    const adaCookbook = createCookbookHandlers(adaCtx);
+
+    const catalogId = BASELINE_CATALOG_RECIPES[0].id;
+    const variationRes = await adaCookbook.POST(
+      new Request("http://localhost/api/cookbook", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: `${BASELINE_CATALOG_RECIPES[0].title} (Variation)`,
+          summary: "Adapted with maple",
+          servings: 2,
+          prepMinutes: 10,
+          cookMinutes: 5,
+          ingredients: [{ name: "Oats", amount: 1, unit: "cup" }],
+          instructions: [{ stepNumber: 1, text: "Mix and chill." }],
+          sourceRecipeId: catalogId,
+        }),
+      }),
+    );
+
+    expect(variationRes.status).toBe(201);
+    const { recipe } = (await variationRes.json()) as { recipe: Recipe };
+    expect(recipe.source).toBe("custom");
+    expect(recipe.isPublic).toBe(false);
+    expect(recipe.sourceRecipeId).toBe(catalogId);
+    expect(recipe.cookMinutes).toBe(5);
+    expect(recipe.adaptedFrom).toEqual({
+      id: catalogId,
+      title: BASELINE_CATALOG_RECIPES[0].title,
+    });
+
+    // Rejects unknown sourceRecipeId with 404
+    const missingRes = await adaCookbook.POST(
+      new Request("http://localhost/api/cookbook", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: "Bad Variation",
+          servings: 2,
+          ingredients: [{ name: "Oats", amount: 1, unit: "cup" }],
+          instructions: [{ stepNumber: 1, text: "Mix." }],
+          sourceRecipeId: "missing-id",
+        }),
+      }),
+    );
+    expect(missingRes.status).toBe(404);
   });
 });

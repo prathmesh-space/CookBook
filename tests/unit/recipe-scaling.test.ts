@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { RecipeIngredient } from "@/lib/domain/types";
 import {
   clampServings,
+  formatCulinaryAmount,
   formatScaledAmount,
   scaleIngredients,
 } from "@/lib/recipes/scaling";
@@ -65,5 +66,30 @@ describe("Recipe serving scaling", () => {
     expect(clampServings(NaN)).toBe(1);
     expect(clampServings(3.6)).toBe(4);
     expect(clampServings(100)).toBe(24);
+  });
+});
+
+describe("Culinary fraction formatting", () => {
+  it("formats standard non-metric fractions and mixed numbers", () => {
+    expect(formatCulinaryAmount(0.25, "cup")).toBe("1/4");
+    expect(formatCulinaryAmount(0.33, "clove")).toBe("1/3");
+    expect(formatCulinaryAmount(0.5, "tsp")).toBe("1/2");
+    expect(formatCulinaryAmount(0.67, "cup")).toBe("2/3");
+    expect(formatCulinaryAmount(0.75, "cup")).toBe("3/4");
+    expect(formatCulinaryAmount(1.5, "cup")).toBe("1 1/2");
+    expect(formatCulinaryAmount(2.125, "tbsp")).toBe("2 1/8");
+    expect(formatCulinaryAmount(0.98, "cup")).toBe("1");
+    expect(formatCulinaryAmount(0.5, "")).toBe("1/2");
+  });
+
+  it("falls back to clean decimals for off-grid amounts and metric units", () => {
+    expect(formatCulinaryAmount(0.2, "tbsp")).toBe("0.2");
+    expect(formatCulinaryAmount(0.15, "tsp")).toBe("0.15");
+    expect(formatCulinaryAmount(1.5, "g")).toBe("1.5");
+    expect(formatCulinaryAmount(0.5, "kg")).toBe("0.5");
+    expect(formatCulinaryAmount(250.25, "ml")).toBe("250.25");
+    expect(formatCulinaryAmount(1.5, "L")).toBe("1.5");
+    expect(formatCulinaryAmount(0, "cup")).toBe("0");
+    expect(formatCulinaryAmount(NaN, "cup")).toBe("0");
   });
 });

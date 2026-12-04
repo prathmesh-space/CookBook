@@ -46,8 +46,10 @@ import {
   MEAL_SLOTS,
 } from "@/lib/recipes/catalog";
 import {
+  COOKBOOK_IMPORT_DRAFT_STORAGE_KEY,
   computeUsdaNutritionRequest,
   createCustomRecipeRequest,
+  saveImportedRecipeRequest,
   updateCookbookRecipeRequest,
   uploadRecipeImageRequest,
 } from "@/lib/recipes/cookbook-client";
@@ -111,40 +113,77 @@ function parseMacroFieldNumber(raw: string): number {
   return Number(trimmed);
 }
 
+type StoredImportDraft = Partial<RecipeAuthorInput> & {
+  source?: string;
+};
+
+function readImportDraft(
+  mode: "create" | "edit",
+  initialRecipe: Recipe | undefined,
+): StoredImportDraft | null {
+  if (mode !== "create" || initialRecipe || typeof window === "undefined") {
+    return null;
+  }
+  try {
+    const raw = window.sessionStorage.getItem(COOKBOOK_IMPORT_DRAFT_STORAGE_KEY);
+    if (!raw) return null;
+    return JSON.parse(raw) as StoredImportDraft;
+  } catch {
+    return null;
+  }
+}
+
 export function RecipeAuthorForm({
   mode,
   initialRecipe,
 }: RecipeAuthorFormProps) {
   const router = useRouter();
+  const [importDraft] = React.useState<StoredImportDraft | null>(() =>
+    readImportDraft(mode, initialRecipe),
+  );
+  const initialDraft = initialRecipe ?? importDraft;
+  const isImportedDraft =
+    mode === "create" &&
+    !initialRecipe &&
+    (importDraft?.source === "imported" || Boolean(importDraft?.sourceUrl));
+  const [sourceUrl] = React.useState<string | null>(
+    initialRecipe?.sourceUrl ?? importDraft?.sourceUrl ?? null,
+  );
 
-  const [title, setTitle] = React.useState(initialRecipe?.title ?? "");
-  const [summary, setSummary] = React.useState(initialRecipe?.summary ?? "");
+  const [title, setTitle] = React.useState(initialDraft?.title ?? "");
+  const [summary, setSummary] = React.useState(initialDraft?.summary ?? "");
   const [cuisinesInput, setCuisinesInput] = React.useState(
-    (initialRecipe?.cuisines ?? []).join(", "),
+    (initialDraft?.cuisines ?? []).join(", "),
   );
   const [mealSlots, setMealSlots] = React.useState<MealSlot[]>(
-    initialRecipe?.mealSlots ?? [],
+    initialDraft?.mealSlots ?? [],
   );
   const [dietTags, setDietTags] = React.useState<string[]>(
-    initialRecipe?.dietTags ?? [],
+    initialDraft?.dietTags ?? [],
   );
   const [servingsInput, setServingsInput] = React.useState(
-    String(initialRecipe?.servings ?? 2),
+    String(initialDraft?.servings ?? 2),
   );
   const [prepMinutesInput, setPrepMinutesInput] = React.useState(
-    initialRecipe?.prepMinutes !== null &&
-      initialRecipe?.prepMinutes !== undefined
-      ? String(initialRecipe.prepMinutes)
+    initialDraft?.prepMinutes !== null &&
+      initialDraft?.prepMinutes !== undefined
+      ? String(initialDraft.prepMinutes)
+      : "",
+  );
+  const [cookMinutesInput, setCookMinutesInput] = React.useState(
+    initialDraft?.cookMinutes !== null &&
+      initialDraft?.cookMinutes !== undefined
+      ? String(initialDraft.cookMinutes)
       : "",
   );
   const [imageUrl, setImageUrl] = React.useState<string | null>(
-    initialRecipe?.imageUrl ?? null,
+    initialDraft?.imageUrl ?? null,
   );
 
   const [ingredients, setIngredients] = React.useState<IngredientDraftRow[]>(
     () =>
-      initialRecipe && initialRecipe.ingredients.length > 0
-        ? initialRecipe.ingredients.map((item, idx) => ({
+      initialDraft?.ingredients && initialDraft.ingredients.length > 0
+        ? initialDraft.ingredients.map((item, idx) => ({
             localId: `ing-init-${idx}`,
             name: item.name,
             amount: String(item.amount),
@@ -155,9 +194,9 @@ export function RecipeAuthorForm({
   );
 
   const [steps, setSteps] = React.useState<StepDraftRow[]>(() =>
-    initialRecipe && initialRecipe.instructions.length > 0
-      ? [...initialRecipe.instructions]
-          .sort((a, b) => a.stepNumber - b.stepNumber)
+    initialDraft?.instructions && initialDraft.instructions.length > 0
+      ? [...initialDraft.instructions]
+          .sort((a, b) => (a.stepNumber ?? 0) - (b.stepNumber ?? 0))
           .map((step, idx) => ({
             localId: `step-init-${idx}`,
             text: step.text,
@@ -166,11 +205,11 @@ export function RecipeAuthorForm({
   );
 
   const [macros, setMacros] = React.useState<Record<MacroKey, string>>(() =>
-    initialMacroStrings(initialRecipe?.nutritionPerServing),
+    initialMacroStrings(initialDraft?.nutritionPerServing),
   );
   const [nutritionSource, setNutritionSource] = React.useState<
     "usda" | "manual" | "estimated" | null
-  >(initialRecipe?.nutritionPerServing?.source ?? null);
+  >(initialDraft?.nutritionPerServing?.source ?? null);
 
   const [fieldErrors, setFieldErrors] = React.useState<Record<string, string>>(
     {},
@@ -183,6 +222,15 @@ export function RecipeAuthorForm({
   const [usdaNeedsRefresh, setUsdaNeedsRefresh] = React.useState(false);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
   const { toasts, pushToast, dismissToast } = useToastQueue();
+
+  React.useEffect(() => {
+    if (mode !== "create" || initialRecipe) return;
+    try {
+      window.sessionStorage.removeItem(COOKBOOK_IMPORT_DRAFT_STORAGE_KEY);
+    } catch {
+      // Ignore storage access errors
+    }
+  }, [initialRecipe, mode]);
 
   const availableDietTags = React.useMemo(() => {
     const merged = new Set<string>(CANONICAL_DIET_TAGS);
@@ -417,6 +465,8 @@ export function RecipeAuthorForm({
 
     const prepTrimmed = prepMinutesInput.trim();
     const parsedPrep = prepTrimmed === "" ? null : Number(prepTrimmed);
+    const cookTrimmed = cookMinutesInput.trim();
+    const parsedCook = cookTrimmed === "" ? null : Number(cookTrimmed);
 
     const payload: RecipeAuthorInput = {
       title,
@@ -430,7 +480,12 @@ export function RecipeAuthorForm({
       intolerances: initialRecipe?.intolerances ?? [],
       servings: Number(servingsInput),
       prepMinutes: parsedPrep,
+      cookMinutes: parsedCook,
       imageUrl,
+      ...(mode === "create" && initialRecipe?.sourceRecipeId
+        ? { sourceRecipeId: initialRecipe.sourceRecipeId }
+        : {}),
+      ...(sourceUrl ? { sourceUrl } : {}),
       ingredients: ingredients.map((row) => ({
         name: row.name,
         amount: row.amount.trim() ? Number(row.amount) : Number.NaN,
@@ -491,7 +546,9 @@ export function RecipeAuthorForm({
 
     const res =
       mode === "create"
-        ? await createCustomRecipeRequest(dataToSave)
+        ? isImportedDraft
+          ? await saveImportedRecipeRequest(dataToSave)
+          : await createCustomRecipeRequest(dataToSave)
         : await updateCookbookRecipeRequest(initialRecipe!.id, dataToSave);
 
     setIsSubmitting(false);
@@ -541,7 +598,9 @@ export function RecipeAuthorForm({
   const currentPath =
     mode === "edit" && initialRecipe
       ? `/cookbook/${initialRecipe.id}/edit`
-      : "/cookbook/new";
+      : mode === "create" && initialRecipe?.sourceRecipeId
+        ? `/cookbook/new?variationOf=${encodeURIComponent(initialRecipe.sourceRecipeId)}`
+        : "/cookbook/new";
   const signInHref = buildLoginRedirectUrl(currentPath);
 
   const hasAnyMacroValue = MACRO_FIELDS.some(
@@ -689,6 +748,31 @@ export function RecipeAuthorForm({
                 {fieldErrors.prepMinutes && (
                   <p id="recipe-prep-error" className="text-xs text-red-700">
                     {fieldErrors.prepMinutes}
+                  </p>
+                )}
+              </div>
+
+              <div className="space-y-1.5 sm:col-span-1">
+                <Label htmlFor="recipe-cook-minutes">Cook time (minutes)</Label>
+                <Input
+                  id="recipe-cook-minutes"
+                  type="number"
+                  min={0}
+                  max={1440}
+                  placeholder="Optional"
+                  value={cookMinutesInput}
+                  onChange={(event) => {
+                    setCookMinutesInput(event.target.value);
+                    clearFieldError("cookMinutes");
+                  }}
+                  aria-invalid={Boolean(fieldErrors.cookMinutes)}
+                  aria-describedby={
+                    fieldErrors.cookMinutes ? "recipe-cook-error" : undefined
+                  }
+                />
+                {fieldErrors.cookMinutes && (
+                  <p id="recipe-cook-error" className="text-xs text-red-700">
+                    {fieldErrors.cookMinutes}
                   </p>
                 )}
               </div>

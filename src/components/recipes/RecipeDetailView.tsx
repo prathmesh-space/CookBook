@@ -8,17 +8,25 @@ import {
   Bookmark,
   BookmarkCheck,
   Clock,
+  Copy,
   Globe,
   Heart,
   Minus,
   Pencil,
+  Play,
   Plus,
+  Printer,
   RotateCcw,
   ShoppingBasket,
   Trash2,
   Users,
 } from "lucide-react";
+import { CookingModeOverlay } from "@/components/recipes/CookingModeOverlay";
+import { PrivateKitchenLogPanel } from "@/components/recipes/PrivateKitchenLogPanel";
+import { RecipeCommentsPanel } from "@/components/recipes/RecipeCommentsPanel";
 import { RecipeCoverImage } from "@/components/recipes/RecipeCoverImage";
+import { RecipeLikesButton } from "@/components/recipes/RecipeLikesButton";
+import { RecipeShareButton } from "@/components/recipes/RecipeShareButton";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
@@ -30,8 +38,15 @@ import {
   ToastRegion,
 } from "@/components/ui/toast";
 import { buildLoginRedirectUrl } from "@/lib/auth/routes";
-import type { Recipe } from "@/lib/domain/types";
+import type {
+  CookLog,
+  Recipe,
+  RecipeComment,
+  RecipeLikesSummary,
+  RecipeNote,
+} from "@/lib/domain/types";
 import { addRecipeToGroceryListRequest } from "@/lib/grocery/grocery-client";
+import { createCookLogRequest } from "@/lib/recipes/kitchen-log-client";
 import {
   formatCatalogTagLabel,
   MEAL_SLOT_LABELS,
@@ -53,10 +68,13 @@ import {
 } from "@/lib/recipes/cookbook-client";
 import {
   clampServings,
+  formatCulinaryAmount,
   MAX_SERVINGS,
   MIN_SERVINGS,
   scaleIngredients,
 } from "@/lib/recipes/scaling";
+import { formatRecipeTiming } from "@/lib/recipes/timing";
+import { matchStepIngredients } from "@/lib/recipes/step-ingredients";
 import { cn } from "@/lib/utils";
 
 export interface RecipeDetailViewProps {
@@ -67,6 +85,13 @@ export interface RecipeDetailViewProps {
   isAuthenticated?: boolean;
   initialSavedRecipeId?: string | null;
   initialNotice?: string | null;
+  initialPrivateNote?: RecipeNote | null;
+  initialCookLogs?: CookLog[];
+  initialLikesSummary?: RecipeLikesSummary | null;
+  initialComments?: RecipeComment[];
+  currentUserId?: string | null;
+  currentUsername?: string | null;
+  isRecipeOwner?: boolean;
 }
 
 export function RecipeDetailView({
@@ -77,6 +102,13 @@ export function RecipeDetailView({
   isAuthenticated = false,
   initialSavedRecipeId = null,
   initialNotice = null,
+  initialPrivateNote = null,
+  initialCookLogs = [],
+  initialLikesSummary = null,
+  initialComments = [],
+  currentUserId = null,
+  currentUsername = null,
+  isRecipeOwner = false,
 }: RecipeDetailViewProps) {
   const router = useRouter();
   const baseServings = clampServings(recipe.servings);
@@ -97,6 +129,11 @@ export function RecipeDetailView({
     recipe.authorName ?? null,
   );
   const [isMutating, setIsMutating] = React.useState(false);
+  const [isCookingMode, setIsCookingMode] = React.useState(false);
+  const [privateNote, setPrivateNote] = React.useState<RecipeNote | null>(
+    initialPrivateNote,
+  );
+  const [cookLogs, setCookLogs] = React.useState<CookLog[]>(initialCookLogs);
   const [feedback, setFeedback] = React.useState<RecipeFeedback | null>(null);
   const [toasts, setToasts] = React.useState<ToastNotification[]>(() =>
     initialNotice
@@ -148,6 +185,33 @@ export function RecipeDetailView({
     if (isAuthenticated) return true;
     setFeedback({ kind: "auth", message: actionMessage });
     return false;
+  }
+
+  function pushSuccessToast(message: string) {
+    setToasts((prev) => [
+      ...prev,
+      { id: createToastId(), kind: "success", message },
+    ]);
+  }
+
+  async function handleQuickCookedIt(): Promise<boolean> {
+    if (!requireSignedIn("Sign in to log cooking.")) {
+      setIsCookingMode(false);
+      return false;
+    }
+
+    const result = await createCookLogRequest(recipe.id);
+    if (!result.ok) {
+      setFeedback(feedbackFromFailure(result));
+      if (result.unauthorized) {
+        setIsCookingMode(false);
+      }
+      return false;
+    }
+
+    setCookLogs((prev) => [result.data.log, ...prev]);
+    pushSuccessToast("Logged to your Cook Log!");
+    return true;
   }
 
   async function handleToggleCatalogSave() {
@@ -220,6 +284,45 @@ export function RecipeDetailView({
     );
   }
 
+  async function handlePinToTop3() {
+    if (!requireSignedIn("Sign in to pin recipes to your Top 3 favorites.")) {
+      return;
+    }
+
+    setIsMutating(true);
+    setFeedback(null);
+    try {
+      const response = await fetch("/api/profile/top-recipes", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ recipeId: recipe.id }),
+      });
+      const body = (await response.json()) as {
+        error?: { message?: string };
+      };
+      if (!response.ok) {
+        setFeedback({
+          kind: "error",
+          message: body.error?.message || "Unable to pin recipe to Top 3.",
+        });
+        return;
+      }
+      setFeedback({
+        kind: "success",
+        message: `Pinned "${recipe.title}" to your Top 3 favorites.`,
+        actionHref: "/profile",
+        actionLabel: "Manage Top 3",
+      });
+    } catch {
+      setFeedback({
+        kind: "error",
+        message: "Unable to pin recipe to Top 3 right now.",
+      });
+    } finally {
+      setIsMutating(false);
+    }
+  }
+
   async function handleRemoveFromCookbook() {
     if (!requireSignedIn("Sign in to remove recipes from your Cookbook.")) {
       return;
@@ -261,7 +364,7 @@ export function RecipeDetailView({
 
   return (
     <article className="space-y-8">
-      <div>
+      <div className="print:hidden">
         <Link
           href={backHref}
           className={buttonVariants({ variant: "ghost", size: "sm" })}
@@ -302,11 +405,10 @@ export function RecipeDetailView({
           <dl className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-muted-foreground">
             <div className="flex items-center gap-1.5">
               <Clock className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <dt className="sr-only">Prep time</dt>
+              <dt className="sr-only">Recipe timing</dt>
               <dd>
-                {recipe.prepMinutes !== null
-                  ? `${recipe.prepMinutes} min prep`
-                  : "Prep time not listed"}
+                {formatRecipeTiming(recipe.prepMinutes, recipe.cookMinutes) ??
+                  "Time not listed"}
               </dd>
             </div>
             <div className="flex items-center gap-1.5">
@@ -317,14 +419,41 @@ export function RecipeDetailView({
                 {baseServings === 1 ? "serving" : "servings"}
               </dd>
             </div>
-            {(authorName || isPublic || mode === "catalog") && (
+            {(authorName ||
+              (recipe.authorUsername && (isPublic || mode === "catalog")) ||
+              isPublic ||
+              mode === "catalog") && (
               <div>
                 <dt className="sr-only">Author</dt>
+                <dd className="flex flex-wrap items-center gap-1.5">
+                  <span>
+                    {getCatalogAttributionLabel({
+                      source: recipe.source,
+                      authorName,
+                    })}
+                  </span>
+                  {recipe.authorUsername && (isPublic || mode === "catalog") && (
+                    <Link
+                      href={`/u/${recipe.authorUsername}`}
+                      className="font-medium text-primary underline underline-offset-4 hover:text-primary/80"
+                    >
+                      @{recipe.authorUsername}
+                    </Link>
+                  )}
+                </dd>
+              </div>
+            )}
+            {recipe.adaptedFrom && (
+              <div>
+                <dt className="sr-only">Source attribution</dt>
                 <dd>
-                  {getCatalogAttributionLabel({
-                    source: recipe.source,
-                    authorName,
-                  })}
+                  Adapted from{" "}
+                  <Link
+                    href={`/catalog/${recipe.adaptedFrom.id}`}
+                    className="font-medium text-foreground underline underline-offset-4 hover:text-primary"
+                  >
+                    {recipe.adaptedFrom.title}
+                  </Link>
                 </dd>
               </div>
             )}
@@ -360,7 +489,7 @@ export function RecipeDetailView({
               </div>
             )}
 
-          <div className="flex flex-wrap items-center gap-2 pt-2">
+          <div className="flex flex-wrap items-center gap-2 pt-2 print:hidden">
             {mode === "catalog" ? (
               <>
                 <Button
@@ -388,6 +517,16 @@ export function RecipeDetailView({
                   >
                     View in Cookbook
                   </Link>
+                )}
+                {isPublic && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={isMutating}
+                    onClick={() => void handlePinToTop3()}
+                  >
+                    Pin to Top 3
+                  </Button>
                 )}
               </>
             ) : (
@@ -449,6 +588,13 @@ export function RecipeDetailView({
                 </Button>
               </>
             )}
+            <Link
+              href={`/cookbook/new?variationOf=${encodeURIComponent(recipe.id)}`}
+              className={buttonVariants({ variant: "outline" })}
+            >
+              <Copy className="h-4 w-4" aria-hidden="true" />
+              Duplicate as Variation
+            </Link>
             <Button
               type="button"
               variant="outline"
@@ -458,12 +604,52 @@ export function RecipeDetailView({
               <ShoppingBasket className="h-4 w-4" aria-hidden="true" />
               Add to Grocery List
             </Button>
+            <Button
+              type="button"
+              disabled={sortedInstructions.length === 0}
+              onClick={() => setIsCookingMode(true)}
+            >
+              <Play className="h-4 w-4" aria-hidden="true" />
+              Start Cooking
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => window.print()}
+            >
+              <Printer className="h-4 w-4" aria-hidden="true" />
+              Print
+            </Button>
+            <RecipeShareButton
+              recipe={{ ...recipe, isPublic }}
+              onPublished={(updated) => {
+                setIsPublic(Boolean(updated.isPublic));
+                if (updated.authorName) {
+                  setAuthorName(updated.authorName);
+                }
+                pushSuccessToast("Published to Feed and copied link!");
+              }}
+              onNotify={pushSuccessToast}
+              onError={(message) => setFeedback({ kind: "error", message })}
+            />
+            {isPublic && (
+              <RecipeLikesButton
+                recipeId={recipe.id}
+                initialLikeCount={initialLikesSummary?.likeCount ?? 0}
+                initialLikedByMe={initialLikesSummary?.likedByMe ?? false}
+                initialLikedBy={initialLikesSummary?.likedBy}
+                isAuthenticated={isAuthenticated}
+                onAuthRequired={(message) =>
+                  setFeedback({ kind: "auth", message })
+                }
+              />
+            )}
           </div>
 
           {feedback && feedback.kind !== "success" && (
             <div
               role="alert"
-              className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-muted/60 px-3 py-2 text-sm text-foreground"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-muted/60 px-3 py-2 text-sm text-foreground print:hidden"
             >
               <span>{feedback.message}</span>
               {feedback.kind === "auth" && (
@@ -480,7 +666,7 @@ export function RecipeDetailView({
           {feedback && feedback.kind === "success" && (
             <div
               role="status"
-              className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm text-emerald-900"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm text-emerald-900 print:hidden"
             >
               <span>{feedback.message}</span>
               {feedback.actionHref && feedback.actionLabel && (
@@ -504,12 +690,17 @@ export function RecipeDetailView({
                 <h2 className="text-lg font-semibold leading-tight tracking-tight">
                   Ingredients
                 </h2>
-                <span className="text-xs text-muted-foreground">
+                <span className="text-xs text-muted-foreground print:hidden">
                   {checkedCount} of {scaledIngredients.length} checked
                 </span>
               </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-muted/40 p-3">
+              <p className="hidden text-sm font-medium text-muted-foreground print:block">
+                Printing for {targetServings}{" "}
+                {targetServings === 1 ? "serving" : "servings"}
+              </p>
+
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-muted/40 p-3 print:hidden">
                 <Label
                   htmlFor="recipe-servings-input"
                   className="text-sm font-medium"
@@ -579,7 +770,10 @@ export function RecipeDetailView({
                   {scaledIngredients.map((ingredient, index) => {
                     const checked = checkedIndices.has(index);
                     const amountText = [
-                      ingredient.formattedAmount,
+                      formatCulinaryAmount(
+                        ingredient.scaledAmount,
+                        ingredient.unit,
+                      ),
                       ingredient.unit,
                     ]
                       .filter(Boolean)
@@ -600,7 +794,7 @@ export function RecipeDetailView({
                             type="checkbox"
                             checked={checked}
                             onChange={() => toggleIngredient(index)}
-                            className="mt-0.5 h-4 w-4 rounded border-border accent-primary"
+                            className="mt-0.5 h-4 w-4 rounded border-border accent-primary print:hidden"
                           />
                           <span>{labelText}</span>
                         </label>
@@ -615,6 +809,7 @@ export function RecipeDetailView({
                   type="button"
                   variant="ghost"
                   size="sm"
+                  className="print:hidden"
                   onClick={() => setCheckedIndices(new Set())}
                 >
                   Clear checked items
@@ -698,30 +893,93 @@ export function RecipeDetailView({
                 aria-label="Cooking instructions"
                 className="space-y-4"
               >
-                {sortedInstructions.map((step, index) => (
-                  <li
-                    key={`${step.stepNumber}-${index}`}
-                    className="flex gap-3 rounded-lg border border-border bg-background p-4"
-                  >
-                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">
-                      {step.stepNumber}
-                    </span>
-                    <p className="pt-0.5 text-sm leading-relaxed text-foreground">
-                      {step.text}
-                    </p>
-                  </li>
-                ))}
+                {sortedInstructions.map((step, index) => {
+                  const stepIngredients = matchStepIngredients(
+                    step.text,
+                    scaledIngredients,
+                  );
+
+                  return (
+                    <li
+                      key={`${step.stepNumber}-${index}`}
+                      className="flex gap-3 rounded-lg border border-border bg-background p-4 break-inside-avoid"
+                    >
+                      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">
+                        {step.stepNumber}
+                      </span>
+                      <div className="min-w-0 flex-1 space-y-2.5 pt-0.5">
+                        <p className="text-sm leading-relaxed text-foreground">
+                          {step.text}
+                        </p>
+                        {stepIngredients.length > 0 && (
+                          <div
+                            role="group"
+                            aria-label={`Step ${step.stepNumber} ingredients`}
+                            className="flex flex-wrap gap-1.5"
+                          >
+                            {stepIngredients.map((item) => (
+                              <span
+                                key={`${item.index}-${item.name}`}
+                                className="inline-flex items-center rounded-full border border-border bg-muted/60 px-2.5 py-0.5 text-xs font-medium text-foreground"
+                              >
+                                {item.displayLabel}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    </li>
+                  );
+                })}
               </ol>
             )}
           </CardContent>
         </Card>
       </div>
-      <ToastRegion
-        toasts={toasts}
-        onDismiss={(id) =>
-          setToasts((prev) => prev.filter((item) => item.id !== id))
-        }
+      <PrivateKitchenLogPanel
+        recipeId={recipe.id}
+        isAuthenticated={isAuthenticated}
+        signInHref={signInHref}
+        privateNote={privateNote}
+        onPrivateNoteChange={setPrivateNote}
+        cookLogs={cookLogs}
+        onCookLogsChange={setCookLogs}
+        onAuthError={(message) => setFeedback({ kind: "auth", message })}
+        onSuccessToast={pushSuccessToast}
       />
+      {isPublic && (
+        <RecipeCommentsPanel
+          recipeId={recipe.id}
+          initialComments={initialComments}
+          isAuthenticated={isAuthenticated}
+          currentUserId={currentUserId}
+          currentUsername={currentUsername}
+          isRecipeOwner={isRecipeOwner}
+          signInHref={signInHref}
+        />
+      )}
+      <div className="print:hidden">
+        <ToastRegion
+          toasts={toasts}
+          onDismiss={(id) =>
+            setToasts((prev) => prev.filter((item) => item.id !== id))
+          }
+        />
+      </div>
+      {isCookingMode && sortedInstructions.length > 0 && (
+        <CookingModeOverlay
+          recipeTitle={recipe.title}
+          instructions={sortedInstructions}
+          scaledIngredients={scaledIngredients}
+          targetServings={targetServings}
+          onChangeServings={setTargetServings}
+          checkedIndices={checkedIndices}
+          onToggleIngredient={toggleIngredient}
+          onClearChecked={() => setCheckedIndices(new Set())}
+          onCookedIt={isAuthenticated ? handleQuickCookedIt : undefined}
+          onClose={() => setIsCookingMode(false)}
+        />
+      )}
     </article>
   );
 }
