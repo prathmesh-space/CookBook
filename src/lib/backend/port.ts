@@ -70,6 +70,7 @@ export interface AppBackend {
     query?: CookbookQuery,
   ): Promise<BackendResult<CookbookResult>>;
   getCookbookRecipeById(recipeId: string): Promise<BackendResult<Recipe>>;
+  getVariationDraft(sourceRecipeId: string): Promise<BackendResult<Recipe>>;
   saveRecipeToCookbook(sourceRecipeId: string): Promise<BackendResult<Recipe>>;
   createCustomRecipe(input: RecipeAuthorInput): Promise<BackendResult<Recipe>>;
   createAiRecipe(input: RecipeAuthorInput): Promise<BackendResult<Recipe>>;

@@ -48,7 +48,13 @@ export function createCookbookHandlers(
       );
     }
 
-    if (Object.hasOwn(body.data, "sourceRecipeId")) {
+    const isSaveCopyPayload =
+      Object.hasOwn(body.data, "sourceRecipeId") &&
+      !Object.hasOwn(body.data, "title") &&
+      !Object.hasOwn(body.data, "ingredients") &&
+      !Object.hasOwn(body.data, "instructions");
+
+    if (isSaveCopyPayload) {
       const parsedSave = parseWithValidation(
         saveRecipeRequestSchema,
         body.data,

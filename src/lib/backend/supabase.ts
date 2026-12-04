@@ -64,6 +64,7 @@ import {
 } from "@/lib/recipes/kitchen-log";
 import { parseNutritionGoalInput } from "@/lib/health/nutrition-goals";
 import {
+  buildVariationDraftRecipe,
   parseRecipeAuthorInput,
   validateRecipeImageUpload,
   type ValidatedRecipeAuthorInput,
@@ -638,6 +639,28 @@ export function createSupabaseAppBackend(supabase: SupabaseClient): AppBackend {
     };
   }
 
+  async function attachAdaptedFrom(recipe: Recipe): Promise<Recipe> {
+    if (recipe.source !== "custom" || !recipe.sourceRecipeId) {
+      return recipe;
+    }
+
+    const { data, error } = await supabase
+      .from("recipes")
+      .select("id, title")
+      .eq("id", recipe.sourceRecipeId)
+      .eq("is_public", true)
+      .maybeSingle<{ id: string; title: string }>();
+
+    if (error || !data) {
+      return { ...recipe, adaptedFrom: null };
+    }
+
+    return {
+      ...recipe,
+      adaptedFrom: { id: data.id, title: data.title },
+    };
+  }
+
   async function createOwnedRecipe(
     input: RecipeAuthorInput,
     source: "custom" | "ai",
@@ -650,6 +673,44 @@ export function createSupabaseAppBackend(supabase: SupabaseClient): AppBackend {
     const parsed = parseRecipeAuthorInput(input);
     if (!parsed.ok) return parsed;
 
+    let resolvedSourceRecipeId: string | null = null;
+    if (source === "custom" && parsed.data.sourceRecipeId) {
+      if (!UUID_PATTERN.test(parsed.data.sourceRecipeId)) {
+        return {
+          ok: false,
+          error: { code: "not_found", message: "Source recipe not found." },
+        };
+      }
+
+      const { data: sourceRow, error: sourceError } = await supabase
+        .from("recipes")
+        .select("id, is_public, owner_id")
+        .eq("id", parsed.data.sourceRecipeId)
+        .maybeSingle<{ id: string; is_public: boolean; owner_id: string | null }>();
+
+      if (sourceError) {
+        return {
+          ok: false,
+          error: {
+            code: "backend_error",
+            message: sourceError.message || "Unable to verify source recipe.",
+          },
+        };
+      }
+
+      if (
+        !sourceRow ||
+        (!sourceRow.is_public && sourceRow.owner_id !== auth.data.id)
+      ) {
+        return {
+          ok: false,
+          error: { code: "not_found", message: "Source recipe not found." },
+        };
+      }
+
+      resolvedSourceRecipeId = sourceRow.id;
+    }
+
     const profileResult = await ensureProfileForUser(supabase, auth.data);
     const authorName = profileResult.ok
       ? profileResult.data.displayName
@@ -661,7 +722,7 @@ export function createSupabaseAppBackend(supabase: SupabaseClient): AppBackend {
         owner_id: auth.data.id,
         source,
         is_public: false,
-        source_recipe_id: null,
+        source_recipe_id: resolvedSourceRecipeId,
         author_name: authorName,
         is_favorite: false,
         ...mapAuthorInputToRowColumns(parsed.data),
@@ -683,7 +744,7 @@ export function createSupabaseAppBackend(supabase: SupabaseClient): AppBackend {
       };
     }
 
-    return { ok: true, data: mapRecipeRow(inserted) };
+    return { ok: true, data: await attachAdaptedFrom(mapRecipeRow(inserted)) };
   }
 
   return {
@@ -1504,7 +1565,7 @@ export function createSupabaseAppBackend(supabase: SupabaseClient): AppBackend {
 
       return {
         ok: true,
-        data: mapRecipeRow(data),
+        data: await attachAdaptedFrom(mapRecipeRow(data)),
       };
     },
 
@@ -1581,7 +1642,55 @@ export function createSupabaseAppBackend(supabase: SupabaseClient): AppBackend {
 
       return {
         ok: true,
-        data: mapRecipeRow(data),
+        data: await attachAdaptedFrom(mapRecipeRow(data)),
+      };
+    },
+
+    async getVariationDraft(
+      sourceRecipeId: string,
+    ): Promise<BackendResult<Recipe>> {
+      const auth = await requireAuthenticatedUser("create a recipe variation");
+      if (!auth.ok) return auth;
+
+      const trimmedId = sourceRecipeId.trim();
+      if (!UUID_PATTERN.test(trimmedId)) {
+        return {
+          ok: false,
+          error: { code: "not_found", message: "Recipe not found." },
+        };
+      }
+
+      const { data, error } = await supabase
+        .from("recipes")
+        .select(RECIPE_SELECT_COLUMNS)
+        .eq("id", trimmedId)
+        .maybeSingle<RecipeRow>();
+
+      if (error) {
+        return {
+          ok: false,
+          error: {
+            code: "backend_error",
+            message: error.message || "Unable to load source recipe.",
+          },
+        };
+      }
+
+      if (!data || (!data.is_public && data.owner_id !== auth.data.id)) {
+        return {
+          ok: false,
+          error: { code: "not_found", message: "Recipe not found." },
+        };
+      }
+
+      const authorName = resolveDisplayNameFromUser(auth.data);
+      return {
+        ok: true,
+        data: buildVariationDraftRecipe(
+          mapRecipeRow(data),
+          auth.data.id,
+          authorName,
+        ),
       };
     },
 

@@ -262,4 +262,58 @@ describe("RecipeAuthorForm", () => {
       );
     });
   });
+
+  it("prefills variation draft in create mode and includes sourceRecipeId on POST /api/cookbook", async () => {
+    const user = userEvent.setup();
+    const original = BASELINE_CATALOG_RECIPES[0];
+    const variationDraft: Recipe = {
+      ...original,
+      id: "",
+      ownerId: "user-1",
+      source: "custom",
+      isPublic: false,
+      sourceRecipeId: original.id,
+      title: `${original.title} (Variation)`,
+      cookMinutes: 15,
+      isFavorite: false,
+    };
+
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            recipe: {
+              ...variationDraft,
+              id: "variation-created-1",
+            },
+          }),
+          { status: 201, headers: { "content-type": "application/json" } },
+        ),
+      );
+
+    render(<RecipeAuthorForm mode="create" initialRecipe={variationDraft} />);
+
+    expect(screen.getByLabelText(/^title$/i)).toHaveValue(
+      `${original.title} (Variation)`,
+    );
+    expect(screen.getByLabelText(/cook time \(minutes\)/i)).toHaveValue(15);
+
+    await user.click(screen.getByRole("button", { name: /save recipe/i }));
+
+    await waitFor(() => {
+      expect(pushMock).toHaveBeenCalledWith(
+        "/cookbook/variation-created-1?notice=created",
+      );
+    });
+
+    const postCall = fetchSpy.mock.calls.find(
+      ([u, opts]) =>
+        String(u).endsWith("/api/cookbook") && opts?.method === "POST",
+    );
+    expect(postCall).toBeDefined();
+    const sentBody = JSON.parse(String(postCall![1]?.body));
+    expect(sentBody.sourceRecipeId).toBe(original.id);
+    expect(sentBody.cookMinutes).toBe(15);
+  });
 });
