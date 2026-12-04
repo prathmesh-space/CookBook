@@ -216,6 +216,10 @@ function createFakeSupabaseClient(initial: {
         predicates.push((row) => row[col] === val);
         return builder;
       },
+      in(col: keyof RecipeRow, vals: unknown[]) {
+        predicates.push((row) => vals.includes(row[col]));
+        return builder;
+      },
       contains(col: keyof RecipeRow, vals: string[]) {
         predicates.push((row) => {
           const arr = Array.isArray(row[col]) ? (row[col] as string[]) : [];
@@ -1180,6 +1184,15 @@ describe("SupabaseAppBackend", () => {
     });
     const backend = createSupabaseAppBackend(client);
 
+    const defaultPicks = await backend.queryCatalogRecipes();
+    expect(defaultPicks.ok).toBe(true);
+    if (!defaultPicks.ok) return;
+    expect(defaultPicks.data.mode).toBe("random_picks");
+    expect(defaultPicks.data.totalCount).toBe(2);
+    expect(defaultPicks.data.totalPages).toBe(1);
+    expect(defaultPicks.data.items).toHaveLength(2);
+    expect(defaultPicks.data.items.every((r) => r.isPublic)).toBe(true);
+
     const queried = await backend.queryCatalogRecipes({
       query: "beans",
       diets: ["vegan", "gluten-free"],
@@ -1191,6 +1204,7 @@ describe("SupabaseAppBackend", () => {
     });
     expect(queried.ok).toBe(true);
     if (!queried.ok) return;
+    expect(queried.data.mode).toBe("search");
     expect(queried.data.items.map((r) => r.id)).toEqual([publicSoup.id]);
     expect(queried.data.totalCount).toBe(1);
 

@@ -22,7 +22,7 @@ export default async function HomePage() {
   const backend = getAppBackend();
   const [session, catalogResult] = await Promise.all([
     getServerSession(),
-    backend.queryCatalogRecipes({ page: 1, pageSize: 3 }),
+    backend.queryCatalogRecipes({ mode: "search", page: 1, pageSize: 3 }),
   ]);
   const previewRecipes = catalogResult.ok
     ? redactPublicCatalogPage(catalogResult.data).items

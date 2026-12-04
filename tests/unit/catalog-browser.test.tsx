@@ -23,37 +23,111 @@ describe("CatalogBrowser", () => {
     window.history.replaceState(null, "", "/");
   });
 
-  it("renders initial Catalog cards, filter controls, and pagination", () => {
-    const initialResult = queryCatalogRecipes(BASELINE_CATALOG_RECIPES, {
-      page: 1,
-      pageSize: 6,
-    });
+  it("renders 6 random picks with Shuffle Picks button, total-count banner, and no pagination by default, and shuffles on click", async () => {
+    const user = userEvent.setup();
+    const initialResult = queryCatalogRecipes(BASELINE_CATALOG_RECIPES);
+    const shuffledItems = [...BASELINE_CATALOG_RECIPES]
+      .reverse()
+      .slice(0, 6);
+    const shuffledResult = {
+      ...initialResult,
+      items: shuffledItems,
+    };
+
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(JSON.stringify(shuffledResult), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      }),
+    );
 
     render(
       <CatalogBrowser
         initialResult={initialResult}
-        initialQuery={normalizeCatalogQuery({ page: 1, pageSize: 6 })}
+        initialQuery={normalizeCatalogQuery({})}
       />,
     );
 
     expect(
       screen.getByRole("heading", { level: 1, name: "Catalog" }),
     ).toBeInTheDocument();
-    expect(screen.getByText(/Showing 1–6 of 15 Recipes/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/Showing 6 random picks of 15 Recipes/i),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /shuffle picks/i }),
+    ).toBeEnabled();
+    expect(
+      screen.queryByRole("navigation", { name: /catalog pagination/i }),
+    ).not.toBeInTheDocument();
 
-    const oatsLink = screen.getByRole("link", {
-      name: "Berry Overnight Oats",
+    const firstPick = initialResult.items[0];
+    expect(
+      screen.getByRole("link", { name: firstPick.title }),
+    ).toHaveAttribute("href", `/catalog/${firstPick.id}`);
+
+    await user.click(screen.getByRole("button", { name: /shuffle picks/i }));
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole("link", { name: shuffledItems[0].title }),
+      ).toBeInTheDocument();
     });
-    expect(oatsLink).toHaveAttribute(
-      "href",
-      `/catalog/${BASELINE_CATALOG_RECIPES[0].id}`,
+    expect(String(fetchSpy.mock.calls[0]?.[0] ?? "")).toBe("/api/catalog");
+  });
+
+  it("transitions from random_picks to paginated search on filter input and back on Clear filters", async () => {
+    const user = userEvent.setup();
+    const initialResult = queryCatalogRecipes(BASELINE_CATALOG_RECIPES);
+
+    vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+      const url = new URL(String(input), "http://localhost");
+      const parsedQuery = parseCatalogSearchParams(url.searchParams);
+      const result = queryCatalogRecipes(BASELINE_CATALOG_RECIPES, parsedQuery);
+      return Promise.resolve(
+        new Response(JSON.stringify(result), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        }),
+      );
+    });
+
+    render(
+      <CatalogBrowser
+        initialResult={initialResult}
+        initialQuery={normalizeCatalogQuery({})}
+      />,
     );
 
     expect(
+      screen.getByRole("button", { name: /shuffle picks/i }),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole("checkbox", { name: /^dinner$/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/Showing 1–6 of \d+ Recipes/i)).toBeInTheDocument();
+    });
+    expect(
+      screen.queryByRole("button", { name: /shuffle picks/i }),
+    ).not.toBeInTheDocument();
+    expect(
       screen.getByRole("navigation", { name: /catalog pagination/i }),
     ).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /next/i })).toBeEnabled();
-    expect(screen.getByRole("button", { name: /previous/i })).toBeDisabled();
+
+    await user.click(screen.getByRole("button", { name: /clear filters/i }));
+
+    await waitFor(() => {
+      expect(
+        screen.getByText(/Showing 6 random picks of 15 Recipes/i),
+      ).toBeInTheDocument();
+    });
+    expect(
+      screen.getByRole("button", { name: /shuffle picks/i }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("navigation", { name: /catalog pagination/i }),
+    ).not.toBeInTheDocument();
   });
 
   it("shows loading state while querying combined filters and renders matching results and pagination", async () => {
@@ -136,6 +210,7 @@ describe("CatalogBrowser", () => {
   it("navigates across pages via pagination controls", async () => {
     const user = userEvent.setup();
     const initialResult = queryCatalogRecipes(BASELINE_CATALOG_RECIPES, {
+      mode: "search",
       page: 1,
       pageSize: 6,
     });
@@ -172,6 +247,7 @@ describe("CatalogBrowser", () => {
   it("renders a clear empty state with Reset filters and handles API errors gracefully", async () => {
     const user = userEvent.setup();
     const initialResult = queryCatalogRecipes(BASELINE_CATALOG_RECIPES, {
+      mode: "search",
       page: 1,
       pageSize: 6,
     });
@@ -234,6 +310,7 @@ describe("CatalogBrowser", () => {
   it("prompts guests to sign in when clicking Save and lets signed-in users save and unsave with feedback", async () => {
     const user = userEvent.setup();
     const initialResult = queryCatalogRecipes(BASELINE_CATALOG_RECIPES, {
+      mode: "search",
       page: 1,
       pageSize: 6,
     });

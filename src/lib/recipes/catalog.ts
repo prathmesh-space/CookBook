@@ -2,12 +2,18 @@ import type {
   CatalogFacets,
   CatalogPageResult,
   CatalogQuery,
+  CatalogResultMode,
   MealSlot,
   Recipe,
 } from "@/lib/domain/types";
 
 export const DEFAULT_CATALOG_PAGE_SIZE = 6;
+export const RANDOM_PICKS_COUNT = 6;
 export const MAX_CATALOG_PAGE_SIZE = 24;
+
+export type NormalizedCatalogQuery = Omit<Required<CatalogQuery>, "mode"> & {
+  mode?: CatalogResultMode;
+};
 
 export const MEAL_SLOTS: readonly MealSlot[] = [
   "breakfast",
@@ -67,7 +73,9 @@ export function tokenizeSearchQuery(query: string | undefined): string[] {
     .filter(Boolean);
 }
 
-export function normalizeCatalogQuery(query: CatalogQuery = {}): Required<CatalogQuery> {
+export function normalizeCatalogQuery(
+  query: CatalogQuery = {},
+): NormalizedCatalogQuery {
   const diets = Array.from(
     new Set((query.diets ?? []).map(normalizeCatalogTag).filter(Boolean)),
   );
@@ -94,6 +102,11 @@ export function normalizeCatalogQuery(query: CatalogQuery = {}): Required<Catalo
     ? Math.min(MAX_CATALOG_PAGE_SIZE, Math.max(1, Math.floor(rawSize)))
     : DEFAULT_CATALOG_PAGE_SIZE;
 
+  const mode =
+    query.mode === "random_picks" || query.mode === "search"
+      ? query.mode
+      : undefined;
+
   return {
     query: query.query?.trim() ?? "",
     diets,
@@ -102,7 +115,42 @@ export function normalizeCatalogQuery(query: CatalogQuery = {}): Required<Catalo
     mealSlots,
     page,
     pageSize,
+    ...(mode ? { mode } : {}),
   };
+}
+
+export function isCatalogQueryEmpty(query: CatalogQuery = {}): boolean {
+  const normalized = normalizeCatalogQuery(query);
+  return (
+    normalized.query === "" &&
+    normalized.diets.length === 0 &&
+    normalized.intolerances.length === 0 &&
+    normalized.cuisines.length === 0 &&
+    normalized.mealSlots.length === 0
+  );
+}
+
+export function resolveCatalogMode(query: CatalogQuery = {}): CatalogResultMode {
+  const normalized = normalizeCatalogQuery(query);
+  if (normalized.mode === "search") {
+    return "search";
+  }
+  if (isCatalogQueryEmpty(normalized) && normalized.page <= 1) {
+    return "random_picks";
+  }
+  return "search";
+}
+
+export function sampleRandomCatalogItems<T>(
+  items: readonly T[],
+  count: number = RANDOM_PICKS_COUNT,
+): T[] {
+  const copy = [...items];
+  for (let i = copy.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy.slice(0, Math.max(0, count));
 }
 
 export function isMealSlot(value: string): value is MealSlot {
@@ -247,6 +295,20 @@ export function queryCatalogRecipes(
   const normalized = normalizeCatalogQuery(query);
   const publicRecipes = recipes.filter((recipe) => recipe.isPublic);
   const facets = extractCatalogFacets(publicRecipes);
+  const mode = resolveCatalogMode(normalized);
+
+  if (mode === "random_picks") {
+    return {
+      mode: "random_picks",
+      items: sampleRandomCatalogItems(publicRecipes, RANDOM_PICKS_COUNT),
+      totalCount: publicRecipes.length,
+      page: 1,
+      pageSize: RANDOM_PICKS_COUNT,
+      totalPages: publicRecipes.length === 0 ? 0 : 1,
+      facets,
+    };
+  }
+
   const filtered = filterCatalogRecipes(publicRecipes, normalized);
   const paged = paginateCatalogItems(
     filtered,
@@ -255,6 +317,7 @@ export function queryCatalogRecipes(
   );
 
   return {
+    mode: "search",
     items: paged.items,
     totalCount: paged.totalCount,
     page: paged.page,
@@ -298,10 +361,13 @@ export function readSingleSearchParam(
 
 export function parseCatalogSearchParams(
   input: SearchParamsInput,
-): Required<CatalogQuery> {
+): NormalizedCatalogQuery {
   const rawQuery = readSingleSearchParam(input, "q");
   const rawPage = Number.parseInt(readSingleSearchParam(input, "page") ?? "", 10);
   const rawSize = Number.parseInt(readSingleSearchParam(input, "pageSize") ?? "", 10);
+  const rawMode = readSingleSearchParam(input, "mode");
+  const mode: CatalogResultMode | undefined =
+    rawMode === "random_picks" || rawMode === "search" ? rawMode : undefined;
 
   const diets = readParamValues(input, "diet");
   const intolerances = readParamValues(input, "exclude");
@@ -318,6 +384,7 @@ export function parseCatalogSearchParams(
     mealSlots,
     page: Number.isFinite(rawPage) ? rawPage : 1,
     pageSize: Number.isFinite(rawSize) ? rawSize : DEFAULT_CATALOG_PAGE_SIZE,
+    mode,
   });
 }
 
