@@ -96,6 +96,7 @@ interface RecipeRow {
   prep_minutes: number | null;
   cook_minutes: number | null;
   image_url: string | null;
+  source_url: string | null;
   ingredients: RecipeIngredient[] | null;
   instructions: RecipeInstruction[] | null;
   nutrition_per_serving: NutritionPerServing | null;
@@ -147,7 +148,7 @@ interface RecipeFacetRow {
 }
 
 const RECIPE_SELECT_COLUMNS =
-  "id, owner_id, source, is_public, source_recipe_id, author_name, title, summary, cuisines, meal_slots, diet_tags, intolerances, servings, prep_minutes, cook_minutes, image_url, ingredients, instructions, nutrition_per_serving, is_favorite, created_at, updated_at";
+  "id, owner_id, source, is_public, source_recipe_id, author_name, title, summary, cuisines, meal_slots, diet_tags, intolerances, servings, prep_minutes, cook_minutes, image_url, source_url, ingredients, instructions, nutrition_per_serving, is_favorite, created_at, updated_at";
 
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -173,6 +174,7 @@ function mapAuthorInputToRowColumns(data: ValidatedRecipeAuthorInput) {
     prep_minutes: data.prepMinutes,
     cook_minutes: data.cookMinutes,
     image_url: data.imageUrl,
+    source_url: data.sourceUrl,
     ingredients: data.ingredients.map((item) => ({ ...item })),
     instructions: data.instructions.map((step) => ({ ...step })),
     nutrition_per_serving: data.nutritionPerServing
@@ -205,6 +207,7 @@ function mapRecipeRow(row: RecipeRow): Recipe {
     prepMinutes: row.prep_minutes,
     cookMinutes: row.cook_minutes ?? null,
     imageUrl: row.image_url,
+    sourceUrl: row.source_url ?? null,
     ingredients: Array.isArray(row.ingredients)
       ? row.ingredients.map((item) => ({ ...item }))
       : [],
@@ -558,10 +561,14 @@ export function createSupabaseAppBackend(supabase: SupabaseClient): AppBackend {
 
   async function createOwnedRecipe(
     input: RecipeAuthorInput,
-    source: "custom" | "ai",
+    source: "custom" | "ai" | "imported",
   ): Promise<BackendResult<Recipe>> {
     const auth = await requireAuthenticatedUser(
-      source === "ai" ? "save AI recipes" : "create custom recipes",
+      source === "ai"
+        ? "save AI recipes"
+        : source === "imported"
+          ? "import recipes"
+          : "create custom recipes",
     );
     if (!auth.ok) return auth;
 
@@ -1380,6 +1387,12 @@ export function createSupabaseAppBackend(supabase: SupabaseClient): AppBackend {
       input: RecipeAuthorInput,
     ): Promise<BackendResult<Recipe>> {
       return createOwnedRecipe(input, "ai");
+    },
+
+    async createImportedRecipe(
+      input: RecipeAuthorInput,
+    ): Promise<BackendResult<Recipe>> {
+      return createOwnedRecipe(input, "imported");
     },
 
     async updateCookbookRecipe(

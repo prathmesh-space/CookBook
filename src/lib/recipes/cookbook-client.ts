@@ -266,6 +266,76 @@ export function requestAiChefRecommendation(
   );
 }
 
+export const COOKBOOK_IMPORT_DRAFT_STORAGE_KEY = "cookbook_import_draft";
+
+export type ImportRecipeInput =
+  | { mode: "url"; url: string }
+  | { mode: "text"; text: string; sourceUrl?: string | null };
+
+export interface ImportRecipeResponsePayload {
+  draft: RecipeAuthorInput & { sourceUrl?: string | null };
+  extractionMethod: "json_ld" | "llm";
+  nutritionMeta: {
+    resolvedIngredients: Array<{ index: number; fdcId: number; description: string }>;
+    unresolvedIngredients: string[];
+  };
+}
+
+export type ImportRecipeApiResult =
+  | { ok: true; data: ImportRecipeResponsePayload }
+  | {
+      ok: false;
+      unauthorized: boolean;
+      code?: string;
+      message: string;
+    };
+
+export async function importRecipeRequest(
+  input: ImportRecipeInput,
+): Promise<ImportRecipeApiResult> {
+  try {
+    const response = await fetch("/api/cookbook/import", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(input),
+    });
+    const body = (await response.json()) as ImportRecipeResponsePayload & {
+      error?: { code?: string; message?: string };
+    };
+
+    if (!response.ok) {
+      return {
+        ok: false,
+        unauthorized: response.status === 401,
+        code: body.error?.code,
+        message: body.error?.message || "Unable to import recipe right now.",
+      };
+    }
+
+    return { ok: true, data: body };
+  } catch {
+    return {
+      ok: false,
+      unauthorized: false,
+      message: "Unable to import recipe right now.",
+    };
+  }
+}
+
+export function saveImportedRecipeRequest(
+  input: RecipeAuthorInput,
+): Promise<RecipeApiResult<{ recipe: Recipe }>> {
+  return readRecipeApiJson<{ recipe: Recipe }>(
+    "/api/cookbook",
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...input, source: "imported" }),
+    },
+    "Unable to save Imported Recipe to your Cookbook right now.",
+  );
+}
+
 export function saveAiRecipeRequest(
   input: RecipeAuthorInput,
 ): Promise<RecipeApiResult<{ recipe: Recipe }>> {

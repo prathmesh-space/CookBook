@@ -68,6 +68,8 @@ function getSourceCount(
       return counts.custom;
     case "ai":
       return counts.ai;
+    case "imported":
+      return counts.imported;
   }
 }
 
@@ -276,6 +278,12 @@ export function CookbookBrowser({
           >
             <Plus className="h-4 w-4" aria-hidden="true" />
             New Recipe
+          </Link>
+          <Link
+            href="/cookbook/import"
+            className={buttonVariants({ variant: "outline", size: "sm" })}
+          >
+            Import Recipe
           </Link>
           <Link
             href="/catalog"

@@ -46,6 +46,7 @@ import {
   MEAL_SLOTS,
 } from "@/lib/recipes/catalog";
 import {
+  COOKBOOK_IMPORT_DRAFT_STORAGE_KEY,
   computeUsdaNutritionRequest,
   createCustomRecipeRequest,
   updateCookbookRecipeRequest,
@@ -189,6 +190,59 @@ export function RecipeAuthorForm({
   const [usdaNeedsRefresh, setUsdaNeedsRefresh] = React.useState(false);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
   const { toasts, pushToast, dismissToast } = useToastQueue();
+
+  React.useEffect(() => {
+    if (mode !== "create" || initialRecipe) return;
+    try {
+      const raw = window.sessionStorage.getItem(COOKBOOK_IMPORT_DRAFT_STORAGE_KEY);
+      if (!raw) return;
+      const draft = JSON.parse(raw) as Partial<RecipeAuthorInput>;
+      window.sessionStorage.removeItem(COOKBOOK_IMPORT_DRAFT_STORAGE_KEY);
+
+      if (draft.title) setTitle(draft.title);
+      if (draft.summary) setSummary(draft.summary);
+      if (Array.isArray(draft.cuisines)) {
+        setCuisinesInput(draft.cuisines.join(", "));
+      }
+      if (Array.isArray(draft.mealSlots)) setMealSlots(draft.mealSlots);
+      if (Array.isArray(draft.dietTags)) setDietTags(draft.dietTags);
+      if (typeof draft.servings === "number") {
+        setServingsInput(String(draft.servings));
+      }
+      if (draft.prepMinutes !== undefined && draft.prepMinutes !== null) {
+        setPrepMinutesInput(String(draft.prepMinutes));
+      }
+      if (draft.cookMinutes !== undefined && draft.cookMinutes !== null) {
+        setCookMinutesInput(String(draft.cookMinutes));
+      }
+      if (draft.imageUrl) setImageUrl(draft.imageUrl);
+      if (Array.isArray(draft.ingredients) && draft.ingredients.length > 0) {
+        setIngredients(
+          draft.ingredients.map((item, idx) => ({
+            localId: `ing-imp-${idx}`,
+            name: item.name,
+            amount: String(item.amount),
+            unit: item.unit,
+            usdaFdcId: item.usdaFdcId,
+          })),
+        );
+      }
+      if (Array.isArray(draft.instructions) && draft.instructions.length > 0) {
+        setSteps(
+          draft.instructions.map((step, idx) => ({
+            localId: `step-imp-${idx}`,
+            text: step.text,
+          })),
+        );
+      }
+      if (draft.nutritionPerServing) {
+        setMacros(initialMacroStrings(draft.nutritionPerServing));
+        setNutritionSource(draft.nutritionPerServing.source);
+      }
+    } catch {
+      // Ignore malformed draft storage
+    }
+  }, [initialRecipe, mode]);
 
   const availableDietTags = React.useMemo(() => {
     const merged = new Set<string>(CANONICAL_DIET_TAGS);

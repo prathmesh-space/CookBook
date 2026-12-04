@@ -519,16 +519,23 @@ async function readSafeErrorSnippet(response: Response): Promise<string> {
   }
 }
 
+export interface GeminiStructuredCallOptions {
+  apiKey: string;
+  systemInstruction: string;
+  temperature?: number;
+  responseSchema?: Record<string, unknown>;
+  model?: string;
+  fetchFn?: typeof fetch;
+}
+
 /**
- * Creates a server-side Gemini REST recipe generator using header authentication.
+ * Creates a server-side Gemini REST caller using header authentication.
  * Supports both Google AI Studio (`generativelanguage.googleapis.com`) and
  * Vertex AI Express Mode (`aiplatform.googleapis.com`) for `AQ.` keys.
  */
-export function createGeminiRecipeGenerator(options: {
-  apiKey: string;
-  model?: string;
-  fetchFn?: typeof fetch;
-}): (prompt: string) => Promise<string> {
+export function createGeminiStructuredCaller(
+  options: GeminiStructuredCallOptions,
+): (prompt: string) => Promise<string> {
   const fetchImpl = options.fetchFn ?? fetch;
   const model = options.model ?? GEMINI_DEFAULT_MODEL;
   const encodedModel = encodeURIComponent(model);
@@ -536,15 +543,20 @@ export function createGeminiRecipeGenerator(options: {
   const vertexExpressEndpoint = `https://aiplatform.googleapis.com/v1/publishers/google/models/${encodedModel}:generateContent`;
 
   return async (prompt: string): Promise<string> => {
+    const generationConfig: Record<string, unknown> = {
+      responseMimeType: "application/json",
+      temperature: options.temperature ?? 0.7,
+    };
+    if (options.responseSchema) {
+      generationConfig.responseSchema = options.responseSchema;
+    }
+
     const requestBody = JSON.stringify({
       systemInstruction: {
-        parts: [{ text: AI_CHEF_SYSTEM_INSTRUCTION }],
+        parts: [{ text: options.systemInstruction }],
       },
       contents: [{ role: "user", parts: [{ text: prompt }] }],
-      generationConfig: {
-        responseMimeType: "application/json",
-        temperature: 0.7,
-      },
+      generationConfig,
     });
 
     let response = await callGeminiEndpoint(
@@ -589,6 +601,20 @@ export function createGeminiRecipeGenerator(options: {
 
     return text;
   };
+}
+
+export function createGeminiRecipeGenerator(options: {
+  apiKey: string;
+  model?: string;
+  fetchFn?: typeof fetch;
+}): (prompt: string) => Promise<string> {
+  return createGeminiStructuredCaller({
+    apiKey: options.apiKey,
+    model: options.model,
+    fetchFn: options.fetchFn,
+    systemInstruction: AI_CHEF_SYSTEM_INSTRUCTION,
+    temperature: 0.7,
+  });
 }
 
 /**

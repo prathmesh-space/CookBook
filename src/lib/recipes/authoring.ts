@@ -33,6 +33,7 @@ export type ValidatedRecipeAuthorInput = {
   prepMinutes: number | null;
   cookMinutes: number | null;
   imageUrl: string | null;
+  sourceUrl: string | null;
   ingredients: RecipeIngredient[];
   instructions: RecipeInstruction[];
   nutritionPerServing: NutritionPerServing | null;
@@ -58,6 +59,16 @@ export function dedupeNormalizedTags(values: readonly string[]): string[] {
   );
 }
 
+export function isSafeHttpUrl(value: string): boolean {
+  if (/[\s\u0000-\u001f]/.test(value)) return false;
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === "https:" || parsed.protocol === "http:";
+  } catch {
+    return false;
+  }
+}
+
 export function isSafeRecipeImageUrl(value: string): boolean {
   if (/[\s\u0000-\u001f]/.test(value)) return false;
   if (value.startsWith("/")) {
@@ -67,12 +78,7 @@ export function isSafeRecipeImageUrl(value: string): boolean {
       value.startsWith("/api/recipe-images/")
     );
   }
-  try {
-    const parsed = new URL(value);
-    return parsed.protocol === "https:" || parsed.protocol === "http:";
-  } catch {
-    return false;
-  }
+  return isSafeHttpUrl(value);
 }
 
 export const MAX_MACRO_VALUE = 50000;
@@ -130,6 +136,17 @@ const safeRecipeImageUrlSchema = z
     "Cover image URL must be an uploaded image or valid http(s) URL.",
   );
 
+const safeRecipeSourceUrlSchema = z
+  .string()
+  .trim()
+  .max(2048, "Source URL must be 2048 characters or fewer.")
+  .transform((value) => (value === "" ? null : value))
+  .nullable()
+  .refine(
+    (value) => value === null || isSafeHttpUrl(value),
+    "Source URL must be a valid http(s) URL.",
+  );
+
 export const recipeAuthorSchema = z.object({
   title: z
     .string()
@@ -177,6 +194,7 @@ export const recipeAuthorSchema = z.object({
     .nullable()
     .default(null),
   imageUrl: safeRecipeImageUrlSchema.optional().default(null),
+  sourceUrl: safeRecipeSourceUrlSchema.optional().default(null),
   ingredients: z
     .array(recipeIngredientSchema)
     .min(1, "Add at least one ingredient.")

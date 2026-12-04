@@ -62,6 +62,7 @@ export interface AppBackend {
   saveRecipeToCookbook(sourceRecipeId: string): Promise<BackendResult<Recipe>>;
   createCustomRecipe(input: RecipeAuthorInput): Promise<BackendResult<Recipe>>;
   createAiRecipe(input: RecipeAuthorInput): Promise<BackendResult<Recipe>>;
+  createImportedRecipe(input: RecipeAuthorInput): Promise<BackendResult<Recipe>>;
   updateCookbookRecipe(
     recipeId: string,
     input: RecipeAuthorInput,

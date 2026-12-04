@@ -180,6 +180,7 @@ describe("Cookbook API Route Handlers", () => {
       savedCopy: 1,
       custom: 1,
       ai: 0,
+      imported: 0,
       favorites: 1,
     });
 
