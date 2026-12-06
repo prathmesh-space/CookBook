@@ -2,10 +2,10 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { CalendarDays, ShoppingBasket, Sparkles } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { LedgerDigits } from "@/components/ui/LedgerDigits";
 import { MealSlotPixelIcon } from "@/components/ui/MealSlotPixelIcon";
+import { SectionPixelIcon } from "@/components/ui/SectionPixelIcon";
 import type {
   MealSlot,
   NutritionGoal,
@@ -264,7 +264,7 @@ export function TodaysMealsCommandCenter({
                 "gap-1.5",
               )}
             >
-              <CalendarDays className="h-3.5 w-3.5" aria-hidden="true" />
+              <SectionPixelIcon section="planner" className="h-3.5 w-3.5" />
               Meal Planner
             </Link>
             <Link
@@ -274,7 +274,7 @@ export function TodaysMealsCommandCenter({
                 "gap-1.5",
               )}
             >
-              <ShoppingBasket className="h-3.5 w-3.5" aria-hidden="true" />
+              <SectionPixelIcon section="grocery-list" className="h-3.5 w-3.5" />
               Grocery List
             </Link>
             <Link
@@ -284,7 +284,7 @@ export function TodaysMealsCommandCenter({
                 "gap-1.5",
               )}
             >
-              <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+              <SectionPixelIcon section="ai-chef" className="h-3.5 w-3.5" />
               AI Chef
             </Link>
           </div>

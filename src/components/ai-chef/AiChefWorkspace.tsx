@@ -5,14 +5,13 @@ import Link from "next/link";
 import {
   BookmarkPlus,
   Check,
-  ChefHat,
   Clock,
   Loader2,
-  Sparkles,
   Users,
 } from "lucide-react";
 import { RecipeCoverImage } from "@/components/recipes/RecipeCoverImage";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { SectionPixelIcon } from "@/components/ui/SectionPixelIcon";
 import {
   Card,
   CardContent,
@@ -359,7 +358,7 @@ export function AiChefWorkspace({
                 </>
               ) : (
                 <>
-                  <Sparkles className="mr-2 h-4 w-4" />
+                  <SectionPixelIcon section="ai-chef" className="mr-2 h-4 w-4" />
                   Generate Recipe
                 </>
               )}
@@ -379,7 +378,7 @@ export function AiChefWorkspace({
               className="absolute right-3 top-3 h-3.5 w-3.5 rounded-full border-2 border-bark bg-crimson shadow-sm"
             />
             <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-sm border-2 border-bark bg-honey text-ink">
-              <ChefHat className="h-6 w-6" aria-hidden="true" />
+              <SectionPixelIcon section="ai-chef" className="h-7 w-7" />
             </div>
             <h2 className="font-display text-2xl font-bold text-ink">
               Ready when you are

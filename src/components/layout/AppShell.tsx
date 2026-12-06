@@ -3,39 +3,16 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import {
-  BookMarked,
-  BookOpen,
-  CalendarDays,
-  Flame,
-  HeartPulse,
-  Home,
-  Menu,
-  ShoppingBasket,
-  Sparkles,
-  User,
-  X,
-} from "lucide-react";
+import { Menu, User, X } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { SectionPixelIcon } from "@/components/ui/SectionPixelIcon";
 import { isPersonalWorkspacePath } from "@/lib/auth/routes";
 import type { UserSession } from "@/lib/domain/types";
 import {
   PLANNED_SECTIONS,
   type PlannedSection,
-  type PlannedSectionId,
 } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
-
-const SECTION_ICONS: Record<PlannedSectionId, React.ComponentType<{ className?: string; "aria-hidden"?: boolean }>> = {
-  home: Home,
-  catalog: BookOpen,
-  feed: Flame,
-  cookbook: BookMarked,
-  "ai-chef": Sparkles,
-  planner: CalendarDays,
-  "grocery-list": ShoppingBasket,
-  health: HeartPulse,
-};
 
 const PUBLIC_SECTIONS = PLANNED_SECTIONS.filter((s) => !s.requiresAuth);
 const KITCHEN_SECTIONS = PLANNED_SECTIONS.filter((s) => s.requiresAuth);
@@ -64,8 +41,6 @@ function NavLinkItem({
   variant: "desktop" | "mobile";
   onNavigate?: () => void;
 }) {
-  const Icon = SECTION_ICONS[section.id];
-
   if (variant === "mobile") {
     return (
       <li>
@@ -81,13 +56,7 @@ function NavLinkItem({
               : "border-transparent text-ink hover:border-bark/35 hover:bg-parchment-hi/75",
           )}
         >
-          <Icon
-            className={cn(
-              "h-4 w-4 shrink-0",
-              active ? "text-primary" : "text-ink-muted",
-            )}
-            aria-hidden={true}
-          />
+          <SectionPixelIcon section={section.id} className="h-4 w-4 shrink-0" />
           <span>{section.label}</span>
         </Link>
       </li>
