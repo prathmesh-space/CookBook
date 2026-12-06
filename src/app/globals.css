@@ -129,6 +129,47 @@ body {
     transform: translateY(2px);
     box-shadow: 0 1px 0 0 var(--bark);
   }
+
+  /* Warm parchment shimmer for Pastoral Ledger skeletons */
+  .ledger-shimmer {
+    background: linear-gradient(
+      90deg,
+      var(--sand-slot) 0%,
+      var(--honey) 45%,
+      var(--parchment-hi) 50%,
+      var(--honey) 55%,
+      var(--sand-slot) 100%
+    );
+    background-size: 220% 100%;
+    animation: ledger-shimmer 1.6s ease-in-out infinite;
+  }
+
+  .ledger-shimmer-wood {
+    background: linear-gradient(
+      90deg,
+      rgba(255, 244, 212, 0.16) 0%,
+      rgba(255, 244, 212, 0.34) 50%,
+      rgba(255, 244, 212, 0.16) 100%
+    );
+    background-size: 220% 100%;
+    animation: ledger-shimmer 1.6s ease-in-out infinite;
+  }
+}
+
+@keyframes ledger-shimmer {
+  0% {
+    background-position: 180% 0;
+  }
+  100% {
+    background-position: -40% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ledger-shimmer,
+  .ledger-shimmer-wood {
+    animation: none;
+  }
 }
 
 @media print {
