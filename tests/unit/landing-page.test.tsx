@@ -1,16 +1,16 @@
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import HomePage from "@/app/page";
-import { WORKSPACE_SECTIONS } from "@/lib/navigation";
 
 describe("Landing page", () => {
-  it("renders CookBook kitchen ledger hero, search, workspace links, and Catalog picks", async () => {
+  it("renders CookBook masthead, Catalog search, Open Recipe Book, and Catalog & Feed discovery", async () => {
     render(await HomePage());
 
     expect(
       screen.getByRole("heading", {
         level: 1,
-        name: /cook, adapt, and plan your week in one kitchen ledger/i,
+        name: /cookbook, open on the counter/i,
       }),
     ).toBeInTheDocument();
 
@@ -18,15 +18,64 @@ describe("Landing page", () => {
       screen.getByRole("search", { name: /search catalog recipes/i }),
     ).toBeInTheDocument();
 
-    for (const section of WORKSPACE_SECTIONS) {
-      const links = screen.getAllByRole("link", {
-        name: new RegExp(section.label, "i"),
-      });
-      expect(
-        links.some((link) => link.getAttribute("href") === section.href),
-      ).toBe(true);
-    }
+    expect(
+      screen.getByRole("heading", {
+        level: 2,
+        name: /more in the catalog/i,
+      }),
+    ).toBeInTheDocument();
 
-    expect(screen.getByText("Berry Overnight Oats")).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", {
+        level: 2,
+        name: /from the feed/i,
+      }),
+    ).toBeInTheDocument();
+
+    // Redundant Kitchen Index nav and fake guest menu are removed
+    expect(screen.queryByText(/kitchen index/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/today's menu/i)).not.toBeInTheDocument();
+
+    // Hero dish appears in the Open Recipe Book, deduplicated from More in the Catalog
+    expect(
+      screen.getByRole("heading", {
+        level: 2,
+        name: /berry overnight oats/i,
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it("lets visitors switch Meal Slots, cycle dishes, and scale ingredients live", async () => {
+    const user = userEvent.setup();
+    render(await HomePage());
+
+    const lunchTab = screen.getByRole("tab", { name: /^lunch$/i });
+    await user.click(lunchTab);
+    expect(lunchTab).toHaveAttribute("aria-selected", "true");
+    expect(
+      screen.getByRole("heading", {
+        level: 2,
+        name: /mediterranean chickpea herb bowl/i,
+      }),
+    ).toBeInTheDocument();
+
+    // Base servings = 2, cooked chickpeas = 2 cups & baby spinach = 2 cups.
+    expect(screen.getAllByText("2 cups")).toHaveLength(2);
+    await user.click(
+      screen.getByRole("button", { name: /increase servings/i }),
+    );
+    expect(screen.getAllByText("3 cups")).toHaveLength(2);
+
+    await user.click(screen.getByRole("button", { name: /^reset$/i }));
+    expect(screen.getAllByText("2 cups")).toHaveLength(2);
+
+    const nextDishButton = screen.getByRole("button", { name: /next dish/i });
+    await user.click(nextDishButton);
+    expect(
+      screen.getByRole("heading", {
+        level: 2,
+        name: /avocado & poached egg sourdough toast/i,
+      }),
+    ).toBeInTheDocument();
   });
 });

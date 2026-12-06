@@ -44,6 +44,10 @@ _Avoid_: Catalog, timeline, blog
 A Recipe shared publicly by an author or curator in the Catalog or Feed; saving one creates an independent copy in the saver's Cookbook.
 _Avoid_: Shared bookmark, live reference
 
+**AI Chef**:
+An assistant workspace that generates structured Recipes tailored to a user's Meal Slot, available ingredients, and dietary constraints for saving into their Cookbook.
+_Avoid_: Chatbot, prompt playground
+
 **Grocery List**:
 A user's checkable shopping checklist of ingredients aggregated from scheduled meals or recipes, alongside manually added items.
 _Avoid_: Cart, Order, MailBox
