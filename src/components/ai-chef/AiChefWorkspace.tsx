@@ -12,7 +12,6 @@ import {
   Users,
 } from "lucide-react";
 import { RecipeCoverImage } from "@/components/recipes/RecipeCoverImage";
-import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
   Card,
@@ -187,21 +186,17 @@ export function AiChefWorkspace({
   return (
     <>
       <ToastRegion toasts={toasts} onDismiss={dismissToast} />
-      <div className="grid gap-8 lg:grid-cols-[minmax(300px,380px)_1fr]">
-      <Card>
-        <CardHeader>
-          <div className="flex items-center gap-2 text-primary">
-            <Sparkles className="h-5 w-5" />
-            <span className="text-xs font-semibold uppercase tracking-wide">
-              AI Chef
-            </span>
-          </div>
-          <CardTitle className="text-xl">Generate a personalized Recipe</CardTitle>
+      <div className="grid gap-6 lg:grid-cols-[minmax(300px,380px)_1fr]">
+      <Card surface="parchment">
+        <CardHeader className="border-b-2 border-bark/15 bg-honey/45 pb-4">
+          <CardTitle className="font-display text-xl">
+            Generate a personalized Recipe
+          </CardTitle>
           <CardDescription>
             Uses your Cookbook inspirations, pantry ingredients, and nutrition targets.
           </CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="pt-5">
           <form onSubmit={handleGenerate} className="space-y-5">
             <div className="space-y-2">
               <Label>Meal Slot</Label>
@@ -350,13 +345,13 @@ export function AiChefWorkspace({
             {errorMessage && (
               <div
                 role="alert"
-                className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+                className="rounded-sm border-2 border-bark bg-honey px-3 py-2 text-sm font-medium text-crimson"
               >
                 {errorMessage}
               </div>
             )}
 
-            <Button type="submit" className="w-full" disabled={generating}>
+            <Button type="submit" variant="sage" className="w-full" disabled={generating}>
               {generating ? (
                 <>
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -375,41 +370,44 @@ export function AiChefWorkspace({
 
       <div>
         {!draft ? (
-          <Card className="flex h-full min-h-[360px] flex-col items-center justify-center border-dashed p-8 text-center">
-            <ChefHat className="mb-3 h-10 w-10 text-muted-foreground" />
-            <h2 className="text-lg font-semibold">Ready when you are</h2>
-            <p className="mt-1 max-w-md text-sm text-muted-foreground">
+          <Card
+            surface="pinned"
+            className="flex h-full min-h-[380px] flex-col items-center justify-center p-8 text-center"
+          >
+            <span
+              aria-hidden="true"
+              className="absolute right-3 top-3 h-3.5 w-3.5 rounded-full border-2 border-bark bg-crimson shadow-sm"
+            />
+            <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-sm border-2 border-bark bg-honey text-ink">
+              <ChefHat className="h-6 w-6" aria-hidden="true" />
+            </div>
+            <h2 className="font-display text-2xl font-bold text-ink">
+              Ready when you are
+            </h2>
+            <p className="mt-1.5 max-w-md text-sm leading-relaxed text-ink-muted">
               Choose a Meal Slot and optional pantry ingredients or macro
               targets, then click Generate Recipe to craft a new dish with
               USDA nutrition.
             </p>
           </Card>
         ) : (
-          <Card className="overflow-hidden">
-            <div className="relative h-64 w-full">
+          <Card surface="pinned" className="p-4 sm:p-5 space-y-5">
+            <span
+              aria-hidden="true"
+              className="absolute right-3 top-3 h-3.5 w-3.5 rounded-full border-2 border-bark bg-crimson shadow-sm"
+            />
+            <div className="relative h-64 w-full overflow-hidden rounded-sm border-2 border-bark bg-sand-slot">
               <RecipeCoverImage src={draft.imageUrl} alt={draft.title} />
             </div>
-            <CardHeader className="space-y-3">
+
+            <div className="space-y-4">
               <div className="flex flex-wrap items-start justify-between gap-4">
-                <div className="space-y-1">
-                  <div className="flex flex-wrap gap-2">
-                    <Badge variant="secondary">AI Chef Draft</Badge>
-                    {draft.mealSlots.map((slot) => (
-                      <Badge key={slot} variant="outline">
-                        {MEAL_SLOT_LABELS[slot]}
-                      </Badge>
-                    ))}
-                    {draft.dietTags.map((tag) => (
-                      <Badge key={tag} variant="outline">
-                        {tag}
-                      </Badge>
-                    ))}
-                  </div>
-                  <h2 className="text-2xl font-bold tracking-tight">
+                <div className="space-y-1.5 pr-4">
+                  <h2 className="font-display text-2xl font-bold tracking-tight text-ink sm:text-3xl">
                     {draft.title}
                   </h2>
                   {draft.summary && (
-                    <p className="text-sm text-muted-foreground">
+                    <p className="max-w-[65ch] text-sm leading-relaxed text-ink-muted">
                       {draft.summary}
                     </p>
                   )}
@@ -419,25 +417,26 @@ export function AiChefWorkspace({
                   {savedRecipe ? (
                     <Link
                       href={`/cookbook/${savedRecipe.id}`}
-                      className={buttonVariants({ variant: "default" })}
+                      className={buttonVariants({ variant: "sage" })}
                     >
-                      <Check className="mr-2 h-4 w-4" />
+                      <Check className="mr-2 h-4 w-4" aria-hidden="true" />
                       View in Cookbook
                     </Link>
                   ) : (
                     <Button
                       type="button"
+                      variant="default"
                       onClick={handleSaveToCookbook}
                       disabled={saving}
                     >
                       {saving ? (
                         <>
-                          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                          <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
                           Saving...
                         </>
                       ) : (
                         <>
-                          <BookmarkPlus className="mr-2 h-4 w-4" />
+                          <BookmarkPlus className="mr-2 h-4 w-4" aria-hidden="true" />
                           Save to Cookbook
                         </>
                       )}
@@ -446,16 +445,16 @@ export function AiChefWorkspace({
                 </div>
               </div>
 
-              <div className="rounded-md bg-muted/60 px-3 py-2 text-sm text-muted-foreground">
-                <span className="font-medium text-foreground">
+              <div className="rounded-sm border-2 border-bark/25 bg-honey/65 px-3.5 py-2.5 text-sm text-ink-muted">
+                <span className="font-semibold text-ink">
                   Why this fits:{" "}
                 </span>
                 {draft.inspirationReasoning}
               </div>
 
-              <div className="flex flex-wrap gap-4 text-sm text-muted-foreground">
-                <span className="inline-flex items-center gap-1.5">
-                  <Users className="h-4 w-4" />
+              <div className="flex flex-wrap items-center gap-2 text-xs text-ink-muted">
+                <span className="inline-flex items-center gap-1.5 rounded-sm border border-bark/30 bg-parchment/80 px-2 py-0.5 font-medium text-ink">
+                  <Users className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
                   {draft.servings} servings
                 </span>
                 {(() => {
@@ -464,14 +463,14 @@ export function AiChefWorkspace({
                     draft.cookMinutes,
                   );
                   return timingLabel ? (
-                    <span className="inline-flex items-center gap-1.5">
-                      <Clock className="h-4 w-4" />
+                    <span className="inline-flex items-center gap-1.5 rounded-sm border border-bark/30 bg-parchment/80 px-2 py-0.5 font-medium text-ink">
+                      <Clock className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
                       {timingLabel}
                     </span>
                   ) : null;
                 })()}
                 {draft.nutritionPerServing && (
-                  <span className="font-medium text-foreground">
+                  <span className="inline-flex items-center rounded-sm border border-bark/30 bg-parchment/80 px-2 py-0.5 font-medium text-ink">
                     {draft.nutritionPerServing.calories} kcal ·{" "}
                     {draft.nutritionPerServing.proteinG}g P ·{" "}
                     {draft.nutritionPerServing.carbsG}g C ·{" "}
@@ -479,19 +478,21 @@ export function AiChefWorkspace({
                   </span>
                 )}
               </div>
-            </CardHeader>
+            </div>
 
-            <CardContent className="grid gap-6 md:grid-cols-2">
-              <div>
-                <h3 className="mb-3 font-semibold">Ingredients</h3>
+            <div className="grid gap-6 border-t-2 border-bark/15 pt-5 md:grid-cols-2">
+              <div className="rounded-sm border-2 border-bark/20 bg-parchment/60 p-4">
+                <h3 className="mb-3 font-display text-lg font-bold text-ink">
+                  Ingredients
+                </h3>
                 <ul className="space-y-2 text-sm">
                   {draft.ingredients.map((item, idx) => (
                     <li
                       key={`${item.name}-${idx}`}
-                      className="flex justify-between border-b border-border/50 pb-1"
+                      className="flex justify-between border-b border-bark/15 pb-1.5"
                     >
-                      <span>{item.name}</span>
-                      <span className="text-muted-foreground">
+                      <span className="font-medium text-ink">{item.name}</span>
+                      <span className="text-ink-muted">
                         {item.amount} {item.unit}
                       </span>
                     </li>
@@ -499,20 +500,22 @@ export function AiChefWorkspace({
                 </ul>
               </div>
 
-              <div>
-                <h3 className="mb-3 font-semibold">Instructions</h3>
+              <div className="rounded-sm border-2 border-bark/20 bg-parchment/60 p-4">
+                <h3 className="mb-3 font-display text-lg font-bold text-ink">
+                  Instructions
+                </h3>
                 <ol className="space-y-3 text-sm">
                   {draft.instructions.map((step) => (
                     <li key={step.stepNumber} className="flex gap-3">
-                      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary">
+                      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-sm border-2 border-bark bg-honey font-pixel text-xs font-bold text-ink">
                         {step.stepNumber}
                       </span>
-                      <span>{step.text}</span>
+                      <span className="leading-relaxed text-ink">{step.text}</span>
                     </li>
                   ))}
                 </ol>
               </div>
-            </CardContent>
+            </div>
           </Card>
         )}
       </div>

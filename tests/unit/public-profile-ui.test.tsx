@@ -151,7 +151,7 @@ describe("ProfileSettingsForm & PublicProfileView", () => {
       "href",
       "https://instagram.com/chef_ada",
     );
-    expect(screen.getByText("Top 3 Favorites")).toBeInTheDocument();
+    expect(screen.getByText("Favourites")).toBeInTheDocument();
     expect(screen.getByText("Published Recipes")).toBeInTheDocument();
     expect(screen.getAllByText("Sourdough Boule").length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText("Pear Galette")).toBeInTheDocument();

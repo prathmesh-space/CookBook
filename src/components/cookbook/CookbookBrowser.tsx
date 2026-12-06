@@ -3,7 +3,6 @@
 import * as React from "react";
 import Link from "next/link";
 import {
-  ArrowRight,
   Clock,
   Globe,
   Heart,
@@ -14,14 +13,8 @@ import {
   X,
 } from "lucide-react";
 import { RecipeCoverImage } from "@/components/recipes/RecipeCoverImage";
-import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-} from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { buildLoginRedirectUrl } from "@/lib/auth/routes";
@@ -31,7 +24,6 @@ import type {
   CookbookSourceFilter,
   Recipe,
 } from "@/lib/domain/types";
-import { MEAL_SLOT_LABELS } from "@/lib/recipes/catalog";
 import {
   buildCookbookSearchParams,
   canPublishRecipeSource,
@@ -49,6 +41,8 @@ import {
   setCookbookFavoriteRequest,
   setCookbookPublishedRequest,
 } from "@/lib/recipes/cookbook-client";
+import { computeTotalMinutes } from "@/lib/recipes/timing";
+import { cn } from "@/lib/utils";
 
 export interface CookbookBrowserProps {
   initialResult: CookbookResult;
@@ -71,6 +65,138 @@ function getSourceCount(
     case "imported":
       return counts.imported;
   }
+}
+
+function CookbookRecipeCard({
+  recipe,
+  busy,
+  onToggleFavorite,
+  onTogglePublished,
+  onRemove,
+}: {
+  recipe: Recipe;
+  busy: boolean;
+  onToggleFavorite: (recipe: Recipe) => void;
+  onTogglePublished: (recipe: Recipe) => void;
+  onRemove: (recipe: Recipe) => void;
+}) {
+  const totalMinutes = computeTotalMinutes(
+    recipe.prepMinutes,
+    recipe.cookMinutes,
+  );
+
+  return (
+    <Card surface="default" className="group relative flex flex-col justify-between">
+      <div className="space-y-3.5 p-4 pb-4">
+        <div className="aspect-[16/10] overflow-hidden rounded-sm border-2 border-bark bg-sand-slot">
+          <RecipeCoverImage
+            src={recipe.imageUrl}
+            alt={recipe.title}
+            className="transition-transform duration-300 group-hover:scale-[1.02]"
+          />
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-muted">
+          <span className="truncate font-medium">
+            {recipe.authorName ? `By ${recipe.authorName}` : "Personal Recipe"}
+          </span>
+          <span
+            className={cn(
+              "rounded-sm border px-2 py-0.5 font-medium",
+              recipe.isPublic
+                ? "border-sage-deep/40 bg-sage-tint text-sage-deep"
+                : "border-bark/25 bg-parchment/80 text-ink-muted",
+            )}
+          >
+            {getRecipeSourceLabel(recipe)}
+          </span>
+        </div>
+
+        <div className="space-y-1.5">
+          <h2 className="font-display text-xl font-bold leading-snug text-ink">
+            <Link
+              href={`/cookbook/${recipe.id}`}
+              className="after:absolute after:inset-0 hover:text-primary hover:underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              {recipe.title}
+            </Link>
+          </h2>
+          {recipe.summary && (
+            <p className="line-clamp-2 max-w-[65ch] text-sm leading-relaxed text-ink-muted">
+              {recipe.summary}
+            </p>
+          )}
+        </div>
+
+        {(totalMinutes !== null || recipe.nutritionPerServing) && (
+          <div className="flex flex-wrap items-center gap-2 text-xs text-ink-muted">
+            {totalMinutes !== null && (
+              <span className="inline-flex items-center gap-1.5 rounded-sm border border-bark/30 bg-parchment/80 px-2 py-0.5 font-medium text-ink">
+                <Clock className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+                {totalMinutes} {totalMinutes === 1 ? "minute" : "minutes"}
+              </span>
+            )}
+            {recipe.nutritionPerServing && (
+              <span className="inline-flex items-center rounded-sm border border-bark/30 bg-parchment/80 px-2 py-0.5 font-medium text-ink">
+                {recipe.nutritionPerServing.calories} kcal
+              </span>
+            )}
+          </div>
+        )}
+      </div>
+
+      <div className="relative z-10 flex flex-wrap items-center justify-between gap-2 border-t-2 border-bark/20 bg-honey/55 px-4 py-3">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <Button
+            type="button"
+            size="sm"
+            variant={recipe.isFavorite ? "secondary" : "outline"}
+            aria-label={`${recipe.isFavorite ? "Favorited" : "Favorite"} ${recipe.title}`}
+            aria-pressed={Boolean(recipe.isFavorite)}
+            disabled={busy}
+            onClick={() => void onToggleFavorite(recipe)}
+          >
+            <Heart
+              className={
+                recipe.isFavorite
+                  ? "h-3.5 w-3.5 fill-crimson text-crimson"
+                  : "h-3.5 w-3.5"
+              }
+              aria-hidden="true"
+            />
+            <span>{recipe.isFavorite ? "Favorited" : "Favorite"}</span>
+          </Button>
+
+          {canPublishRecipeSource(recipe.source) && (
+            <Button
+              type="button"
+              size="sm"
+              variant={recipe.isPublic ? "secondary" : "outline"}
+              aria-label={`${recipe.isPublic ? "Unpublish" : "Publish"} ${recipe.title}`}
+              aria-pressed={recipe.isPublic}
+              disabled={busy}
+              onClick={() => void onTogglePublished(recipe)}
+            >
+              <Globe className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{recipe.isPublic ? "Published" : "Publish"}</span>
+            </Button>
+          )}
+        </div>
+
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          aria-label={`Remove ${recipe.title}`}
+          disabled={busy}
+          onClick={() => void onRemove(recipe)}
+        >
+          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+          <span>Remove</span>
+        </Button>
+      </div>
+    </Card>
+  );
 }
 
 export function CookbookBrowser({
@@ -263,41 +389,45 @@ export function CookbookBrowser({
 
   return (
     <div className="space-y-6">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div className="space-y-1.5">
-          <h1 className="text-3xl font-bold tracking-tight">Cookbook</h1>
-          <p className="text-sm text-muted-foreground sm:text-base">
-            Your unified private library of saved snapshot copies, custom
-            Recipes, and AI Chef creations.
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Link
-            href="/cookbook/new"
-            className={buttonVariants({ variant: "default", size: "sm" })}
-          >
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            New Recipe
-          </Link>
-          <Link
-            href="/cookbook/import"
-            className={buttonVariants({ variant: "outline", size: "sm" })}
-          >
-            Import Recipe
-          </Link>
-          <Link
-            href="/catalog"
-            className={buttonVariants({ variant: "outline", size: "sm" })}
-          >
-            Browse Catalog
-            <ArrowRight className="h-4 w-4" aria-hidden="true" />
-          </Link>
+      <header className="oak-bevel rounded-sm p-5 text-parchment-hi sm:p-6">
+        <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+          <div className="space-y-2">
+            <h1 className="font-display text-3xl font-bold tracking-tight text-parchment-hi sm:text-4xl">
+              Cookbook
+            </h1>
+            <p className="max-w-xl text-sm leading-relaxed text-parchment/90">
+              Your personal kitchen library of saved recipes, custom dishes, and
+              AI Chef creations.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            <Link
+              href="/cookbook/new"
+              className={buttonVariants({ variant: "sage", size: "sm" })}
+            >
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              New Recipe
+            </Link>
+            <Link
+              href="/cookbook/import"
+              className={buttonVariants({ variant: "secondary", size: "sm" })}
+            >
+              Import Recipe
+            </Link>
+            <Link
+              href="/catalog"
+              className={buttonVariants({ variant: "outline", size: "sm" })}
+            >
+              Browse Catalog
+            </Link>
+          </div>
         </div>
       </header>
 
       <section
         aria-label="Search and filter Cookbook"
-        className="space-y-4 rounded-xl border border-border bg-card p-4 sm:p-5"
+        className="space-y-4 rounded-sm border-2 border-bark bg-parchment p-4 shadow-[0_3px_0_0_rgba(74,31,10,0.18)] sm:p-5"
       >
         <form
           onSubmit={handleSearchSubmit}
@@ -308,7 +438,7 @@ export function CookbookBrowser({
               Search Cookbook
             </Label>
             <Search
-              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted"
               aria-hidden="true"
             />
             <Input
@@ -335,7 +465,7 @@ export function CookbookBrowser({
           </div>
         </form>
 
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t-2 border-bark/15 pt-4">
           <div
             role="group"
             aria-label="Filter Cookbook by source"
@@ -359,12 +489,12 @@ export function CookbookBrowser({
             })}
           </div>
 
-          <label className="inline-flex cursor-pointer items-center gap-2 rounded-md border border-border bg-background px-3 py-1.5 text-sm font-medium hover:bg-accent">
+          <label className="inline-flex cursor-pointer items-center gap-2 rounded-sm border-2 border-bark bg-parchment-hi px-3 py-1.5 text-sm font-medium text-ink transition-colors hover:bg-honey">
             <input
               type="checkbox"
               checked={query.favoritesOnly}
               onChange={handleFavoritesFilterToggle}
-              className="h-4 w-4 rounded border-border accent-primary"
+              className="h-4 w-4 rounded border-bark accent-primary"
             />
             <span>Favorites only ({result.counts.favorites})</span>
           </label>
@@ -374,7 +504,7 @@ export function CookbookBrowser({
       {!isLoading && feedback && feedback.kind !== "success" && (
         <div
           role="alert"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-900"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-sm border-2 border-bark bg-honey px-4 py-3 text-sm font-medium text-ink shadow-[0_2px_0_0_rgba(74,31,10,0.16)]"
         >
           <span>{feedback.message}</span>
           {feedback.kind === "auth" && (
@@ -388,13 +518,13 @@ export function CookbookBrowser({
       {!isLoading && feedback && feedback.kind === "success" && (
         <div
           role="status"
-          className="rounded-lg border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm text-emerald-900"
+          className="rounded-sm border-2 border-bark bg-sage-tint px-4 py-3 text-sm font-medium text-ink shadow-[0_2px_0_0_rgba(74,31,10,0.16)]"
         >
           {feedback.message}
         </div>
       )}
 
-      <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-ink-muted">
         <p>
           Showing {result.items.length} of {result.counts.all} Cookbook{" "}
           {result.counts.all === 1 ? "Recipe" : "Recipes"}
@@ -404,7 +534,7 @@ export function CookbookBrowser({
           <div
             role="status"
             aria-live="polite"
-            className="inline-flex items-center gap-2 font-medium text-foreground"
+            className="inline-flex items-center gap-2 font-medium text-ink"
           >
             <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
             <span>Updating Cookbook...</span>
@@ -413,17 +543,19 @@ export function CookbookBrowser({
       </div>
 
       {result.counts.all === 0 ? (
-        <Card className="p-8 text-center">
+        <Card surface="pinned" className="px-6 py-12 text-center">
           <div className="mx-auto max-w-md space-y-3">
-            <h2 className="text-lg font-semibold">Your Cookbook is empty</h2>
-            <p className="text-sm text-muted-foreground">
-              Save any curated or Published Recipe from the Catalog to build your
-              personal snapshot library.
+            <h2 className="font-display text-2xl font-bold text-ink">
+              Your Cookbook is empty
+            </h2>
+            <p className="text-sm leading-relaxed text-ink-muted">
+              Save any recipe from the Catalog or write your own to start
+              building your personal library.
             </p>
-            <div className="flex flex-wrap items-center justify-center gap-2">
+            <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
               <Link
                 href="/cookbook/new"
-                className={buttonVariants({ variant: "default" })}
+                className={buttonVariants({ variant: "sage" })}
               >
                 <Plus className="h-4 w-4" aria-hidden="true" />
                 New Recipe
@@ -433,147 +565,45 @@ export function CookbookBrowser({
                 className={buttonVariants({ variant: "outline" })}
               >
                 Browse Catalog
-                <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Link>
             </div>
           </div>
         </Card>
       ) : result.items.length === 0 ? (
-        <Card className="p-8 text-center">
+        <Card surface="pinned" className="px-6 py-12 text-center">
           <div className="mx-auto max-w-md space-y-3">
-            <h2 className="text-lg font-semibold">
+            <h2 className="font-display text-2xl font-bold text-ink">
               No Cookbook Recipes match your current filters
             </h2>
-            <p className="text-sm text-muted-foreground">
+            <p className="text-sm leading-relaxed text-ink-muted">
               Try switching source tabs, clearing the favorites toggle, or
               broadening your search keywords.
             </p>
             {hasActiveFilters && (
-              <Button
-                type="button"
-                variant="outline"
-                onClick={handleResetFilters}
-              >
-                Reset filters
-              </Button>
+              <div className="pt-1">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={handleResetFilters}
+                >
+                  Reset filters
+                </Button>
+              </div>
             )}
           </div>
         </Card>
       ) : (
-        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {result.items.map((recipe) => {
-            const busy = Boolean(pendingIds[recipe.id]);
-            return (
-              <Card
-                key={recipe.id}
-                className="group relative flex flex-col overflow-hidden transition-shadow hover:shadow-sm"
-              >
-                <div className="aspect-[16/10] overflow-hidden bg-muted">
-                  <RecipeCoverImage
-                    src={recipe.imageUrl}
-                    alt={recipe.title}
-                    className="transition-transform duration-200 group-hover:scale-[1.02]"
-                  />
-                </div>
-
-                <CardHeader className="flex-1 space-y-2">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <Badge variant="outline">
-                      {getRecipeSourceLabel(recipe)}
-                    </Badge>
-                    {recipe.mealSlots.map((slot) => (
-                      <Badge key={slot} variant="secondary">
-                        {MEAL_SLOT_LABELS[slot]}
-                      </Badge>
-                    ))}
-                    {recipe.prepMinutes !== null && (
-                      <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-                        <Clock className="h-3.5 w-3.5" aria-hidden="true" />
-                        {recipe.prepMinutes} min
-                      </span>
-                    )}
-                  </div>
-
-                  <h2 className="text-base font-semibold leading-tight tracking-tight">
-                    <Link
-                      href={`/cookbook/${recipe.id}`}
-                      className="after:absolute after:inset-0 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                    >
-                      {recipe.title}
-                    </Link>
-                  </h2>
-
-                  <CardDescription className="line-clamp-2">
-                    {recipe.summary}
-                  </CardDescription>
-                </CardHeader>
-
-                <CardContent className="space-y-3 pt-0">
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-                    <span className="truncate">
-                      {recipe.authorName
-                        ? `By ${recipe.authorName}`
-                        : "Personal Recipe"}
-                    </span>
-                    {recipe.nutritionPerServing && (
-                      <span>{recipe.nutritionPerServing.calories} kcal</span>
-                    )}
-                  </div>
-
-                  <div className="relative z-10 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant={recipe.isFavorite ? "secondary" : "outline"}
-                        aria-label={`${recipe.isFavorite ? "Favorited" : "Favorite"} ${recipe.title}`}
-                        aria-pressed={Boolean(recipe.isFavorite)}
-                        disabled={busy}
-                        onClick={() => void handleToggleFavorite(recipe)}
-                      >
-                        <Heart
-                          className={
-                            recipe.isFavorite
-                              ? "h-3.5 w-3.5 fill-current"
-                              : "h-3.5 w-3.5"
-                          }
-                          aria-hidden="true"
-                        />
-                        <span>{recipe.isFavorite ? "Favorited" : "Favorite"}</span>
-                      </Button>
-
-                      {canPublishRecipeSource(recipe.source) && (
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant={recipe.isPublic ? "secondary" : "outline"}
-                          aria-label={`${recipe.isPublic ? "Unpublish" : "Publish"} ${recipe.title}`}
-                          aria-pressed={recipe.isPublic}
-                          disabled={busy}
-                          onClick={() => void handleTogglePublished(recipe)}
-                        >
-                          <Globe className="h-3.5 w-3.5" aria-hidden="true" />
-                          <span>{recipe.isPublic ? "Published" : "Publish"}</span>
-                        </Button>
-                      )}
-                    </div>
-
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="ghost"
-                      aria-label={`Remove ${recipe.title}`}
-                      disabled={busy}
-                      onClick={() => void handleRemoveRecipe(recipe)}
-                    >
-                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>Remove</span>
-                    </Button>
-                  </div>
-                </CardContent>
-              </Card>
-            );
-          })}
+        <div className="grid gap-6 md:grid-cols-2">
+          {result.items.map((recipe) => (
+            <CookbookRecipeCard
+              key={recipe.id}
+              recipe={recipe}
+              busy={Boolean(pendingIds[recipe.id])}
+              onToggleFavorite={handleToggleFavorite}
+              onTogglePublished={handleTogglePublished}
+              onRemove={handleRemoveRecipe}
+            />
+          ))}
         </div>
       )}
     </div>

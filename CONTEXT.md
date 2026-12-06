@@ -9,15 +9,39 @@ A dish specification containing ingredients, preparation steps, servings, and pe
 _Avoid_: Meal (when referring to the dish itself), GPT response
 
 **Cookbook**:
-A user's private library of recipes they saved (as independent snapshot copies), authored, or generated.
+A user's private library of recipes they saved (as independent snapshot copies), authored, imported, or generated.
 _Avoid_: SavedMeals, UserData, Collection
 
+**Imported Recipe**:
+A private Cookbook Recipe clipped from an external URL or pasted text with source attribution, kept non-publishable unless adapted into a Variation.
+_Avoid_: Scraped post, public repost
+
+**Variation**:
+A custom Cookbook Recipe duplicated from an existing Recipe so the user can modify it freely and optionally publish it with attribution to the original public Recipe.
+_Avoid_: Fork, live override
+
+**Private Note**:
+A user's standing, owner-only kitchen scratchpad attached to a Recipe, kept separate from public views and Cook Log entries.
+_Avoid_: Public comment, recipe summary
+
+**Cook Log**:
+A user's private, chronological record of "Cooked It!" sessions for a Recipe, each with a timestamp and optional session note.
+_Avoid_: Activity feed, public review
+
+**Public Profile**:
+A creator's public profile page displaying their handle, bio, social links, Top 3 favorite public Recipes, and Published Recipes.
+_Avoid_: Private settings, account
+
 **Catalog**:
-The public index of curated and community-published recipes browsable in discovery.
+The public recipe library whose default view surfaces a handful of random picks, with full search and filtering across both curated and community Published Recipes.
 _Avoid_: Public list, search index
 
+**Feed**:
+The public social stream of user-generated Published Recipes, supporting likes, comments, sharing, and links to creator profiles.
+_Avoid_: Catalog, timeline, blog
+
 **Published Recipe**:
-A Recipe in the Catalog shared by an author or curator; saving one creates an independent copy in the saver's Cookbook.
+A Recipe shared publicly by an author or curator in the Catalog or Feed; saving one creates an independent copy in the saver's Cookbook.
 _Avoid_: Shared bookmark, live reference
 
 **Grocery List**:

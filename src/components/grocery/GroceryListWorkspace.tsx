@@ -9,7 +9,6 @@ import {
   ShoppingBasket,
   Trash2,
 } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
   Card,
@@ -244,12 +243,17 @@ export function GroceryListWorkspace({
     return (
       <li
         key={item.id}
-        className="flex items-center justify-between gap-3 rounded-lg border border-border bg-background px-3 py-2.5"
+        className={cn(
+          "flex items-center justify-between gap-3 rounded-sm border-2 px-3.5 py-2.5 transition-colors",
+          item.checked
+            ? "border-bark/15 bg-parchment/60"
+            : "border-bark/25 bg-parchment-hi",
+        )}
       >
         <label
           className={cn(
             "flex min-w-0 flex-1 cursor-pointer items-start gap-3 text-sm",
-            item.checked && "text-muted-foreground line-through",
+            item.checked ? "text-ink-muted line-through" : "text-ink",
           )}
         >
           <input
@@ -257,11 +261,11 @@ export function GroceryListWorkspace({
             checked={item.checked}
             disabled={isBusy}
             onChange={() => void handleToggleItem(item)}
-            className="mt-0.5 h-4 w-4 shrink-0 rounded border-border accent-primary"
+            className="mt-0.5 h-4 w-4 shrink-0 rounded border-bark accent-sage"
           />
           <span className="min-w-0 flex-1">
             <span className="block break-words font-medium">{labelText}</span>
-            <span className="block text-xs text-muted-foreground no-underline">
+            <span className="block text-xs text-ink-muted no-underline">
               {sourceMeta}
             </span>
           </span>
@@ -302,18 +306,18 @@ export function GroceryListWorkspace({
             Browse Cookbook
           </Link>
         </div>
-        <Badge variant="secondary">
+        <span className="inline-flex items-center rounded-sm border-2 border-bark bg-parchment-hi px-3 py-1 font-display text-sm font-bold text-ink">
           {uncheckedItems.length} to buy · {checkedItems.length} checked
-        </Badge>
+        </span>
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,360px)_minmax(0,1fr)]">
         <div className="min-w-0 space-y-6">
           {/* Add Manual Item */}
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2 text-lg">
-                <Plus className="h-4 w-4" aria-hidden="true" />
+          <Card surface="parchment">
+            <CardHeader className="border-b-2 border-bark/15 bg-honey/45 pb-4">
+              <CardTitle className="flex items-center gap-2 font-display text-lg">
+                <Plus className="h-4 w-4 text-primary" aria-hidden="true" />
                 Add Manual Item
               </CardTitle>
               <CardDescription>
@@ -321,7 +325,7 @@ export function GroceryListWorkspace({
                 checklist.
               </CardDescription>
             </CardHeader>
-            <CardContent>
+            <CardContent className="pt-4">
               <form
                 onSubmit={(e) => void handleAddManualItem(e)}
                 className="space-y-3"
@@ -363,12 +367,16 @@ export function GroceryListWorkspace({
                   </div>
                 </div>
                 {manualError && (
-                  <p role="alert" className="text-sm text-destructive">
+                  <p
+                    role="alert"
+                    className="rounded-sm border-2 border-bark bg-honey px-3 py-2 text-sm font-medium text-crimson"
+                  >
                     {manualError}
                   </p>
                 )}
                 <Button
                   type="submit"
+                  variant="sage"
                   className="w-full"
                   disabled={addingManual}
                 >
@@ -379,10 +387,10 @@ export function GroceryListWorkspace({
           </Card>
 
           {/* Generate from Meal Plan */}
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2 text-lg">
-                <CalendarIcon className="h-4 w-4" aria-hidden="true" />
+          <Card surface="parchment">
+            <CardHeader className="border-b-2 border-bark/15 bg-honey/45 pb-4">
+              <CardTitle className="flex items-center gap-2 font-display text-lg">
+                <CalendarIcon className="h-4 w-4 text-primary" aria-hidden="true" />
                 Generate from Meal Plan
               </CardTitle>
               <CardDescription>
@@ -390,7 +398,7 @@ export function GroceryListWorkspace({
                 range.
               </CardDescription>
             </CardHeader>
-            <CardContent className="space-y-3">
+            <CardContent className="space-y-3 pt-4">
               <div className="flex flex-wrap gap-1.5">
                 <Button
                   type="button"
@@ -437,7 +445,7 @@ export function GroceryListWorkspace({
               </div>
               <Button
                 type="button"
-                variant="secondary"
+                variant="default"
                 className="w-full"
                 disabled={generatingPlan}
                 onClick={() => void handleGenerateFromMealPlan()}
@@ -450,11 +458,15 @@ export function GroceryListWorkspace({
         </div>
 
         {/* Shopping Checklist */}
-        <Card className="min-w-0">
-          <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <Card surface="pinned" className="min-w-0">
+          <span
+            aria-hidden="true"
+            className="absolute right-3 top-3 h-3.5 w-3.5 rounded-full border-2 border-bark bg-crimson shadow-sm"
+          />
+          <CardHeader className="flex flex-col gap-3 border-b-2 border-bark/15 bg-honey/45 pb-4 pr-8 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <CardTitle className="flex items-center gap-2 text-xl">
-                <CheckSquare className="h-5 w-5" aria-hidden="true" />
+              <CardTitle className="flex items-center gap-2 font-display text-xl">
+                <CheckSquare className="h-5 w-5 text-primary" aria-hidden="true" />
                 Shopping Checklist
               </CardTitle>
               <CardDescription>
@@ -473,29 +485,32 @@ export function GroceryListWorkspace({
             </Button>
           </CardHeader>
 
-          <CardContent className="space-y-6">
+          <CardContent className="space-y-6 pt-4">
             {loadError && (
-              <p role="alert" className="text-sm text-destructive">
+              <p
+                role="alert"
+                className="rounded-sm border-2 border-bark bg-honey px-3 py-2 text-sm font-medium text-crimson"
+              >
                 {loadError}
               </p>
             )}
             {loading ? (
-              <p className="text-sm text-muted-foreground">
+              <p className="text-sm text-ink-muted">
                 Loading your Grocery List...
               </p>
             ) : items.length === 0 ? (
-              <div className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">
+              <div className="rounded-sm border-2 border-dashed border-bark/35 bg-parchment/60 p-6 text-center text-sm text-ink-muted">
                 Your Grocery List is empty. Push ingredients from any Recipe or
                 Meal Planner date range, or add a manual item on the left.
               </div>
             ) : (
               <>
-                <section aria-label="Items to buy" className="space-y-2">
-                  <h2 className="text-sm font-semibold text-foreground">
+                <section aria-label="Items to buy" className="space-y-2.5">
+                  <h2 className="font-display text-base font-bold text-ink">
                     To buy ({uncheckedItems.length})
                   </h2>
                   {uncheckedItems.length === 0 ? (
-                    <p className="text-sm text-muted-foreground">
+                    <p className="text-sm text-ink-muted">
                       Everything on your list is checked off.
                     </p>
                   ) : (
@@ -506,8 +521,11 @@ export function GroceryListWorkspace({
                 </section>
 
                 {checkedItems.length > 0 && (
-                  <section aria-label="Checked items" className="space-y-2">
-                    <h2 className="text-sm font-semibold text-muted-foreground">
+                  <section
+                    aria-label="Checked items"
+                    className="space-y-2.5 border-t-2 border-bark/15 pt-4"
+                  >
+                    <h2 className="font-display text-base font-bold text-ink-muted">
                       Checked ({checkedItems.length})
                     </h2>
                     <ul className="space-y-2">

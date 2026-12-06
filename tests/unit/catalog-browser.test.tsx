@@ -416,4 +416,40 @@ describe("CatalogBrowser", () => {
     expect(screen.getByText("By Chef Ada")).toBeInTheDocument();
     expect(screen.getByText(/290 kcal \/ serving/i)).toBeInTheDocument();
   });
+
+  it("windows pagination buttons with ellipsis when totalPages exceeds 7", () => {
+    const baseResult = queryCatalogRecipes(BASELINE_CATALOG_RECIPES, {
+      page: 1,
+      pageSize: 6,
+    });
+    const pagedResult = {
+      ...baseResult,
+      mode: "search" as const,
+      page: 10,
+      total: 150,
+      totalPages: 25,
+    };
+
+    render(
+      <CatalogBrowser
+        initialResult={pagedResult}
+        initialQuery={normalizeCatalogQuery({ page: 10, pageSize: 6 })}
+      />,
+    );
+
+    const nav = screen.getByRole("navigation", { name: /catalog pagination/i });
+    expect(nav).toHaveTextContent("…");
+
+    for (const expectedPage of ["Page 1", "Page 9", "Page 10", "Page 11", "Page 25"]) {
+      expect(
+        screen.getByRole("button", { name: expectedPage }),
+      ).toBeInTheDocument();
+    }
+
+    for (const hiddenPage of ["Page 2", "Page 15", "Page 24"]) {
+      expect(
+        screen.queryByRole("button", { name: hiddenPage }),
+      ).not.toBeInTheDocument();
+    }
+  });
 });

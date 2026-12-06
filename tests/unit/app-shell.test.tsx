@@ -221,7 +221,7 @@ describe("AppShell navigation parity", () => {
     );
 
     const profileLink = screen.getByRole("link", { name: "Chef Ada" });
-    expect(profileLink).toHaveAttribute("href", "/profile");
+    expect(profileLink).toHaveAttribute("href", "/u/chef_ada");
 
     const publicProfileLink = screen.getByRole("link", { name: "@chef_ada" });
     expect(publicProfileLink).toHaveAttribute("href", "/u/chef_ada");

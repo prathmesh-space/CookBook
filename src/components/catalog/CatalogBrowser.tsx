@@ -3,10 +3,9 @@
 import * as React from "react";
 import Link from "next/link";
 import {
-  ArrowRight,
-  Bookmark,
-  BookmarkCheck,
   Clock,
+  LayoutGrid,
+  List,
   Loader2,
   Search,
   Shuffle,
@@ -17,11 +16,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
   Card,
-  CardContent,
   CardDescription,
-  CardHeader,
 } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { buildLoginRedirectUrl } from "@/lib/auth/routes";
 import type {
@@ -33,6 +29,7 @@ import {
   buildCatalogSearchParams,
   DEFAULT_CATALOG_PAGE_SIZE,
   formatCatalogTagLabel,
+  getPaginationItems,
   MEAL_SLOT_LABELS,
   type NormalizedCatalogQuery,
 } from "@/lib/recipes/catalog";
@@ -53,12 +50,86 @@ export interface CatalogBrowserProps {
   initialSavedMap?: Record<string, string>;
 }
 
+function MealSlotPixelIcon({ slot }: { slot: MealSlot | "all" }) {
+  switch (slot) {
+    case "all":
+      return (
+        <svg
+          aria-hidden="true"
+          className="h-4 w-4 shrink-0"
+          shapeRendering="crispEdges"
+          viewBox="0 0 16 16"
+        >
+          <rect fill="#4A1F0A" height="12" width="2" x="7" y="2" />
+          <rect fill="#4A1F0A" height="2" width="12" x="2" y="7" />
+          <rect fill="#FFF4D4" height="6" width="6" x="5" y="5" />
+        </svg>
+      );
+    case "breakfast":
+      return (
+        <svg
+          aria-hidden="true"
+          className="h-4 w-4 shrink-0"
+          shapeRendering="crispEdges"
+          viewBox="0 0 16 16"
+        >
+          <rect fill="#4A1F0A" height="6" width="12" x="2" y="6" />
+          <rect fill="#DC9142" height="4" width="10" x="3" y="7" />
+          <rect fill="#F4A925" height="3" width="8" x="4" y="5" />
+          <rect fill="#FFF4D4" height="1" width="4" x="6" y="6" />
+        </svg>
+      );
+    case "lunch":
+      return (
+        <svg
+          aria-hidden="true"
+          className="h-4 w-4 shrink-0"
+          shapeRendering="crispEdges"
+          viewBox="0 0 16 16"
+        >
+          <rect fill="#3EA332" height="6" width="10" x="3" y="3" />
+          <rect fill="#A82419" height="2" width="3" x="6" y="5" />
+          <rect fill="#4A1F0A" height="4" width="12" x="2" y="9" />
+          <rect fill="#B86624" height="2" width="10" x="3" y="10" />
+        </svg>
+      );
+    case "dinner":
+      return (
+        <svg
+          aria-hidden="true"
+          className="h-4 w-4 shrink-0"
+          shapeRendering="crispEdges"
+          viewBox="0 0 16 16"
+        >
+          <rect fill="#4A1F0A" height="9" width="12" x="2" y="4" />
+          <rect fill="#A82419" height="6" width="10" x="3" y="6" />
+          <rect fill="#F4A925" height="2" width="8" x="4" y="5" />
+        </svg>
+      );
+    case "snack":
+      return (
+        <svg
+          aria-hidden="true"
+          className="h-4 w-4 shrink-0"
+          shapeRendering="crispEdges"
+          viewBox="0 0 16 16"
+        >
+          <rect fill="#4A1F0A" height="8" width="12" x="2" y="5" />
+          <rect fill="#2E68A8" height="4" width="10" x="3" y="6" />
+          <rect fill="#DC9142" height="2" width="10" x="3" y="10" />
+          <rect fill="#FFF4D4" height="2" width="2" x="6" y="7" />
+        </svg>
+      );
+  }
+}
+
 interface CheckboxChipGroupProps<T extends string> {
   legend: string;
   options: readonly T[];
   selected: readonly T[];
   formatLabel: (value: T) => string;
   onToggle: (value: T) => void;
+  showIcons?: boolean;
 }
 
 function CheckboxChipGroup<T extends string>({
@@ -67,38 +138,51 @@ function CheckboxChipGroup<T extends string>({
   selected,
   formatLabel,
   onToggle,
+  showIcons = false,
 }: CheckboxChipGroupProps<T>) {
   const selectedSet = new Set<string>(selected);
 
   return (
-    <fieldset className="space-y-2">
-      <legend className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-        {legend}
-      </legend>
-      <div className="flex flex-wrap gap-1.5">
-        {options.map((option) => {
-          const checked = selectedSet.has(option);
-          return (
-            <label
-              key={option}
-              className={cn(
-                "inline-flex cursor-pointer items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium transition-colors focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-1",
-                checked
-                  ? "border-primary bg-primary text-primary-foreground"
-                  : "border-border bg-background text-foreground hover:bg-accent",
-              )}
-            >
-              <input
-                type="checkbox"
-                checked={checked}
-                onChange={() => onToggle(option)}
-                className="h-3.5 w-3.5 rounded border-border accent-primary"
-              />
-              <span>{formatLabel(option)}</span>
-            </label>
-          );
-        })}
-      </div>
+    <fieldset className="flex flex-wrap items-center gap-1.5">
+      <legend className="sr-only">{legend}</legend>
+      {!showIcons && (
+        <span
+          aria-hidden="true"
+          className="mr-0.5 text-xs font-semibold text-ink-muted"
+        >
+          {legend}:
+        </span>
+      )}
+      {options.map((option) => {
+        const checked = selectedSet.has(option);
+        return (
+          <label
+            key={option}
+            className={cn(
+              "inline-flex cursor-pointer items-center gap-1.5 rounded-sm transition-colors focus-within:ring-2 focus-within:ring-amber",
+              showIcons
+                ? "pixel-keycap px-3 py-1.5 font-display text-sm font-semibold"
+                : "border px-2 py-0.5 text-xs font-medium",
+              checked
+                ? showIcons
+                  ? "bg-amber text-ink"
+                  : "border-bark bg-blueberry text-parchment-hi"
+                : showIcons
+                  ? "bg-parchment-hi text-ink-muted hover:bg-parchment hover:text-ink"
+                  : "border-bark/30 bg-parchment/60 text-ink-muted hover:border-bark/60 hover:bg-parchment-hi hover:text-ink",
+            )}
+          >
+            <input
+              type="checkbox"
+              checked={checked}
+              onChange={() => onToggle(option)}
+              className="sr-only"
+            />
+            {showIcons && <MealSlotPixelIcon slot={option as MealSlot} />}
+            <span>{formatLabel(option)}</span>
+          </label>
+        );
+      })}
     </fieldset>
   );
 }
@@ -118,6 +202,7 @@ export function CatalogBrowser({
   const [result, setResult] = React.useState<CatalogPageResult>(initialResult);
   const [query, setQuery] = React.useState<NormalizedCatalogQuery>(initialQuery);
   const [searchInput, setSearchInput] = React.useState(initialQuery.query);
+  const [viewMode, setViewMode] = React.useState<"grid" | "list">("grid");
   const [isLoading, setIsLoading] = React.useState(false);
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
   const [savedMap, setSavedMap] =
@@ -254,12 +339,33 @@ export function CatalogBrowser({
     });
   }
 
+  function handleClearMealSlots() {
+    void fetchCatalog({
+      ...query,
+      query: searchInput.trim(),
+      mealSlots: [],
+      page: 1,
+    });
+  }
+
   function handleCuisineChange(event: React.ChangeEvent<HTMLSelectElement>) {
     const selected = event.target.value;
     void fetchCatalog({
       ...query,
       query: searchInput.trim(),
       cuisines: selected ? [selected] : [],
+      page: 1,
+    });
+  }
+
+  function handleDietarySelectChange(
+    event: React.ChangeEvent<HTMLSelectElement>,
+  ) {
+    const selected = event.target.value;
+    void fetchCatalog({
+      ...query,
+      query: searchInput.trim(),
+      diets: selected ? [selected] : [],
       page: 1,
     });
   }
@@ -309,6 +415,7 @@ export function CatalogBrowser({
     result.totalCount === 0 ? 0 : (result.page - 1) * result.pageSize + 1;
   const endItem = Math.min(result.totalCount, result.page * result.pageSize);
   const selectedCuisine = query.cuisines[0] ?? "";
+  const selectedDiet = query.diets[0] ?? "";
   const currentCatalogQueryString = buildCatalogSearchParams(query).toString();
   const currentCatalogPath = currentCatalogQueryString
     ? `/catalog?${currentCatalogQueryString}`
@@ -346,85 +453,134 @@ export function CatalogBrowser({
 
   return (
     <div className="space-y-6">
-      <header className="space-y-1.5">
-        <h1 className="text-3xl font-bold tracking-tight">Catalog</h1>
-        <p className="text-sm text-muted-foreground sm:text-base">
-          Explore curated and community Published Recipes by keyword, diet,
-          intolerance exclusions, cuisine, and Meal Slot.
+      {/* Page Header */}
+      <header className="border-b-2 border-bark pb-4">
+        <h1 className="font-display text-3xl font-bold tracking-tight text-ink sm:text-4xl">
+          Catalog
+        </h1>
+        <p className="mt-1 max-w-2xl text-sm text-ink-muted sm:text-base">
+          Browse kitchen-tested and community recipes, filter by what you eat,
+          or shuffle for tonight&apos;s dinner.
         </p>
       </header>
 
+      {/* Search & Filter Panel */}
       <section
         aria-label="Search and filter Catalog"
-        className="space-y-4 rounded-xl border border-border bg-card p-4 sm:p-5"
+        className="space-y-3.5 rounded-sm border-2 border-bark bg-honey p-4 shadow-[3px_3px_0_var(--mahogany)]"
       >
+        {/* Top Row: Meal Slot Pixel Chips + Mode Toggle */}
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b-2 border-bark/25 pb-3">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              onClick={handleClearMealSlots}
+              className={cn(
+                "pixel-keycap inline-flex items-center gap-2 rounded-sm px-3 py-1.5 font-display text-sm font-bold transition-colors",
+                query.mealSlots.length === 0
+                  ? "bg-amber text-ink"
+                  : "bg-parchment-hi text-ink-muted hover:bg-parchment hover:text-ink",
+              )}
+            >
+              <MealSlotPixelIcon slot="all" />
+              <span>All Picks</span>
+            </button>
+
+            <CheckboxChipGroup
+              legend="Meal Slot"
+              options={result.facets.mealSlots}
+              selected={query.mealSlots}
+              formatLabel={(slot) => MEAL_SLOT_LABELS[slot]}
+              onToggle={handleToggleMealSlot}
+              showIcons
+            />
+          </div>
+
+          <div className="flex items-center gap-2">
+            {hasActiveFilters && (
+              <Button
+                type="button"
+                variant="parchment"
+                size="sm"
+                onClick={handleResetFilters}
+              >
+                <X className="h-3.5 w-3.5" aria-hidden="true" />
+                Clear filters
+              </Button>
+            )}
+          </div>
+        </div>
+
+        {/* Middle Row: Recessed Search Input + Cuisine + Dietary + Search Button */}
         <form
           onSubmit={handleSearchSubmit}
-          className="flex flex-col gap-2 sm:flex-row sm:items-center"
+          className="flex flex-col items-stretch gap-2.5 lg:flex-row lg:items-center"
         >
-          <div className="relative flex-1">
+          <div className="recessed-slot flex h-10 flex-1 items-center gap-2.5 rounded-sm px-3 focus-within:ring-2 focus-within:ring-amber">
             <Label htmlFor="catalog-search" className="sr-only">
               Search Catalog
             </Label>
             <Search
-              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+              className="h-4 w-4 shrink-0 text-ink"
               aria-hidden="true"
             />
-            <Input
+            <input
               id="catalog-search"
               type="search"
               value={searchInput}
               onChange={(event) => setSearchInput(event.target.value)}
               placeholder="Search recipes, ingredients, or cuisines..."
-              className="pl-9"
+              className="w-full bg-transparent text-sm text-ink placeholder:text-ink-muted/80 focus:outline-none"
             />
           </div>
-          <div className="flex items-center gap-2">
-            <Button type="submit">Search</Button>
-            {hasActiveFilters && (
-              <Button
-                type="button"
-                variant="outline"
-                onClick={handleResetFilters}
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            <div className="flex items-center">
+              <Label htmlFor="catalog-cuisine" className="sr-only">
+                Cuisine
+              </Label>
+              <select
+                id="catalog-cuisine"
+                value={selectedCuisine}
+                onChange={handleCuisineChange}
+                className="h-10 rounded-sm border-2 border-bark bg-parchment-hi pl-3 pr-8 font-display text-sm font-semibold text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber"
               >
-                <X className="h-4 w-4" aria-hidden="true" />
-                Clear filters
-              </Button>
-            )}
+                <option value="">Cuisine: All</option>
+                {result.facets.cuisines.map((cuisine) => (
+                  <option key={cuisine} value={cuisine}>
+                    {cuisine}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="flex items-center">
+              <Label htmlFor="catalog-dietary-select" className="sr-only">
+                Dietary Tags
+              </Label>
+              <select
+                id="catalog-dietary-select"
+                value={selectedDiet}
+                onChange={handleDietarySelectChange}
+                className="h-10 rounded-sm border-2 border-bark bg-parchment-hi pl-3 pr-8 font-display text-sm font-semibold text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber"
+              >
+                <option value="">Dietary: All</option>
+                {result.facets.diets.map((diet) => (
+                  <option key={diet} value={diet}>
+                    {formatCatalogTagLabel(diet)}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <Button type="submit" variant="amber">
+              Search
+            </Button>
           </div>
         </form>
 
-        <div className="grid gap-4 border-t border-border pt-4 md:grid-cols-2">
-          <CheckboxChipGroup
-            legend="Meal Slot"
-            options={result.facets.mealSlots}
-            selected={query.mealSlots}
-            formatLabel={(slot) => MEAL_SLOT_LABELS[slot]}
-            onToggle={handleToggleMealSlot}
-          />
-
-          <div className="space-y-2">
-            <Label
-              htmlFor="catalog-cuisine"
-              className="block text-xs font-semibold uppercase tracking-wide text-muted-foreground"
-            >
-              Cuisine
-            </Label>
-            <select
-              id="catalog-cuisine"
-              value={selectedCuisine}
-              onChange={handleCuisineChange}
-              className="flex h-9 w-full rounded-md border border-border bg-background px-3 py-1.5 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:max-w-xs"
-            >
-              <option value="">All cuisines</option>
-              {result.facets.cuisines.map((cuisine) => (
-                <option key={cuisine} value={cuisine}>
-                  {cuisine}
-                </option>
-              ))}
-            </select>
-          </div>
-
+        {/* Bottom Row: Compact Diets & Intolerances */}
+        <div className="flex flex-col gap-2 border-t border-bark/20 pt-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-5">
           <CheckboxChipGroup
             legend="Diets"
             options={result.facets.diets}
@@ -432,7 +588,6 @@ export function CatalogBrowser({
             formatLabel={formatCatalogTagLabel}
             onToggle={handleToggleDiet}
           />
-
           <CheckboxChipGroup
             legend="Exclude intolerances"
             options={result.facets.intolerances}
@@ -443,8 +598,9 @@ export function CatalogBrowser({
         </div>
       </section>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
-        <p>
+      {/* Results & View Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-ink-muted">
+        <p className="font-medium">
           {result.totalCount === 0
             ? "Showing 0 Recipes"
             : result.mode === "random_picks"
@@ -452,42 +608,68 @@ export function CatalogBrowser({
               : `Showing ${startItem}\u2013${endItem} of ${result.totalCount} Recipes`}
         </p>
 
-        <div className="flex items-center gap-3">
-          {result.mode === "random_picks" && result.totalCount > 0 && (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={isLoading}
-              onClick={handleShufflePicks}
-            >
-              <Shuffle className="h-4 w-4" aria-hidden="true" />
-              Shuffle Picks
-            </Button>
-          )}
-
+        <div className="flex items-center gap-2">
           {isLoading && (
             <div
               role="status"
               aria-live="polite"
-              className="inline-flex items-center gap-2 font-medium text-foreground"
+              className="inline-flex items-center gap-2 font-medium text-ink"
             >
               <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
               <span>Loading Catalog recipes...</span>
             </div>
           )}
+
+          {result.mode === "random_picks" && result.totalCount > 0 && (
+            <Button
+              type="button"
+              variant="parchment"
+              size="sm"
+              disabled={isLoading}
+              onClick={handleShufflePicks}
+              className="font-pixel text-[11px] uppercase"
+            >
+              <Shuffle className="h-3.5 w-3.5" aria-hidden="true" />
+              Shuffle Picks
+            </Button>
+          )}
+
+          <div className="hidden items-center gap-1 sm:flex">
+            <Button
+              type="button"
+              size="icon"
+              variant={viewMode === "grid" ? "amber" : "parchment"}
+              aria-label="Grid view"
+              aria-pressed={viewMode === "grid"}
+              className="h-8 w-8"
+              onClick={() => setViewMode("grid")}
+            >
+              <LayoutGrid className="h-4 w-4" aria-hidden="true" />
+            </Button>
+            <Button
+              type="button"
+              size="icon"
+              variant={viewMode === "list" ? "amber" : "parchment"}
+              aria-label="List view"
+              aria-pressed={viewMode === "list"}
+              className="h-8 w-8"
+              onClick={() => setViewMode("list")}
+            >
+              <List className="h-4 w-4" aria-hidden="true" />
+            </Button>
+          </div>
         </div>
       </div>
 
       {errorMessage && (
         <div
           role="alert"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-900"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-sm border-2 border-bark bg-crimson px-4 py-3 text-sm font-medium text-parchment-hi"
         >
           <span>{errorMessage}</span>
           <Button
             type="button"
-            variant="outline"
+            variant="parchment"
             size="sm"
             onClick={() => void fetchCatalog(query)}
           >
@@ -499,11 +681,14 @@ export function CatalogBrowser({
       {!isLoading && saveFeedback && saveFeedback.kind !== "success" && (
         <div
           role="alert"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-muted/60 px-4 py-3 text-sm text-foreground"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-sm border-2 border-bark bg-honey px-4 py-3 text-sm text-ink"
         >
           <span>{saveFeedback.message}</span>
           {saveFeedback.kind === "auth" && (
-            <Link href={signInHref} className={buttonVariants({ size: "sm" })}>
+            <Link
+              href={signInHref}
+              className={buttonVariants({ variant: "amber", size: "sm" })}
+            >
               Sign in
             </Link>
           )}
@@ -513,46 +698,47 @@ export function CatalogBrowser({
       {!isLoading && saveFeedback && saveFeedback.kind === "success" && (
         <div
           role="status"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm text-emerald-900"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-sm border-2 border-bark bg-sage-tint px-4 py-3 text-sm text-ink"
         >
           <span>{saveFeedback.message}</span>
           <Link
             href="/cookbook"
-            className="font-medium underline underline-offset-4"
+            className="font-semibold text-secondary underline underline-offset-4"
           >
             View Cookbook
           </Link>
         </div>
       )}
 
+      {/* Recipe Grid / List */}
       <div aria-busy={isLoading}>
         {isLoading ? (
-          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
             {Array.from({ length: 6 }).map((_, index) => (
-              <Card key={index} className="overflow-hidden">
-                <div className="aspect-[16/10] animate-pulse bg-muted" />
-                <CardHeader className="space-y-2">
-                  <div className="h-4 w-24 animate-pulse rounded bg-muted" />
-                  <div className="h-5 w-3/4 animate-pulse rounded bg-muted" />
-                  <div className="h-4 w-full animate-pulse rounded bg-muted" />
-                </CardHeader>
+              <Card key={index} className="overflow-hidden p-3.5">
+                <div className="aspect-[16/10] animate-pulse rounded-sm border-2 border-bark/40 bg-sand-slot" />
+                <div className="mt-3 space-y-2">
+                  <div className="h-4 w-24 animate-pulse rounded-sm bg-honey" />
+                  <div className="h-5 w-3/4 animate-pulse rounded-sm bg-honey" />
+                  <div className="h-4 w-full animate-pulse rounded-sm bg-honey" />
+                </div>
               </Card>
             ))}
           </div>
         ) : result.items.length === 0 ? (
-          <Card className="p-8 text-center">
+          <Card surface="honey" className="p-8 text-center">
             <div className="mx-auto max-w-md space-y-3">
-              <h2 className="text-lg font-semibold">
+              <h2 className="font-display text-xl font-bold text-ink">
                 No Catalog Recipes match your current filters
               </h2>
-              <p className="text-sm text-muted-foreground">
+              <p className="text-sm text-ink-muted">
                 Try clearing some dietary filters, removing intolerance
                 exclusions, or searching for a broader ingredient.
               </p>
               {hasActiveFilters && (
                 <Button
                   type="button"
-                  variant="outline"
+                  variant="amber"
                   onClick={handleResetFilters}
                 >
                   Reset filters
@@ -561,117 +747,157 @@ export function CatalogBrowser({
             </div>
           </Card>
         ) : (
-          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          <div
+            className={cn(
+              "grid gap-5",
+              viewMode === "grid"
+                ? "grid-cols-1 md:grid-cols-2 lg:grid-cols-3"
+                : "grid-cols-1",
+            )}
+          >
             {result.items.map((recipe) => {
               const detailHref = `/catalog/${recipe.id}`;
               const isSaved = Boolean(savedMap[recipe.id]);
               const isSaving = Boolean(savingIds[recipe.id]);
+              const inlineTags = [
+                ...recipe.cuisines.slice(0, 1),
+                ...recipe.dietTags.slice(0, 2).map(formatCatalogTagLabel),
+              ];
+
               return (
                 <Card
                   key={recipe.id}
-                  className="group relative flex flex-col overflow-hidden transition-shadow hover:shadow-sm"
+                  className={cn(
+                    "group relative flex justify-between gap-3 overflow-hidden p-3.5 shadow-[3px_3px_0_var(--mahogany)]",
+                    viewMode === "grid"
+                      ? "flex-col"
+                      : "flex-col sm:flex-row sm:gap-5",
+                  )}
                 >
-                  <div className="aspect-[16/10] overflow-hidden bg-muted">
-                    <RecipeCoverImage
-                      src={recipe.imageUrl}
-                      alt={recipe.title}
-                      className="transition-transform duration-200 group-hover:scale-[1.02]"
-                    />
+                  <div
+                    className={cn(
+                      "flex flex-1 flex-col gap-3",
+                      viewMode === "list" && "sm:flex-row sm:gap-5",
+                    )}
+                  >
+                    <div
+                      className={cn(
+                        "recessed-slot aspect-[16/10] w-full shrink-0 overflow-hidden rounded-sm",
+                        viewMode === "list" && "sm:w-64",
+                      )}
+                    >
+                      <RecipeCoverImage
+                        src={recipe.imageUrl}
+                        alt={recipe.title}
+                        className="transition-transform duration-200 group-hover:scale-[1.02]"
+                      />
+                    </div>
+
+                    <div className="flex flex-1 flex-col justify-between gap-2.5">
+                      <div>
+                        {(recipe.source !== "curated" ||
+                          recipe.prepMinutes !== null) && (
+                          <div className="mb-1.5 flex flex-wrap items-center gap-1.5">
+                            {recipe.source !== "curated" && (
+                              <Badge variant="published" className="text-[10px]">
+                                {getRecipeSourceLabel(recipe)}
+                              </Badge>
+                            )}
+                            {recipe.prepMinutes !== null && (
+                              <span className="ml-auto inline-flex items-center gap-1 text-xs tabular-nums text-ink-muted">
+                                <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+                                {recipe.prepMinutes} min
+                              </span>
+                            )}
+                          </div>
+                        )}
+
+                        <h2 className="font-display text-base font-semibold leading-snug text-ink">
+                          <Link
+                            href={detailHref}
+                            className="after:absolute after:inset-0 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber"
+                          >
+                            {recipe.title}
+                          </Link>
+                        </h2>
+
+                        <CardDescription className="mt-1 line-clamp-2">
+                          {recipe.summary}
+                        </CardDescription>
+                      </div>
+
+                      {inlineTags.length > 0 && (
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 font-pixel text-[11px] font-bold">
+                          {inlineTags.map((tag, idx) => (
+                            <span
+                              key={tag}
+                              className={cn(
+                                "inline-flex items-center gap-2",
+                                idx === 0 ? "text-ink" : "text-ink-muted",
+                              )}
+                            >
+                              {idx > 0 && (
+                                <span
+                                  className="text-bark/30"
+                                  aria-hidden="true"
+                                >
+                                  ·
+                                </span>
+                              )}
+                              {tag}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </div>
                   </div>
 
-                  <CardHeader className="flex-1 space-y-2">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      {recipe.source !== "curated" && (
-                        <Badge variant="outline">
-                          {getRecipeSourceLabel(recipe)}
-                        </Badge>
-                      )}
-                      {recipe.mealSlots.map((slot) => (
-                        <Badge key={slot} variant="secondary">
-                          {MEAL_SLOT_LABELS[slot]}
-                        </Badge>
-                      ))}
-                      {recipe.prepMinutes !== null && (
-                        <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-                          <Clock className="h-3.5 w-3.5" aria-hidden="true" />
-                          {recipe.prepMinutes} min
-                        </span>
-                      )}
-                    </div>
-
-                    <h2 className="text-base font-semibold leading-tight tracking-tight">
-                      <Link
-                        href={detailHref}
-                        className="after:absolute after:inset-0 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                      >
-                        {recipe.title}
-                      </Link>
-                    </h2>
-
-                    <CardDescription className="line-clamp-2">
-                      {recipe.summary}
-                    </CardDescription>
-                  </CardHeader>
-
-                  <CardContent className="space-y-3 pt-0">
-                    <div className="flex flex-wrap gap-1.5">
-                      {recipe.cuisines.map((cuisine) => (
-                        <Badge key={cuisine} variant="outline">
-                          {cuisine}
-                        </Badge>
-                      ))}
-                      {recipe.dietTags.slice(0, 2).map((diet) => (
-                        <Badge key={diet} variant="secondary">
-                          {formatCatalogTagLabel(diet)}
-                        </Badge>
-                      ))}
-                    </div>
-
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-                      <span className="truncate">
+                  {/* Card Footer */}
+                  <div className="flex items-center justify-between gap-2 border-t border-bark/15 pt-3 text-xs">
+                    <div className="flex min-w-0 items-center gap-2">
+                      <span className="truncate text-ink-muted">
                         {getCatalogAttributionLabel(recipe)}
                       </span>
                       {recipe.nutritionPerServing && (
-                        <span>
+                        <span className="whitespace-nowrap font-medium tabular-nums text-ink">
                           {recipe.nutritionPerServing.calories} kcal / serving
                         </span>
                       )}
                     </div>
-
-                    <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border pt-3 text-xs text-muted-foreground">
-                      <div className="relative z-10 flex items-center gap-2">
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant={isSaved ? "secondary" : "outline"}
-                          aria-label={`${isSaved ? "Saved" : "Save"} ${recipe.title}`}
-                          aria-pressed={isSaved}
-                          disabled={isSaving}
-                          className="h-7 px-2.5 text-xs"
-                          onClick={() => void handleToggleSave(recipe)}
+                    <div className="relative z-10 flex shrink-0 items-center gap-2">
+                      <button
+                        type="button"
+                        aria-label={`${isSaved ? "Saved" : "Save"} ${recipe.title}`}
+                        aria-pressed={isSaved}
+                        disabled={isSaving}
+                        onClick={() => void handleToggleSave(recipe)}
+                        className="inline-flex items-center justify-center p-0.5 transition-transform active:scale-90 disabled:opacity-50"
+                      >
+                        <svg
+                          aria-hidden="true"
+                          className="h-4 w-5"
+                          shapeRendering="crispEdges"
+                          viewBox="0 0 11 10"
+                          xmlns="http://www.w3.org/2000/svg"
                         >
-                          {isSaved ? (
-                            <BookmarkCheck
-                              className="h-3.5 w-3.5"
-                              aria-hidden="true"
-                            />
-                          ) : (
-                            <Bookmark
-                              className="h-3.5 w-3.5"
-                              aria-hidden="true"
-                            />
-                          )}
-                          <span>
-                            {isSaving ? "Saving..." : isSaved ? "Saved" : "Save"}
-                          </span>
-                        </Button>
-                        <span className="inline-flex items-center gap-1 font-medium text-foreground">
-                          View
-                          <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                        </span>
-                      </div>
+                          <path
+                            d="M2 1h2v1h1v1h1v-1h1v-1h2v1h1v3h-1v1h-1v1h-1v1h-1v1h-1v-1h-1v-1h-1v-1h-1v-1h-1v-3h1z"
+                            fill={isSaved ? "#A82419" : "none"}
+                          />
+                          <path
+                            d="M2 0h2v1h-2z M7 0h2v1h-2z M1 1h1v1h-1z M4 1h1v1h-1z M6 1h1v1h-1z M9 1h1v1h-1z M0 2h1v3h-1z M5 2h1v1h-1z M10 2h1v3h-1z M1 5h1v1h-1z M9 5h1v1h-1z M2 6h1v1h-1z M8 6h1v1h-1z M3 7h1v1h-1z M7 7h1v1h-1z M4 8h1v1h-1z M6 8h1v1h-1z M5 9h1v1h-1z"
+                            fill="#4A1F0A"
+                          />
+                        </svg>
+                      </button>
+                      <Link
+                        href={detailHref}
+                        className="whitespace-nowrap font-semibold text-primary hover:text-ink"
+                      >
+                        View
+                      </Link>
                     </div>
-                  </CardContent>
+                  </div>
                 </Card>
               );
             })}
@@ -679,14 +905,15 @@ export function CatalogBrowser({
         )}
       </div>
 
+      {/* Pagination */}
       {result.mode === "search" && result.totalPages > 1 && (
         <nav
           aria-label="Catalog pagination"
-          className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4"
+          className="flex flex-wrap items-center justify-between gap-3 border-t-2 border-bark pt-4"
         >
           <Button
             type="button"
-            variant="outline"
+            variant="parchment"
             size="sm"
             disabled={result.page <= 1 || isLoading}
             onClick={() => handlePageChange(result.page - 1)}
@@ -695,29 +922,41 @@ export function CatalogBrowser({
           </Button>
 
           <div className="flex flex-wrap items-center gap-1.5">
-            {Array.from({ length: result.totalPages }).map((_, idx) => {
-              const pageNumber = idx + 1;
-              const isCurrent = pageNumber === result.page;
-              return (
-                <Button
-                  key={pageNumber}
-                  type="button"
-                  variant={isCurrent ? "default" : "outline"}
-                  size="sm"
-                  aria-current={isCurrent ? "page" : undefined}
-                  aria-label={`Page ${pageNumber}`}
-                  disabled={isLoading}
-                  onClick={() => handlePageChange(pageNumber)}
-                >
-                  {pageNumber}
-                </Button>
-              );
-            })}
+            {getPaginationItems(result.page, result.totalPages).map(
+              (item, idx) => {
+                if (item === "ellipsis") {
+                  return (
+                    <span
+                      key={`ellipsis-${idx}`}
+                      aria-hidden="true"
+                      className="select-none px-2 font-pixel text-xs text-ink-muted"
+                    >
+                      &hellip;
+                    </span>
+                  );
+                }
+                const isCurrent = item === result.page;
+                return (
+                  <Button
+                    key={item}
+                    type="button"
+                    variant={isCurrent ? "amber" : "parchment"}
+                    size="sm"
+                    aria-current={isCurrent ? "page" : undefined}
+                    aria-label={`Page ${item}`}
+                    disabled={isLoading}
+                    onClick={() => handlePageChange(item)}
+                  >
+                    {item}
+                  </Button>
+                );
+              },
+            )}
           </div>
 
           <Button
             type="button"
-            variant="outline"
+            variant="parchment"
             size="sm"
             disabled={result.page >= result.totalPages || isLoading}
             onClick={() => handlePageChange(result.page + 1)}

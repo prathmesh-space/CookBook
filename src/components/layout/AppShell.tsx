@@ -3,13 +3,42 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Menu, UtensilsCrossed, X } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import {
+  BookMarked,
+  BookOpen,
+  CalendarDays,
+  Flame,
+  HeartPulse,
+  Home,
+  Menu,
+  ShoppingBasket,
+  Sparkles,
+  User,
+  X,
+} from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { isPersonalWorkspacePath } from "@/lib/auth/routes";
 import type { UserSession } from "@/lib/domain/types";
-import { PLANNED_SECTIONS, type PlannedSection } from "@/lib/navigation";
+import {
+  PLANNED_SECTIONS,
+  type PlannedSection,
+  type PlannedSectionId,
+} from "@/lib/navigation";
 import { cn } from "@/lib/utils";
+
+const SECTION_ICONS: Record<PlannedSectionId, React.ComponentType<{ className?: string; "aria-hidden"?: boolean }>> = {
+  home: Home,
+  catalog: BookOpen,
+  feed: Flame,
+  cookbook: BookMarked,
+  "ai-chef": Sparkles,
+  planner: CalendarDays,
+  "grocery-list": ShoppingBasket,
+  health: HeartPulse,
+};
+
+const PUBLIC_SECTIONS = PLANNED_SECTIONS.filter((s) => !s.requiresAuth);
+const KITCHEN_SECTIONS = PLANNED_SECTIONS.filter((s) => s.requiresAuth);
 
 export interface AppShellProps {
   session: UserSession | null;
@@ -22,49 +51,66 @@ function isSectionActive(pathname: string | null, href: string): boolean {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
-function NavLinkList({
-  sections,
-  pathname,
-  isAuthenticated,
-  className,
-  itemClassName,
+function NavLinkItem({
+  section,
+  active,
+  disablePrefetch,
+  variant,
   onNavigate,
 }: {
-  sections: readonly PlannedSection[];
-  pathname: string | null;
-  isAuthenticated: boolean;
-  className?: string;
-  itemClassName?: string;
+  section: PlannedSection;
+  active: boolean;
+  disablePrefetch: boolean;
+  variant: "desktop" | "mobile";
   onNavigate?: () => void;
 }) {
-  return (
-    <ul className={className}>
-      {sections.map((section) => {
-        const active = isSectionActive(pathname, section.href);
-        const disablePrefetch =
-          !isAuthenticated && isPersonalWorkspacePath(section.href);
+  const Icon = SECTION_ICONS[section.id];
 
-        return (
-          <li key={section.id}>
-            <Link
-              href={section.href}
-              prefetch={disablePrefetch ? false : undefined}
-              aria-current={active ? "page" : undefined}
-              onClick={onNavigate}
-              className={cn(
-                "whitespace-nowrap rounded-md px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                active
-                  ? "bg-accent text-accent-foreground"
-                  : "text-muted-foreground hover:bg-accent/70 hover:text-foreground",
-                itemClassName,
-              )}
-            >
-              {section.label}
-            </Link>
-          </li>
-        );
-      })}
-    </ul>
+  if (variant === "mobile") {
+    return (
+      <li>
+        <Link
+          href={section.href}
+          prefetch={disablePrefetch ? false : undefined}
+          aria-current={active ? "page" : undefined}
+          onClick={onNavigate}
+          className={cn(
+            "flex w-full items-center gap-2.5 rounded-sm border-2 px-3 py-2 font-display text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber",
+            active
+              ? "border-bark bg-parchment-hi font-bold text-ink shadow-[inset_4px_0_0_0_var(--amber)]"
+              : "border-transparent text-ink hover:border-bark/35 hover:bg-parchment-hi/75",
+          )}
+        >
+          <Icon
+            className={cn(
+              "h-4 w-4 shrink-0",
+              active ? "text-primary" : "text-ink-muted",
+            )}
+            aria-hidden={true}
+          />
+          <span>{section.label}</span>
+        </Link>
+      </li>
+    );
+  }
+
+  return (
+    <li className="flex items-center">
+      <Link
+        href={section.href}
+        prefetch={disablePrefetch ? false : undefined}
+        aria-current={active ? "page" : undefined}
+        onClick={onNavigate}
+        className={cn(
+          "whitespace-nowrap rounded-sm border-2 font-display text-sm font-semibold leading-none transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber",
+          active
+            ? "border-bark bg-amber px-3 py-1.5 font-bold text-ink shadow-[inset_0_2px_0_0_var(--gold),0_2px_0_0_var(--bark)]"
+            : "border-transparent px-2.5 py-1.5 text-parchment-hi/95 hover:text-gold",
+        )}
+      >
+        {section.label}
+      </Link>
+    </li>
   );
 }
 
@@ -116,151 +162,221 @@ export function AppShell({ session, children }: AppShellProps) {
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-background text-foreground">
-      <header className="sticky top-0 z-30 border-b border-border bg-background/95 backdrop-blur print:hidden">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-2 px-4 sm:gap-4 sm:px-6">
-          <Link
-            href="/"
-            onClick={closeMobileMenu}
-            className="inline-flex shrink-0 items-center gap-2 font-semibold tracking-tight text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <UtensilsCrossed className="h-5 w-5" aria-hidden="true" />
-            <span>CookBook</span>
-          </Link>
-
-          <nav
-            aria-label="Primary navigation"
-            className="hidden items-center lg:flex"
-          >
-            <NavLinkList
-              sections={PLANNED_SECTIONS}
-              pathname={pathname}
-              isAuthenticated={Boolean(session)}
-              className="flex items-center gap-1"
-            />
-          </nav>
-
-          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-            {session ? (
-              <>
-                <Link
-                  href="/profile"
-                  onClick={closeMobileMenu}
-                  className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-full"
-                >
-                  <Badge
-                    variant="outline"
-                    className="max-w-[96px] truncate px-2.5 py-1 sm:max-w-[180px] sm:px-3"
-                  >
-                    {session.user.displayName}
-                  </Badge>
-                </Link>
-                {session.user.username && (
+    <div className="min-h-screen bg-meadow p-2 text-ink sm:p-4 md:p-6">
+      {/* 3-Layer Stepped Oak Bevel Picture-Frame Border */}
+      <div className="mx-auto max-w-7xl rounded-sm bg-bark p-1 shadow-[0_6px_0_rgba(74,31,10,0.28)]">
+        <div className="rounded-sm bg-oak p-1.5 shadow-[inset_3px_3px_0_var(--cedar),inset_-3px_-3px_0_var(--mahogany)]">
+          <div className="rounded-sm bg-mahogany p-1 shadow-[inset_2px_2px_0_var(--cedar),inset_-2px_-2px_0_var(--bark)]">
+            <div className="flex min-h-[calc(100vh-3rem)] flex-col bg-parchment">
+              <header className="w-full border-b-2 border-bark bg-oak shadow-[inset_0_2px_0_0_var(--cedar),inset_0_-2px_0_0_var(--mahogany)] print:hidden">
+                <div className="mx-auto flex min-h-14 max-w-7xl items-center justify-between gap-2 px-3 sm:gap-3 sm:px-5">
                   <Link
-                    href={`/u/${session.user.username}`}
+                    href="/"
                     onClick={closeMobileMenu}
-                    className="hidden sm:inline-flex rounded-sm px-1.5 py-1 text-xs font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="pixel-keycap inline-flex shrink-0 items-center gap-2 rounded-sm bg-parchment-hi px-2.5 py-1 font-display text-base font-bold tracking-tight text-ink hover:bg-parchment focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber"
                   >
-                    @{session.user.username}
+                    <svg
+                      aria-hidden="true"
+                      className="h-4 w-5 shrink-0"
+                      shapeRendering="crispEdges"
+                      viewBox="0 0 20 17"
+                      xmlns="http://www.w3.org/2000/svg"
+                    >
+                      <path
+                        d="M13 0h2v1h-2z M15 1h1v2h-1z M13 2h2v1h-2z M14 3h1v1h-1z M17 1h2v1h-2z M19 2h1v2h-1z M17 3h2v1h-2z M18 4h1v1h-1z M8 1h2v1h-2z M7 2h1v1h-1z M10 2h1v1h-1z M5 3h8v1h-8z M3 4h2v1h-2z M13 4h2v1h-2z M2 5h14v1h-14z M3 7h12v1h-12z M1 8h2v1h-2z M0 9h1v1h-1z M1 10h2v1h-2z M15 8h2v1h-2z M17 9h1v1h-1z M15 10h2v1h-2z M3 8h1v7h-1z M14 8h1v7h-1z M4 15h1v1h-1z M13 15h1v1h-1z M5 16h8v1h-8z M5 9h1v4h-1z M6 14h1v1h-1z"
+                        fill="#4A1F0A"
+                      />
+                    </svg>
+                    <span>CookBook</span>
                   </Link>
+
+                  <nav
+                    aria-label="Primary navigation"
+                    className="hidden self-center lg:flex"
+                  >
+                    <ul className="flex items-center gap-0.5 xl:gap-1">
+                      {PUBLIC_SECTIONS.map((section) => (
+                        <NavLinkItem
+                          key={section.id}
+                          section={section}
+                          active={isSectionActive(pathname, section.href)}
+                          disablePrefetch={false}
+                          variant="desktop"
+                        />
+                      ))}
+                      {KITCHEN_SECTIONS.map((section) => (
+                        <NavLinkItem
+                          key={section.id}
+                          section={section}
+                          active={isSectionActive(pathname, section.href)}
+                          disablePrefetch={!session && isPersonalWorkspacePath(section.href)}
+                          variant="desktop"
+                        />
+                      ))}
+                    </ul>
+                  </nav>
+
+                  <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+                    {session ? (
+                      <>
+                        <Link
+                          href={
+                            session.user.username
+                              ? `/u/${session.user.username}`
+                              : "/profile"
+                          }
+                          onClick={closeMobileMenu}
+                          title={`${session.user.displayName}${session.user.username ? ` (@${session.user.username})` : ""}`}
+                          className="pixel-keycap inline-flex h-8 w-8 items-center justify-center rounded-sm bg-parchment-hi text-ink hover:bg-parchment focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber"
+                        >
+                          <User className="h-4 w-4 shrink-0" aria-hidden="true" />
+                          <span className="sr-only">
+                            {session.user.displayName}
+                          </span>
+                        </Link>
+                        {session.user.username && (
+                          <Link
+                            href={`/u/${session.user.username}`}
+                            onClick={closeMobileMenu}
+                            className="sr-only focus:not-sr-only focus:inline-flex focus:items-center focus:rounded-sm focus:border focus:border-bark focus:bg-parchment-hi focus:px-2 focus:py-1 focus:font-pixel focus:text-[11px] focus:font-bold focus:text-ink focus:outline-none focus:ring-2 focus:ring-amber"
+                          >
+                            @{session.user.username}
+                          </Link>
+                        )}
+                      </>
+                    ) : (
+                      <Link
+                        href="/login"
+                        onClick={closeMobileMenu}
+                        className={cn(
+                          buttonVariants({ variant: "amber", size: "sm" }),
+                          "h-8 px-3 text-xs sm:text-sm",
+                        )}
+                      >
+                        Sign in
+                      </Link>
+                    )}
+
+                    <Button
+                      variant="parchment"
+                      size="icon"
+                      className="h-9 w-9 lg:hidden"
+                      aria-label="Toggle navigation menu"
+                      aria-expanded={mobileMenuOpen}
+                      aria-controls="mobile-nav-drawer"
+                      onClick={() =>
+                        setOpenPathname((prev) =>
+                          prev === currentPath ? null : currentPath,
+                        )
+                      }
+                    >
+                      {mobileMenuOpen ? (
+                        <X className="h-5 w-5" aria-hidden="true" />
+                      ) : (
+                        <Menu className="h-5 w-5" aria-hidden="true" />
+                      )}
+                    </Button>
+                  </div>
+                </div>
+
+                {mobileMenuOpen && (
+                  <nav
+                    id="mobile-nav-drawer"
+                    aria-label="Mobile navigation"
+                    className="border-t-2 border-bark bg-honey px-4 py-3 shadow-[inset_0_3px_0_0_rgba(111,46,14,0.16)] lg:hidden"
+                  >
+                    <div className="space-y-3">
+                      <div>
+                        <p className="mb-1 px-1 font-display text-xs font-bold text-ink-muted">
+                          Discover
+                        </p>
+                        <ul className="grid grid-cols-1 gap-1 sm:grid-cols-3">
+                          {PUBLIC_SECTIONS.map((section) => (
+                            <NavLinkItem
+                              key={section.id}
+                              section={section}
+                              active={isSectionActive(pathname, section.href)}
+                              disablePrefetch={false}
+                              variant="mobile"
+                              onNavigate={closeMobileMenu}
+                            />
+                          ))}
+                        </ul>
+                      </div>
+                      <div className="border-t border-bark/25 pt-2.5">
+                        <p className="mb-1 px-1 font-display text-xs font-bold text-ink-muted">
+                          My Kitchen
+                        </p>
+                        <ul className="grid grid-cols-1 gap-1 sm:grid-cols-2">
+                          {KITCHEN_SECTIONS.map((section) => (
+                            <NavLinkItem
+                              key={section.id}
+                              section={section}
+                              active={isSectionActive(pathname, section.href)}
+                              disablePrefetch={!session && isPersonalWorkspacePath(section.href)}
+                              variant="mobile"
+                              onNavigate={closeMobileMenu}
+                            />
+                          ))}
+                        </ul>
+                      </div>
+                    </div>
+                  </nav>
                 )}
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={signingOut}
-                  onClick={handleSignOut}
-                  className="px-2.5 text-xs sm:px-3 sm:text-sm"
-                >
-                  {signingOut ? "Signing out..." : "Sign out"}
-                </Button>
-              </>
-            ) : (
-              <Link
-                href="/login"
-                onClick={closeMobileMenu}
-                className={buttonVariants({ variant: "outline", size: "sm" })}
-              >
-                Sign in
-              </Link>
-            )}
+              </header>
 
-            <Button
-              variant="ghost"
-              size="icon"
-              className="lg:hidden"
-              aria-label="Toggle navigation menu"
-              aria-expanded={mobileMenuOpen}
-              aria-controls="mobile-nav-drawer"
-              onClick={() =>
-                setOpenPathname((prev) =>
-                  prev === currentPath ? null : currentPath,
-                )
-              }
-            >
-              {mobileMenuOpen ? (
-                <X className="h-5 w-5" aria-hidden="true" />
-              ) : (
-                <Menu className="h-5 w-5" aria-hidden="true" />
-              )}
-            </Button>
+              <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 sm:py-8">
+                {signOutError && (
+                  <div
+                    role="alert"
+                    className="mb-4 rounded-sm border-2 border-bark bg-crimson px-3 py-2 text-sm font-medium text-parchment-hi"
+                  >
+                    {signOutError}
+                  </div>
+                )}
+                {children}
+              </main>
+
+              <footer className="border-t-2 border-bark bg-honey/60">
+                <div className="mx-auto flex max-w-7xl flex-col gap-2 px-4 py-4 text-sm text-ink-muted sm:flex-row sm:items-center sm:justify-between sm:px-6">
+                  <span>
+                    CookBook — Recipe discovery, Cookbook, Meal Planner, and Nutrition
+                  </span>
+                  <div className="flex items-center gap-4 font-semibold text-primary">
+                    <Link
+                      href="/catalog"
+                      onClick={closeMobileMenu}
+                      className="hover:text-ink"
+                    >
+                      Catalog
+                    </Link>
+                    <Link
+                      href="/health"
+                      prefetch={session ? undefined : false}
+                      onClick={closeMobileMenu}
+                      className="hover:text-ink"
+                    >
+                      Health
+                    </Link>
+                    {session && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={signingOut}
+                        onClick={handleSignOut}
+                        className="h-7 px-2.5 text-xs"
+                      >
+                        {signingOut ? "Signing out..." : "Sign out"}
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              </footer>
+            </div>
           </div>
         </div>
-
-        {mobileMenuOpen && (
-          <nav
-            id="mobile-nav-drawer"
-            aria-label="Mobile navigation"
-            className="border-t border-border bg-background px-4 py-3 lg:hidden"
-          >
-            <NavLinkList
-              sections={PLANNED_SECTIONS}
-              pathname={pathname}
-              isAuthenticated={Boolean(session)}
-              className="flex flex-col gap-1"
-              itemClassName="block w-full"
-              onNavigate={closeMobileMenu}
-            />
-          </nav>
-        )}
-      </header>
-
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6">
-        {signOutError && (
-          <div
-            role="alert"
-            className="mb-4 rounded-md border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-900"
-          >
-            {signOutError}
-          </div>
-        )}
-        {children}
-      </main>
-
-      <footer className="border-t border-border bg-muted/30">
-        <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-6 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:px-6">
-          <span>
-            CookBook — Recipe discovery, Cookbook, Meal Planner, and Nutrition
-          </span>
-          <div className="flex items-center gap-4">
-            <Link
-              href="/catalog"
-              onClick={closeMobileMenu}
-              className="hover:text-foreground"
-            >
-              Catalog
-            </Link>
-            <Link
-              href="/health"
-              prefetch={session ? undefined : false}
-              onClick={closeMobileMenu}
-              className="hover:text-foreground"
-            >
-              Health
-            </Link>
-          </div>
-        </div>
-      </footer>
+      </div>
     </div>
   );
 }

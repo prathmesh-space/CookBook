@@ -1,18 +1,46 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #0f172a;
-  --card: #ffffff;
-  --card-foreground: #0f172a;
-  --muted: #f1f5f9;
-  --muted-foreground: #475569;
-  --border: #e2e8f0;
-  --primary: #0f172a;
-  --primary-foreground: #f8fafc;
-  --accent: #f1f5f9;
-  --accent-foreground: #0f172a;
-  --ring: #0f172a;
+  /* Pastoral Ledger Core Surfaces */
+  --meadow: #d6c191;
+  --parchment: #fce7b2;
+  --parchment-hi: #fff4d4;
+  --honey: #f6d79a;
+  --sand-slot: #e2b572;
+  --sand-deep: #cfa05e;
+
+  /* Wood & Ink */
+  --oak: #b86624;
+  --cedar: #dc9142;
+  --mahogany: #6f2e0e;
+  --bark: #4a1f0a;
+  --ink: #3e1a08;
+  --ink-muted: #7a421a;
+
+  /* Valley Accents */
+  --amber: #f4a925;
+  --gold: #ffd046;
+  --sage: #3ea332;
+  --sage-deep: #006e02;
+  --sage-tint: #e3eed4;
+  --crimson: #a82419;
+  --blueberry: #3b7cc4;
+
+  /* Semantic Theme Mapping */
+  --background: #fce7b2;
+  --foreground: #3e1a08;
+  --card: #fff4d4;
+  --card-foreground: #3e1a08;
+  --muted: #f6d79a;
+  --muted-foreground: #7a421a;
+  --border: #4a1f0a;
+  --primary: #914802;
+  --primary-foreground: #fff4d4;
+  --secondary: #006e02;
+  --secondary-foreground: #fff4d4;
+  --accent: #fff4d4;
+  --accent-foreground: #3e1a08;
+  --ring: #f4a925;
 }
 
 @theme inline {
@@ -25,16 +53,82 @@
   --color-border: var(--border);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-ring: var(--ring);
+
+  /* Named Pastoral Ledger Palette */
+  --color-meadow: var(--meadow);
+  --color-parchment: var(--parchment);
+  --color-parchment-hi: var(--parchment-hi);
+  --color-honey: var(--honey);
+  --color-sand-slot: var(--sand-slot);
+  --color-sand-deep: var(--sand-deep);
+  --color-oak: var(--oak);
+  --color-cedar: var(--cedar);
+  --color-mahogany: var(--mahogany);
+  --color-bark: var(--bark);
+  --color-ink: var(--ink);
+  --color-ink-muted: var(--ink-muted);
+  --color-amber: var(--amber);
+  --color-gold: var(--gold);
+  --color-sage: var(--sage);
+  --color-sage-deep: var(--sage-deep);
+  --color-sage-tint: var(--sage-tint);
+  --color-crimson: var(--crimson);
+  --color-blueberry: var(--blueberry);
+
+  /* Typography */
+  --font-sans: var(--font-jakarta), "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-display: var(--font-pixelify), "Pixelify Sans", monospace;
+  --font-pixel: var(--font-silkscreen), "Silkscreen", monospace;
 }
 
 html,
 body {
   min-height: 100%;
-  background-color: var(--background);
+  background-color: var(--meadow);
   color: var(--foreground);
+}
+
+@layer components {
+  /* Stepped Oak Bevel: 3-layer pixel wood trim */
+  .oak-bevel {
+    background-color: var(--oak);
+    border: 3px solid var(--bark);
+    box-shadow:
+      inset 3px 3px 0 0 var(--cedar),
+      inset -3px -3px 0 0 var(--mahogany),
+      0 4px 0 0 rgba(74, 31, 10, 0.28);
+  }
+
+  /* Recessed Sand Slot for inputs & wells */
+  .recessed-slot {
+    background-color: var(--sand-slot);
+    border: 2px solid var(--bark);
+    box-shadow:
+      inset 2px 2px 0 0 rgba(111, 46, 14, 0.35),
+      inset -1px -1px 0 0 rgba(255, 244, 212, 0.35);
+  }
+
+  /* Tactile 4px pixel keycap lip */
+  .pixel-keycap {
+    border: 2px solid var(--bark);
+    box-shadow: 0 3px 0 0 var(--bark);
+    transition: transform 80ms ease, box-shadow 80ms ease, background-color 120ms ease;
+  }
+
+  .pixel-keycap:hover:not(:disabled) {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 0 0 var(--bark);
+  }
+
+  .pixel-keycap:active:not(:disabled) {
+    transform: translateY(2px);
+    box-shadow: 0 1px 0 0 var(--bark);
+  }
 }
 
 @media print {

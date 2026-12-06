@@ -1353,28 +1353,71 @@ export function createSupabaseAppBackend(supabase: SupabaseClient): AppBackend {
       const normalized = normalizeCatalogQuery(query);
       const mode = resolveCatalogMode(normalized);
 
-      const { data: facetData, error: facetError } = await supabase
-        .from("recipes")
-        .select("id, cuisines, meal_slots, diet_tags, intolerances")
-        .eq("is_public", true);
+      let facets: CatalogFacets | null = null;
+      const rpcClient = supabase as unknown as {
+        rpc?: (fn: string) => Promise<{
+          data: {
+            cuisines?: string[];
+            diet_tags?: string[];
+            intolerances?: string[];
+          } | null;
+          error: { message: string } | null;
+        }>;
+      };
 
-      if (facetError) {
-        return {
-          ok: false,
-          error: {
-            code: "backend_error",
-            message: facetError.message || "Unable to load Catalog facets.",
-          },
-        };
+      if (typeof rpcClient.rpc === "function") {
+        const rpcRes = await rpcClient.rpc("get_public_catalog_facets");
+        if (!rpcRes.error && rpcRes.data && typeof rpcRes.data === "object") {
+          facets = extractFacetsFromRows([
+            {
+              cuisines: rpcRes.data.cuisines ?? [],
+              meal_slots: [],
+              diet_tags: rpcRes.data.diet_tags ?? [],
+              intolerances: rpcRes.data.intolerances ?? [],
+            },
+          ]);
+        }
       }
 
-      const facetRows = (facetData ?? []) as Array<
-        RecipeFacetRow & { id: string }
-      >;
-      const facets = extractFacetsFromRows(facetRows);
+      if (!facets) {
+        const { data: facetData, error: facetError } = await supabase
+          .from("recipes")
+          .select("cuisines, meal_slots, diet_tags, intolerances")
+          .eq("is_public", true);
+
+        if (facetError) {
+          return {
+            ok: false,
+            error: {
+              code: "backend_error",
+              message: facetError.message || "Unable to load Catalog facets.",
+            },
+          };
+        }
+
+        facets = extractFacetsFromRows((facetData ?? []) as RecipeFacetRow[]);
+      }
 
       if (mode === "random_picks") {
-        const totalCount = facetRows.length;
+        const { data: idRows, error: idError } = await supabase
+          .from("recipes")
+          .select("id")
+          .eq("is_public", true);
+
+        if (idError) {
+          return {
+            ok: false,
+            error: {
+              code: "backend_error",
+              message: idError.message || "Unable to query Catalog recipes.",
+            },
+          };
+        }
+
+        const allIds = ((idRows ?? []) as Array<{ id: string }>).map(
+          (row) => row.id,
+        );
+        const totalCount = allIds.length;
         if (totalCount === 0) {
           return {
             ok: true,
@@ -1390,10 +1433,7 @@ export function createSupabaseAppBackend(supabase: SupabaseClient): AppBackend {
           };
         }
 
-        const pickedIds = sampleRandomCatalogItems(
-          facetRows.map((row) => row.id),
-          RANDOM_PICKS_COUNT,
-        );
+        const pickedIds = sampleRandomCatalogItems(allIds, RANDOM_PICKS_COUNT);
         const { data: pickedRows, error: pickedError } = await supabase
           .from("recipes")
           .select(RECIPE_SELECT_COLUMNS)

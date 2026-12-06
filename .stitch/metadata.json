@@ -1,0 +1,37 @@
+{
+  "projectId": "12933362654487566541",
+  "projectName": "projects/12933362654487566541",
+  "title": "CookBook — Pastoral Editorial",
+  "designSystem": {
+    "name": "assets/225269382079685791",
+    "displayName": "CookBook — Pastoral Editorial",
+    "colorMode": "LIGHT",
+    "headlineFont": "SPACE_MONO",
+    "bodyFont": "PLUS_JAKARTA_SANS",
+    "labelFont": "SPACE_MONO",
+    "roundness": "ROUND_FOUR",
+    "customColor": "#B86624"
+  },
+  "screens": [
+    {
+      "id": "6f2d143f8c41481ab42e0ff6d185a3bc",
+      "name": "projects/12933362654487566541/screens/6f2d143f8c41481ab42e0ff6d185a3bc",
+      "title": "CookBook Catalog — Pastoral Ledger",
+      "deviceType": "DESKTOP",
+      "width": 2560,
+      "height": 3412,
+      "htmlPath": ".stitch/designs/catalog-pastoral-ledger.html",
+      "screenshotPath": ".stitch/designs/catalog-pastoral-ledger.png"
+    },
+    {
+      "id": "8effd93fc33d4722bebb5c92cc50ee81",
+      "name": "projects/12933362654487566541/screens/8effd93fc33d4722bebb5c92cc50ee81",
+      "title": "CookBook Catalog",
+      "deviceType": "DESKTOP",
+      "width": 2560,
+      "height": 3916,
+      "htmlPath": ".stitch/designs/catalog.html",
+      "screenshotPath": ".stitch/designs/catalog.png"
+    }
+  ]
+}

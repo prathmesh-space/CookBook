@@ -7,8 +7,6 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import {
   Card,
   CardContent,
-  CardDescription,
-  CardHeader,
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -163,54 +161,58 @@ export function ProfileSettingsForm({
   }
 
   return (
-    <Card className="mx-auto max-w-2xl">
-      <CardHeader className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-        <div className="space-y-1">
-          <h1 className="text-2xl font-semibold leading-tight tracking-tight">
-            Profile settings
-          </h1>
-          <CardDescription>
-            Manage your @username, public bio, social links, Top 3 favorites,
-            and dietary preferences.
-          </CardDescription>
+    <div className="mx-auto max-w-3xl space-y-6">
+      <header className="oak-bevel rounded-sm p-5 text-parchment-hi sm:p-6">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <div className="space-y-1.5">
+            <h1 className="font-display text-3xl font-bold tracking-tight text-parchment-hi sm:text-4xl">
+              Profile settings
+            </h1>
+            <p className="max-w-xl text-sm leading-relaxed text-parchment/90">
+              Manage your @username, public bio, social links, Top 3 favorites,
+              and dietary preferences.
+            </p>
+          </div>
+          {username.trim() && !needsUsername && (
+            <Link
+              href={`/u/${username.trim().toLowerCase()}`}
+              className={buttonVariants({ variant: "secondary", size: "sm" })}
+            >
+              View public profile
+            </Link>
+          )}
         </div>
-        {username.trim() && !needsUsername && (
-          <Link
-            href={`/u/${username.trim().toLowerCase()}`}
-            className={buttonVariants({ variant: "outline", size: "sm" })}
-          >
-            View public profile
-          </Link>
-        )}
-      </CardHeader>
-      <CardContent className="space-y-4">
-        {needsUsername && (
-          <div
-            role="status"
-            className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-950"
-          >
-            Choose a @username below before publishing recipes, commenting, or
-            viewing your public profile.
-          </div>
-        )}
+      </header>
 
-        {errorMessage && (
-          <div
-            role="alert"
-            className="rounded-md border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-900"
-          >
-            {errorMessage}
-          </div>
-        )}
+      <Card surface="parchment">
+        <CardContent className="space-y-5 pt-6">
+          {needsUsername && (
+            <div
+              role="status"
+              className="rounded-sm border-2 border-bark bg-honey px-3.5 py-2.5 text-sm font-medium text-ink"
+            >
+              Choose a @username below before publishing recipes, commenting, or
+              viewing your public profile.
+            </div>
+          )}
 
-        {savedMessage && (
-          <div
-            role="status"
-            className="rounded-md border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm text-emerald-900"
-          >
-            {savedMessage}
-          </div>
-        )}
+          {errorMessage && (
+            <div
+              role="alert"
+              className="rounded-sm border-2 border-bark bg-honey px-3.5 py-2.5 text-sm font-medium text-crimson"
+            >
+              {errorMessage}
+            </div>
+          )}
+
+          {savedMessage && (
+            <div
+              role="status"
+              className="rounded-sm border-2 border-bark bg-sage-tint px-3.5 py-2.5 text-sm font-medium text-ink"
+            >
+              {savedMessage}
+            </div>
+          )}
 
         <form onSubmit={handleSubmit} className="space-y-5">
           <div className="grid gap-4 sm:grid-cols-2">
@@ -270,12 +272,14 @@ export function ProfileSettingsForm({
               value={bio}
               onChange={(event) => setBio(event.target.value)}
               disabled={saving}
-              className="flex w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+              className="recessed-slot flex w-full rounded-sm px-3 py-2 text-sm text-ink placeholder:text-ink-muted/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50"
             />
           </div>
 
-          <fieldset className="space-y-3 rounded-lg border border-border p-4">
-            <legend className="px-1 text-sm font-medium">Social links</legend>
+          <fieldset className="space-y-3 rounded-sm border-2 border-bark/25 bg-parchment-hi/70 p-4">
+            <legend className="px-1.5 font-display text-base font-bold text-ink">
+              Social links
+            </legend>
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <Label htmlFor="profile-website">Website</Label>
@@ -328,8 +332,8 @@ export function ProfileSettingsForm({
             </div>
           </fieldset>
 
-          <fieldset className="space-y-3 rounded-lg border border-border p-4">
-            <legend className="px-1 text-sm font-medium">
+          <fieldset className="space-y-3 rounded-sm border-2 border-bark/25 bg-parchment-hi/70 p-4">
+            <legend className="px-1.5 font-display text-base font-bold text-ink">
               Top 3 Favorite Public Recipes ({topRecipeIds.length}/3)
             </legend>
             {topRecipeIds.length > 0 ? (
@@ -339,9 +343,9 @@ export function ProfileSettingsForm({
                   return (
                     <li
                       key={id}
-                      className="flex items-center justify-between gap-2 rounded-md border border-border bg-muted/40 px-3 py-2 text-sm"
+                      className="flex items-center justify-between gap-2 rounded-sm border border-bark/25 bg-parchment-hi px-3 py-2 text-sm text-ink"
                     >
-                      <span className="truncate">
+                      <span className="truncate font-medium">
                         #{index + 1} {recipe ? recipe.title : id}
                       </span>
                       <Button
@@ -358,7 +362,7 @@ export function ProfileSettingsForm({
                 })}
               </ul>
             ) : (
-              <p className="text-xs text-muted-foreground">
+              <p className="text-xs text-ink-muted">
                 No Top 3 favorites pinned yet. Pick up to 3 public recipes below
                 or click &ldquo;Pin to Top 3&rdquo; on any public recipe.
               </p>
@@ -406,11 +410,12 @@ export function ProfileSettingsForm({
             />
           </div>
 
-          <Button type="submit" disabled={saving}>
+          <Button type="submit" variant="sage" disabled={saving}>
             {saving ? "Saving..." : "Save profile"}
           </Button>
         </form>
       </CardContent>
     </Card>
+    </div>
   );
 }

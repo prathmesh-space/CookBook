@@ -10,7 +10,11 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "seed:catalog": "node scripts/seed-themealdb.mjs",
+    "seed:bulk": "node scripts/seed-foodcom.mjs",
+    "seed:indian": "node scripts/seed-indian.mjs",
+    "seed:feed": "node scripts/seed-feed.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",

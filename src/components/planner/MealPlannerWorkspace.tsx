@@ -401,7 +401,7 @@ export function MealPlannerWorkspace({
       pushToast(
         "error",
         parsed.error.issues[0]?.message ||
-          `Servings multiplier must be between ${MIN_SERVINGS_MULTIPLIER} and ${MAX_SERVINGS_MULTIPLIER}.`,
+        `Servings multiplier must be between ${MIN_SERVINGS_MULTIPLIER} and ${MAX_SERVINGS_MULTIPLIER}.`,
       );
       return null;
     }
@@ -541,12 +541,12 @@ export function MealPlannerWorkspace({
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
         {/* Calendar Card */}
-        <Card className="min-w-0">
-          <CardHeader className="space-y-3">
+        <Card surface="parchment" className="min-w-0">
+          <CardHeader className="space-y-3 border-b-2 border-bark/15 bg-honey/45 pb-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <CalendarIcon className="h-5 w-5 text-primary" />
-                <CardTitle className="text-xl">{grid.monthLabel}</CardTitle>
+                <CalendarIcon className="h-5 w-5 text-primary" aria-hidden="true" />
+                <CardTitle className="font-display text-xl">{grid.monthLabel}</CardTitle>
               </div>
               <div className="flex items-center gap-1.5">
                 <Button
@@ -556,7 +556,7 @@ export function MealPlannerWorkspace({
                   aria-label="Previous month"
                   onClick={() => stepMonth(-1)}
                 >
-                  <ChevronLeft className="h-4 w-4" />
+                  <ChevronLeft className="h-4 w-4" aria-hidden="true" />
                 </Button>
                 <Button
                   type="button"
@@ -573,17 +573,21 @@ export function MealPlannerWorkspace({
                   aria-label="Next month"
                   onClick={() => stepMonth(1)}
                 >
-                  <ChevronRight className="h-4 w-4" />
+                  <ChevronRight className="h-4 w-4" aria-hidden="true" />
                 </Button>
               </div>
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5" role="group" aria-label="Date selection mode">
+              <div
+                className="recessed-slot inline-flex items-center gap-1 rounded-sm p-1"
+                role="group"
+                aria-label="Date selection mode"
+              >
                 <Button
                   type="button"
                   size="sm"
-                  variant={selectionMode === "single" ? "default" : "outline"}
+                  variant={selectionMode === "single" ? "default" : "ghost"}
                   onClick={() => {
                     setSelectionMode("single");
                     setRangeEnd(rangeAnchor);
@@ -595,7 +599,7 @@ export function MealPlannerWorkspace({
                 <Button
                   type="button"
                   size="sm"
-                  variant={selectionMode === "range" ? "default" : "outline"}
+                  variant={selectionMode === "range" ? "default" : "ghost"}
                   onClick={() => {
                     setSelectionMode("range");
                     setAwaitingRangeEnd(false);
@@ -604,7 +608,7 @@ export function MealPlannerWorkspace({
                   Date range
                 </Button>
               </div>
-              <p className="text-xs text-muted-foreground">
+              <p className="text-xs font-medium text-ink-muted">
                 {selectionMode === "range" && awaitingRangeEnd
                   ? "Tap an end date to complete the range"
                   : `Selected: ${selectionSummary}`}
@@ -612,17 +616,17 @@ export function MealPlannerWorkspace({
             </div>
           </CardHeader>
 
-          <CardContent>
+          <CardContent className="pt-4">
             {mealsError && (
               <div
                 role="alert"
-                className="mb-3 rounded-md border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-900"
+                className="mb-3 rounded-sm border-2 border-bark bg-honey px-3 py-2 text-sm font-medium text-crimson"
               >
                 {mealsError}
               </div>
             )}
 
-            <div className="grid grid-cols-7 gap-1 text-center text-xs font-medium text-muted-foreground">
+            <div className="grid grid-cols-7 gap-1 text-center font-pixel text-[11px] font-bold uppercase tracking-wide text-ink-muted">
               {WEEKDAY_HEADERS.map((day) => (
                 <div key={day} className="py-1">
                   {day}
@@ -649,19 +653,19 @@ export function MealPlannerWorkspace({
                     aria-pressed={isSelected}
                     onClick={(e) => handleDaySelect(cell.date, e)}
                     className={[
-                      "flex min-h-[68px] min-w-0 flex-col items-start justify-between rounded-md border p-1.5 text-left transition-colors sm:min-h-[80px]",
+                      "flex min-h-[68px] min-w-0 flex-col items-start justify-between rounded-sm border-2 p-1.5 text-left transition-colors sm:min-h-[80px]",
                       isSelected
-                        ? "border-primary bg-primary/10 ring-1 ring-primary"
-                        : "border-border hover:bg-muted/60",
+                        ? "border-bark bg-amber/35 shadow-[inset_0_0_0_2px_var(--amber)]"
+                        : "border-bark/25 bg-parchment-hi/85 hover:border-bark/60 hover:bg-honey/60",
                       !cell.inCurrentMonth ? "opacity-50" : "",
                     ].join(" ")}
                   >
                     <span
                       className={[
-                        "inline-flex h-6 w-6 items-center justify-center rounded-full text-xs font-medium",
+                        "inline-flex h-6 min-w-6 items-center justify-center rounded-sm px-1 text-xs font-bold",
                         isToday
-                          ? "bg-primary text-primary-foreground"
-                          : "text-foreground",
+                          ? "border border-bark bg-crimson font-pixel text-[11px] text-parchment-hi"
+                          : "text-ink",
                       ].join(" ")}
                     >
                       {cell.day}
@@ -669,11 +673,11 @@ export function MealPlannerWorkspace({
 
                     {dayMeals.length > 0 && (
                       <div className="w-full space-y-0.5">
-                        <span className="block truncate text-[10px] font-medium text-primary">
+                        <span className="block truncate text-[10px] font-semibold text-primary">
                           {dayMeals.length} meal{dayMeals.length === 1 ? "" : "s"}
                         </span>
                         {dayMacros && dayMacros.calories > 0 && (
-                          <span className="hidden truncate text-[10px] text-muted-foreground sm:block">
+                          <span className="hidden truncate text-[10px] text-ink-muted sm:block">
                             {dayMacros.calories} kcal
                           </span>
                         )}
@@ -687,14 +691,14 @@ export function MealPlannerWorkspace({
         </Card>
 
         {/* Schedule Meal Picker */}
-        <Card className="min-w-0">
-          <CardHeader className="space-y-2">
-            <CardTitle className="text-xl">Schedule a Meal</CardTitle>
+        <Card surface="default" className="min-w-0">
+          <CardHeader className="space-y-1.5 border-b-2 border-bark/15 bg-honey/45 pb-4">
+            <CardTitle className="font-display text-xl">Schedule a Meal</CardTitle>
             <CardDescription>
               Add any Cookbook or Catalog Recipe to {selectionSummary}.
             </CardDescription>
           </CardHeader>
-          <CardContent className="space-y-4">
+          <CardContent className="space-y-4 pt-4">
             <div className="space-y-2">
               <Label>Meal Slot</Label>
               <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
@@ -766,13 +770,13 @@ export function MealPlannerWorkspace({
                 pickerEntries.map(({ recipe, sourceLabel }) => (
                   <div
                     key={`${sourceLabel}-${recipe.id}`}
-                    className="flex items-center justify-between gap-2 rounded-md border p-2.5"
+                    className="flex items-center justify-between gap-2 rounded-sm border-2 border-bark/25 bg-parchment/70 p-2.5"
                   >
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-medium">
+                      <p className="truncate font-display text-sm font-bold text-ink">
                         {recipe.title}
                       </p>
-                      <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+                      <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-ink-muted">
                         <Badge variant="secondary">{sourceLabel}</Badge>
                         {recipe.nutritionPerServing && (
                           <span>
@@ -784,12 +788,13 @@ export function MealPlannerWorkspace({
                     <Button
                       type="button"
                       size="sm"
+                      variant="sage"
                       className="shrink-0 scroll-mt-24"
                       aria-label={`Schedule ${recipe.title}`}
                       disabled={schedulingRecipeId === recipe.id}
                       onClick={() => handleScheduleRecipe(recipe)}
                     >
-                      <Plus className="mr-1 h-3.5 w-3.5" />
+                      <Plus className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
                       Schedule
                     </Button>
                   </div>
@@ -816,10 +821,10 @@ export function MealPlannerWorkspace({
       </div>
 
       {/* Calendar Nutrition Summary & Goal Comparison */}
-      <Card>
-        <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <Card surface="parchment">
+        <CardHeader className="flex flex-col gap-3 border-b-2 border-bark/15 bg-honey/45 pb-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <CardTitle className="text-xl">
+            <CardTitle className="font-display text-xl">
               Nutrition Summary ({selectionSummary})
             </CardTitle>
             <CardDescription>
@@ -844,7 +849,7 @@ export function MealPlannerWorkspace({
             </Link>
           </div>
         </CardHeader>
-        <CardContent className="space-y-4">
+        <CardContent className="space-y-4 pt-4">
           <NutritionGoalComparison
             evaluation={selectedEvaluation}
             goal={nutritionGoal}
@@ -868,10 +873,14 @@ export function MealPlannerWorkspace({
       </Card>
 
       {/* Selected Day(s) Meals & Macros */}
-      <Card>
-        <CardHeader className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+      <Card surface="pinned">
+        <span
+          aria-hidden="true"
+          className="absolute right-3 top-3 h-3.5 w-3.5 rounded-full border-2 border-bark bg-crimson shadow-sm"
+        />
+        <CardHeader className="flex flex-col gap-3 border-b-2 border-bark/15 bg-honey/45 pb-4 pr-8 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <CardTitle className="text-xl">
+            <CardTitle className="font-display text-xl">
               Planned Meals ({selectionSummary})
             </CardTitle>
             <CardDescription>
@@ -887,7 +896,7 @@ export function MealPlannerWorkspace({
             <Button
               type="button"
               size="sm"
-              variant="secondary"
+              variant="sage"
               disabled={
                 loadingMeals || selectedMeals.length === 0 || pushingGrocery
               }
@@ -905,13 +914,13 @@ export function MealPlannerWorkspace({
           </div>
         </CardHeader>
 
-        <CardContent>
+        <CardContent className="pt-4">
           {loadingMeals ? (
-            <p className="text-sm text-muted-foreground">
+            <p className="text-sm text-ink-muted">
               Loading scheduled Meals...
             </p>
           ) : selectedMeals.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
+            <p className="text-sm text-ink-muted">
               No Meals scheduled for {selectionSummary}. Pick a Recipe above to
               add one.
             </p>
@@ -922,18 +931,21 @@ export function MealPlannerWorkspace({
                   (m) => m.mealSlot === slot,
                 );
                 return (
-                  <div key={slot} className="space-y-2 rounded-md border p-3">
-                    <div className="flex items-center justify-between">
-                      <h3 className="text-sm font-semibold">
+                  <div
+                    key={slot}
+                    className="space-y-2.5 rounded-sm border-2 border-bark/25 bg-parchment/70 p-3.5"
+                  >
+                    <div className="flex items-center justify-between border-b border-bark/15 pb-1.5">
+                      <h3 className="font-display text-base font-bold text-ink">
                         {MEAL_SLOT_LABELS[slot]}
                       </h3>
-                      <span className="text-xs text-muted-foreground">
+                      <span className="text-xs font-medium text-ink-muted">
                         {slotMeals.length} item{slotMeals.length === 1 ? "" : "s"}
                       </span>
                     </div>
 
                     {slotMeals.length === 0 ? (
-                      <p className="text-xs text-muted-foreground">
+                      <p className="text-xs text-ink-muted">
                         Nothing scheduled.
                       </p>
                     ) : (
@@ -949,17 +961,17 @@ export function MealPlannerWorkspace({
                           return (
                             <div
                               key={meal.id}
-                              className="space-y-2 rounded-md bg-muted/40 p-2.5"
+                              className="space-y-2 rounded-sm border border-bark/20 bg-parchment-hi p-2.5"
                             >
                               <div className="flex items-start justify-between gap-2">
                                 <div className="min-w-0">
                                   <Link
                                     href={detailHref}
-                                    className="text-sm font-medium hover:underline"
+                                    className="font-display text-sm font-bold text-ink hover:text-primary hover:underline"
                                   >
                                     {meal.recipe.title}
                                   </Link>
-                                  <p className="text-xs text-muted-foreground">
+                                  <p className="text-xs text-ink-muted">
                                     {meal.planDate} · {meal.servingsMultiplier}×
                                     servings · {macros.calories} kcal ·{" "}
                                     {macros.proteinG}g P
@@ -1014,7 +1026,7 @@ export function MealPlannerWorkspace({
                                       onChange={(e) =>
                                         setEditSlot(e.target.value as MealSlot)
                                       }
-                                      className="flex h-9 w-full rounded-md border border-input bg-background px-2 py-1 text-sm"
+                                      className="recessed-slot flex h-10 w-full rounded-sm px-2.5 py-1 text-sm text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber"
                                     >
                                       {MEAL_SLOTS.map((s) => (
                                         <option key={s} value={s}>

@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { FeedBrowser } from "@/components/feed/FeedBrowser";
 import { RecipeCommentsPanel } from "@/components/recipes/RecipeCommentsPanel";
+import { RecipeLikesButton } from "@/components/recipes/RecipeLikesButton";
 import { RecipeShareButton } from "@/components/recipes/RecipeShareButton";
 import type {
   FeedPageResult,
@@ -41,7 +42,7 @@ describe("Feed, Likes, Comments, and Share UI", () => {
     vi.restoreAllMocks();
   });
 
-  it("renders FeedBrowser with Newest/Most Liked sort, @username link, Like toggle, and Liked by popover", async () => {
+  it("renders FeedBrowser with Newest/Most Liked sort, @username link, simple duration, and Like toggle", async () => {
     const user = userEvent.setup();
     const initialFeed: FeedPageResult = {
       sort: "newest",
@@ -101,6 +102,8 @@ describe("Feed, Likes, Comments, and Share UI", () => {
     render(<FeedBrowser initialFeed={initialFeed} isAuthenticated={true} />);
 
     expect(screen.getByText("Crispy Chili Tofu")).toBeInTheDocument();
+    expect(screen.getByText("30 minutes")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /liked by/i })).not.toBeInTheDocument();
     const creatorLink = screen.getByRole("link", { name: "@chef_alice" });
     expect(creatorLink).toHaveAttribute("href", "/u/chef_alice");
 
@@ -110,21 +113,53 @@ describe("Feed, Likes, Comments, and Share UI", () => {
       expect(screen.getByText("4")).toBeInTheDocument();
     });
 
-    // Open Liked by popover
-    await user.click(screen.getByRole("button", { name: /liked by/i }));
-    await waitFor(() => {
-      expect(screen.getByRole("link", { name: /@chef_bob/i })).toHaveAttribute(
-        "href",
-        "/u/chef_bob",
-      );
-    });
-
     // Switch sort to Most Liked
     await user.click(screen.getByRole("button", { name: /most liked/i }));
     await waitFor(() => {
       expect(fetchMock).toHaveBeenCalledWith(
         expect.stringContaining("/api/feed?sort=most_liked"),
         expect.anything(),
+      );
+    });
+  });
+
+  it("renders RecipeLikesButton Liked by popover when showLikedBy is enabled", async () => {
+    const user = userEvent.setup();
+    const fetchMock = vi.fn(async () =>
+      new Response(
+        JSON.stringify({
+          recipeId: "recipe-1",
+          likeCount: 1,
+          likedByMe: true,
+          likedBy: [
+            {
+              userId: "u-2",
+              username: "chef_bob",
+              displayName: "Chef Bob",
+              avatarUrl: null,
+              createdAt: "2026-12-02T10:00:00.000Z",
+            },
+          ],
+        }),
+        { status: 200 },
+      ),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(
+      <RecipeLikesButton
+        recipeId="recipe-1"
+        initialLikeCount={1}
+        initialLikedByMe={true}
+        isAuthenticated={true}
+      />,
+    );
+
+    await user.click(screen.getByRole("button", { name: /liked by/i }));
+    await waitFor(() => {
+      expect(screen.getByRole("link", { name: /@chef_bob/i })).toHaveAttribute(
+        "href",
+        "/u/chef_bob",
       );
     });
   });

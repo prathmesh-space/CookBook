@@ -1,0 +1,657 @@
+<!DOCTYPE html>
+
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>CookBook â€” Catalog</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;family=Silkscreen:wght@400;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "warm-honey": "#F6D79A",
+            "background": "#fff8f5",
+            "on-tertiary-fixed-variant": "#004d66",
+            "sunburst-amber": "#F4A925",
+            "on-secondary-container": "#007503",
+            "error": "#ba1a1a",
+            "espresso-bark": "#4A1F0A",
+            "surface-container-high": "#f6e5dc",
+            "warm-oak": "#B86624",
+            "primary": "#914802",
+            "mahogany-shadow": "#6F2E0E",
+            "outline-variant": "#dac2b4",
+            "surface-container-highest": "#f0dfd7",
+            "on-secondary-fixed": "#002200",
+            "primary-fixed-dim": "#ffb785",
+            "surface-bright": "#fff8f5",
+            "tertiary-fixed-dim": "#73d2fd",
+            "surface-container-lowest": "#ffffff",
+            "buttercream-parchment": "#FCE7B2",
+            "secondary-fixed": "#92fb7d",
+            "on-background": "#221a15",
+            "sunlit-cedar": "#DC9142",
+            "outline": "#877367",
+            "on-primary-fixed-variant": "#723700",
+            "on-secondary": "#ffffff",
+            "on-tertiary": "#ffffff",
+            "secondary": "#006e02",
+            "on-surface": "#221a15",
+            "harvest-crimson": "#A82419",
+            "parchment-highlight": "#FFF4D4",
+            "tertiary-container": "#007ea4",
+            "tertiary": "#006482",
+            "secondary-container": "#92fb7d",
+            "meadow-sage": "#3EA332",
+            "inverse-primary": "#ffb785",
+            "surface-dim": "#e7d7ce",
+            "on-primary": "#ffffff",
+            "on-error-container": "#93000a",
+            "inverse-surface": "#382f29",
+            "on-primary-fixed": "#301400",
+            "on-error": "#ffffff",
+            "on-tertiary-fixed": "#001f2b",
+            "on-tertiary-container": "#fbfdff",
+            "on-surface-variant": "#544339",
+            "blueberry-slot": "#3B7CC4",
+            "surface-variant": "#f0dfd7",
+            "on-secondary-fixed-variant": "#005301",
+            "secondary-fixed-dim": "#77dd64",
+            "surface": "#fff8f5",
+            "surface-tint": "#944a05",
+            "on-primary-container": "#fffbff",
+            "surface-container-low": "#fff1ea",
+            "xp-gold": "#FFD046",
+            "primary-container": "#b0601e",
+            "surface-container": "#fbebe2",
+            "primary-fixed": "#ffdcc6",
+            "tertiary-fixed": "#bfe8ff",
+            "inverse-on-surface": "#feede5",
+            "meadow-canvas": "#D6C191",
+            "error-container": "#ffdad6",
+            "recessed-sand": "#E2B572"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.125rem",
+            "lg": "0.25rem",
+            "xl": "0.5rem",
+            "full": "0.75rem"
+          },
+          "spacing": {
+            "space-lg": "1.5rem",
+            "space-xs": "0.25rem",
+            "space-sm": "0.5rem",
+            "space-xl": "2rem",
+            "space-md": "1rem",
+            "gutter": "1rem",
+            "margin": "1.5rem"
+          },
+          "fontFamily": {
+            "section-title": [
+              "Pixelify Sans"
+            ],
+            "recipe-body": [
+              "Plus Jakarta Sans"
+            ],
+            "badge-meta": [
+              "Silkscreen"
+            ],
+            "headline-hero": [
+              "Pixelify Sans"
+            ],
+            "scroll-banner": [
+              "Pixelify Sans"
+            ],
+            "card-heading": [
+              "Pixelify Sans"
+            ]
+          },
+          "fontSize": {
+            "section-title": [
+              "20px",
+              {
+                "lineHeight": "26px",
+                "fontWeight": "700"
+              }
+            ],
+            "recipe-body": [
+              "15px",
+              {
+                "lineHeight": "22px",
+                "fontWeight": "400"
+              }
+            ],
+            "badge-meta": [
+              "12px",
+              {
+                "lineHeight": "14px",
+                "fontWeight": "700"
+              }
+            ],
+            "headline-hero": [
+              "36px",
+              {
+                "lineHeight": "42px",
+                "fontWeight": "700"
+              }
+            ],
+            "scroll-banner": [
+              "28px",
+              {
+                "lineHeight": "34px",
+                "fontWeight": "700"
+              }
+            ],
+            "card-heading": [
+              "16px",
+              {
+                "lineHeight": "20px",
+                "fontWeight": "600"
+              }
+            ]
+          }
+        },
+      },
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 500, 'GRAD' 0, 'opsz' 20;
+      vertical-align: middle;
+    }
+    .bevel-oak-outer {
+      box-shadow: inset 3px 3px 0px #DC9142, inset -3px -3px 0px #6F2E0E;
+    }
+    .bevel-oak-mid {
+      box-shadow: inset 2px 2px 0px #DC9142, inset -2px -2px 0px #4A1F0A;
+    }
+    .recessed-slot {
+      box-shadow: inset 2px 2px 0px #6F2E0E, inset -2px -2px 0px #F6D79A;
+    }
+    .keycap-btn {
+      box-shadow: 0 4px 0 #4A1F0A;
+    }
+    .keycap-btn:active {
+      transform: translateY(2px);
+      box-shadow: 0 2px 0 #4A1F0A;
+    }
+    .keycap-btn-sm {
+      box-shadow: 0 3px 0 #4A1F0A;
+    }
+    .keycap-btn-sm:active {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 #4A1F0A;
+    }
+    .card-ledger {
+      box-shadow: 3px 3px 0 #6F2E0E;
+    }
+  </style>
+</head>
+<body class="bg-meadow-canvas min-h-screen p-2 sm:p-4 md:p-6 font-recipe-body text-recipe-body text-espresso-bark antialiased">
+<!-- 3-Layer Stepped Oak Bevel Picture-Frame Border -->
+<div class="max-w-7xl mx-auto bg-espresso-bark p-1 rounded">
+<div class="bg-warm-oak p-1.5 bevel-oak-outer rounded">
+<div class="bg-mahogany-shadow p-1 bevel-oak-mid rounded">
+<!-- Buttercream Parchment Ledger Sheet -->
+<div class="bg-buttercream-parchment min-h-screen flex flex-col">
+<!-- 1. Top Wooden Shelf Navigation -->
+<header class="bg-warm-oak dark:bg-espresso-bark border-b-2 border-espresso-bark dark:border-mahogany-shadow shadow-sm dark:shadow-none w-full">
+<div class="flex justify-between items-center w-full px-6 py-2 max-w-7xl mx-auto gap-3">
+<!-- Left: CookBook Pot Emblem Plaque -->
+<a class="flex items-center gap-2 bg-parchment-highlight border-2 border-espresso-bark px-2.5 py-1 rounded shadow-sm shrink-0" href="#">
+<span class="material-symbols-outlined text-primary" style="font-variation-settings: 'FILL' 1;">cooking</span>
+<span class="font-headline-hero text-section-title text-espresso-bark tracking-tight">CookBook</span>
+</a>
+<!-- Center: 8 Workspace Navigation Tabs -->
+<nav class="hidden lg:flex items-center gap-1 xl:gap-2 overflow-x-auto">
+<a class="px-2.5 py-1.5 font-section-title text-card-heading text-parchment-highlight dark:text-warm-honey hover:text-sunburst-amber dark:hover:text-xp-gold transition-all duration-150" href="#">Home</a>
+<a class="px-3 py-1.5 rounded-t bg-parchment-highlight text-espresso-bark dark:text-parchment-highlight font-bold border-b-2 border-primary dark:border-sunburst-amber pb-1 font-section-title text-card-heading shadow-sm" href="#">Catalog</a>
+<a class="px-2.5 py-1.5 font-section-title text-card-heading text-parchment-highlight dark:text-warm-honey hover:text-sunburst-amber dark:hover:text-xp-gold transition-all duration-150" href="#">Feed</a>
+<a class="px-2.5 py-1.5 font-section-title text-card-heading text-parchment-highlight dark:text-warm-honey hover:text-sunburst-amber dark:hover:text-xp-gold transition-all duration-150" href="#">Cookbook</a>
+<a class="px-2.5 py-1.5 font-section-title text-card-heading text-parchment-highlight dark:text-warm-honey hover:text-sunburst-amber dark:hover:text-xp-gold transition-all duration-150" href="#">AI Chef</a>
+<a class="px-2.5 py-1.5 font-section-title text-card-heading text-parchment-highlight dark:text-warm-honey hover:text-sunburst-amber dark:hover:text-xp-gold transition-all duration-150" href="#">Meal Planner</a>
+<a class="px-2.5 py-1.5 font-section-title text-card-heading text-parchment-highlight dark:text-warm-honey hover:text-sunburst-amber dark:hover:text-xp-gold transition-all duration-150" href="#">Grocery List</a>
+<a class="px-2.5 py-1.5 font-section-title text-card-heading text-parchment-highlight dark:text-warm-honey hover:text-sunburst-amber dark:hover:text-xp-gold transition-all duration-150" href="#">Health</a>
+</nav>
+<!-- Right: User Handle Chip & Square Crimson Close Button -->
+<div class="flex items-center gap-2 shrink-0">
+<div class="bg-parchment-highlight border-2 border-espresso-bark px-2.5 py-1 rounded flex items-center gap-1.5">
+<span class="w-2 h-2 rounded-full bg-meadow-sage inline-block"></span>
+<span class="font-badge-meta text-badge-meta text-espresso-bark">@farmer_adi</span>
+</div>
+<button aria-label="Close" class="w-8 h-8 bg-harvest-crimson text-parchment-highlight border-2 border-espresso-bark rounded flex items-center justify-center keycap-btn-sm hover:bg-error transition-all duration-150" type="button">
+<span class="material-symbols-outlined text-card-heading">close</span>
+</button>
+</div>
+</div>
+</header>
+<!-- Main Ledger Workspace -->
+<main class="flex-1 p-4 sm:p-6 md:p-8 space-y-6">
+<!-- 2. Page Header -->
+<section class="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b-2 border-espresso-bark pb-4">
+<div>
+<h1 class="font-headline-hero text-headline-hero text-espresso-bark tracking-tight">Catalog</h1>
+<p class="font-recipe-body text-recipe-body text-on-surface-variant mt-1">
+                  Explore curated and community Published Recipes by keyword, diet, intolerance exclusions, cuisine, and Meal Slot.
+                </p>
+</div>
+</section>
+<!-- 3. Search & Filter Panel -->
+<section class="bg-warm-honey border-2 border-espresso-bark rounded p-4 sm:p-5 card-ledger space-y-4">
+<!-- Primary Search Bar Row -->
+<div class="flex flex-col md:flex-row gap-3 items-stretch md:items-center">
+<div class="flex-1 bg-recessed-sand recessed-slot border-2 border-espresso-bark rounded flex items-center px-3 py-2 gap-2">
+<span class="material-symbols-outlined text-espresso-bark">search</span>
+<input class="w-full bg-transparent border-none focus:ring-0 p-0 font-recipe-body text-recipe-body text-espresso-bark placeholder:text-on-surface-variant" id="search-input" placeholder="Search recipes, ingredients, or cuisines..." type="text"/>
+<span class="hidden sm:inline-block bg-parchment-highlight border border-espresso-bark px-2 py-0.5 rounded font-badge-meta text-badge-meta text-espresso-bark shrink-0">USDA + LOCAL</span>
+</div>
+<div class="flex items-center gap-2.5 shrink-0">
+<button class="bg-sunburst-amber text-espresso-bark border-2 border-espresso-bark px-5 py-2 rounded font-section-title text-card-heading keycap-btn hover:bg-xp-gold transition-all duration-150" id="search-btn" type="button">
+                    Search
+                  </button>
+<button class="bg-parchment-highlight text-espresso-bark border-2 border-espresso-bark px-4 py-2 rounded font-section-title text-card-heading keycap-btn hover:bg-buttercream-parchment transition-all duration-150" id="clear-filters-btn" type="button">
+                    Clear filters
+                  </button>
+</div>
+</div>
+<!-- Divider -->
+<div class="border-t-2 border-espresso-bark/30"></div>
+<!-- Four Structured Filter Groups -->
+<div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+<!-- Meal Slot Toggle Chips -->
+<div class="lg:col-span-4 space-y-1.5">
+<span class="block font-badge-meta text-badge-meta text-espresso-bark uppercase">Meal Slot</span>
+<div class="flex flex-wrap gap-2" id="meal-slot-group">
+<button class="meal-slot-chip px-3 py-1 rounded border-2 border-espresso-bark bg-parchment-highlight text-espresso-bark font-badge-meta text-badge-meta keycap-btn-sm" data-slot="Breakfast" type="button">Breakfast</button>
+<button class="meal-slot-chip px-3 py-1 rounded border-2 border-espresso-bark bg-parchment-highlight text-espresso-bark font-badge-meta text-badge-meta keycap-btn-sm" data-slot="Lunch" type="button">Lunch</button>
+<button class="meal-slot-chip px-3 py-1 rounded border-2 border-espresso-bark bg-blueberry-slot text-on-primary font-badge-meta text-badge-meta keycap-btn-sm" data-slot="Dinner" type="button">Dinner</button>
+<button class="meal-slot-chip px-3 py-1 rounded border-2 border-espresso-bark bg-parchment-highlight text-espresso-bark font-badge-meta text-badge-meta keycap-btn-sm" data-slot="Snack" type="button">Snack</button>
+</div>
+</div>
+<!-- Cuisine Dropdown Selector -->
+<div class="lg:col-span-2 space-y-1.5">
+<label class="block font-badge-meta text-badge-meta text-espresso-bark uppercase" for="cuisine-select">Cuisine</label>
+<select class="w-full bg-recessed-sand recessed-slot border-2 border-espresso-bark rounded px-2.5 py-1.5 font-recipe-body text-recipe-body text-espresso-bark focus:ring-0 focus:border-espresso-bark" id="cuisine-select">
+<option value="all">All cuisines</option>
+<option value="farmhouse">Farmhouse</option>
+<option value="italian">Italian</option>
+<option value="french">French</option>
+<option value="nordic">Nordic</option>
+</select>
+</div>
+<!-- Diets Checkbox Chips -->
+<div class="lg:col-span-3 space-y-1.5">
+<span class="block font-badge-meta text-badge-meta text-espresso-bark uppercase">Diets</span>
+<div class="flex flex-wrap gap-1.5">
+<label class="cursor-pointer inline-flex items-center gap-1.5 bg-parchment-highlight border-2 border-espresso-bark px-2 py-1 rounded font-badge-meta text-badge-meta text-espresso-bark">
+<input class="w-3.5 h-3.5 rounded-none border-2 border-espresso-bark text-meadow-sage focus:ring-0" type="checkbox"/>
+<span>Vegetarian</span>
+</label>
+<label class="cursor-pointer inline-flex items-center gap-1.5 bg-parchment-highlight border-2 border-espresso-bark px-2 py-1 rounded font-badge-meta text-badge-meta text-espresso-bark">
+<input class="w-3.5 h-3.5 rounded-none border-2 border-espresso-bark text-meadow-sage focus:ring-0" type="checkbox"/>
+<span>Vegan</span>
+</label>
+<label class="cursor-pointer inline-flex items-center gap-1.5 bg-parchment-highlight border-2 border-espresso-bark px-2 py-1 rounded font-badge-meta text-badge-meta text-espresso-bark">
+<input class="w-3.5 h-3.5 rounded-none border-2 border-espresso-bark text-meadow-sage focus:ring-0" type="checkbox"/>
+<span>Gluten Free</span>
+</label>
+<label class="cursor-pointer inline-flex items-center gap-1.5 bg-parchment-highlight border-2 border-espresso-bark px-2 py-1 rounded font-badge-meta text-badge-meta text-espresso-bark">
+<input class="w-3.5 h-3.5 rounded-none border-2 border-espresso-bark text-meadow-sage focus:ring-0" type="checkbox"/>
+<span>Dairy Free</span>
+</label>
+<label class="cursor-pointer inline-flex items-center gap-1.5 bg-parchment-highlight border-2 border-espresso-bark px-2 py-1 rounded font-badge-meta text-badge-meta text-espresso-bark">
+<input class="w-3.5 h-3.5 rounded-none border-2 border-espresso-bark text-meadow-sage focus:ring-0" type="checkbox"/>
+<span>High Protein</span>
+</label>
+</div>
+</div>
+<!-- Exclude Intolerances Checkbox Chips -->
+<div class="lg:col-span-3 space-y-1.5">
+<span class="block font-badge-meta text-badge-meta text-espresso-bark uppercase">Exclude Intolerances</span>
+<div class="flex flex-wrap gap-1.5">
+<label class="cursor-pointer inline-flex items-center gap-1.5 bg-parchment-highlight border-2 border-espresso-bark px-2 py-1 rounded font-badge-meta text-badge-meta text-espresso-bark">
+<input class="w-3.5 h-3.5 rounded-none border-2 border-espresso-bark text-harvest-crimson focus:ring-0" type="checkbox"/>
+<span>Tree Nut</span>
+</label>
+<label class="cursor-pointer inline-flex items-center gap-1.5 bg-parchment-highlight border-2 border-espresso-bark px-2 py-1 rounded font-badge-meta text-badge-meta text-espresso-bark">
+<input class="w-3.5 h-3.5 rounded-none border-2 border-espresso-bark text-harvest-crimson focus:ring-0" type="checkbox"/>
+<span>Peanut</span>
+</label>
+<label class="cursor-pointer inline-flex items-center gap-1.5 bg-parchment-highlight border-2 border-espresso-bark px-2 py-1 rounded font-badge-meta text-badge-meta text-espresso-bark">
+<input class="w-3.5 h-3.5 rounded-none border-2 border-espresso-bark text-harvest-crimson focus:ring-0" type="checkbox"/>
+<span>Soy</span>
+</label>
+<label class="cursor-pointer inline-flex items-center gap-1.5 bg-parchment-highlight border-2 border-espresso-bark px-2 py-1 rounded font-badge-meta text-badge-meta text-espresso-bark">
+<input class="w-3.5 h-3.5 rounded-none border-2 border-espresso-bark text-harvest-crimson focus:ring-0" type="checkbox"/>
+<span>Shellfish</span>
+</label>
+<label class="cursor-pointer inline-flex items-center gap-1.5 bg-parchment-highlight border-2 border-espresso-bark px-2 py-1 rounded font-badge-meta text-badge-meta text-espresso-bark">
+<input class="w-3.5 h-3.5 rounded-none border-2 border-espresso-bark text-harvest-crimson focus:ring-0" type="checkbox"/>
+<span>Egg</span>
+</label>
+</div>
+</div>
+</div>
+</section>
+<!-- 4. Results & View Bar -->
+<section class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+<p class="font-section-title text-card-heading text-espresso-bark">
+                Showing 1â€“6 of 24 Recipes
+              </p>
+<div class="flex items-center gap-2">
+<button class="bg-parchment-highlight border-2 border-espresso-bark px-3 py-1.5 rounded font-badge-meta text-badge-meta text-espresso-bark flex items-center gap-1.5 keycap-btn-sm hover:bg-warm-honey" type="button">
+<span class="material-symbols-outlined text-card-heading">shuffle</span>
+<span>Shuffle Picks</span>
+</button>
+<div class="flex items-center gap-1">
+<button aria-label="Grid view" class="w-8 h-8 bg-sunburst-amber border-2 border-espresso-bark rounded flex items-center justify-center text-espresso-bark keycap-btn-sm" type="button">
+<span class="material-symbols-outlined text-card-heading">grid_view</span>
+</button>
+<button aria-label="List view" class="w-8 h-8 bg-parchment-highlight border-2 border-espresso-bark rounded flex items-center justify-center text-espresso-bark keycap-btn-sm hover:bg-warm-honey" type="button">
+<span class="material-symbols-outlined text-card-heading">view_list</span>
+</button>
+<button aria-label="Help" class="w-8 h-8 bg-parchment-highlight border-2 border-espresso-bark rounded flex items-center justify-center font-section-title text-card-heading text-espresso-bark keycap-btn-sm hover:bg-warm-honey" type="button">
+                    ?
+                  </button>
+</div>
+</div>
+</section>
+<!-- 5. Primary Recipe Card Grid (3-column desktop grid) -->
+<section class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+<!-- Card 1: Farmer's Pumpkin Soup -->
+<article class="bg-parchment-highlight border-2 border-espresso-bark rounded p-3.5 card-ledger flex flex-col justify-between gap-3">
+<div class="space-y-3">
+<!-- 16:10 Pixel-Art Food Spot Illustration Well -->
+<div class="aspect-[16/10] w-full bg-recessed-sand border-2 border-espresso-bark rounded overflow-hidden recessed-slot">
+<img class="w-full h-full object-cover" data-alt="Cozy 16-bit pixel-art spot illustration of a steaming ceramic bowl of golden Farmer's Pumpkin Soup topped with toasted pepitas and a swirl of cream, resting on a rustic wooden farmhouse table. Warm pastoral ledger palette with buttercream parchment, sunlit cedar, and espresso bark outlines, soft morning kitchen lighting, nostalgic farming-sim aesthetic." src="https://lh3.googleusercontent.com/aida-public/AB6AXuBCqxPFlKEikDF3b23pDOrYCnr4jYcpZ81RWOQc-s1_5H0aLOU1FM_-bN_MjN6OvFWOgSRnHQJkhdOBePevQoq_cPwcpZ4DD2T171WPdYtQScmQy1DmrRWw89k0zvWJ8kZgV_AOABfi89EssvX8ALdNAFeGqDkdiq6ENMcNha70AUQtyMeKBdgKuZcCWdbT8STHPj8whg564m3uzowUNYpN6cQlrABPFTxZ9ibAjGCqzN77ZNVGngQylqNArR9OqpM"/>
+</div>
+<!-- Badge Row -->
+<div class="flex flex-wrap items-center justify-between gap-1.5">
+<div class="flex items-center gap-1.5">
+<span class="bg-warm-honey border border-espresso-bark px-2 py-0.5 rounded font-badge-meta text-badge-meta text-espresso-bark">CURATED</span>
+<span class="bg-blueberry-slot text-on-primary border border-espresso-bark px-2 py-0.5 rounded font-badge-meta text-badge-meta">Dinner</span>
+</div>
+<span class="inline-flex items-center gap-1 font-badge-meta text-badge-meta text-on-surface-variant">
+<span class="material-symbols-outlined text-badge-meta">schedule</span>
+                      25 min
+                    </span>
+</div>
+<!-- Title & 2-Line Summary -->
+<div>
+<h2 class="font-card-heading text-section-title text-espresso-bark">Farmer's Pumpkin Soup</h2>
+<p class="font-recipe-body text-recipe-body text-on-surface-variant line-clamp-2 mt-1">
+                      Velvety roasted heirloom pumpkin simmered with sweet shallots, sage, and a touch of nutmeg.
+                    </p>
+</div>
+<!-- Tag Row -->
+<div class="flex flex-wrap gap-1.5">
+<span class="bg-buttercream-parchment border border-espresso-bark px-2 py-0.5 rounded font-badge-meta text-badge-meta text-espresso-bark">Farmhouse</span>
+<span class="bg-surface-container-low border border-espresso-bark px-2 py-0.5 rounded font-badge-meta text-badge-meta text-on-surface-variant">Vegetarian</span>
+<span class="bg-surface-container-low border border-espresso-bark px-2 py-0.5 rounded font-badge-meta text-badge-meta text-on-surface-variant">Gluten Free</span>
+</div>
+</div>
+<!-- Metadata & Action Footer -->
+<div class="pt-3 border-t-2 border-espresso-bark/20 flex items-center justify-between gap-2">
+<div class="flex items-center gap-2">
+<span class="font-badge-meta text-badge-meta text-on-surface-variant">@meadow_kitchen</span>
+</div>
+<div class="flex items-center gap-2">
+<span class="bg-harvest-crimson text-parchment-highlight border border-espresso-bark px-2 py-0.5 rounded font-badge-meta text-badge-meta">320 KCAL</span>
+<button class="save-btn bg-buttercream-parchment border border-espresso-bark px-2 py-0.5 rounded font-badge-meta text-badge-meta text-espresso-bark hover:bg-warm-honey" type="button">Save</button>
+<a class="font-badge-meta text-badge-meta text-primary underline hover:text-espresso-bark" href="#">View</a>
+</div>
+</div>
+</article>
+<!-- Card 2: Blueberry Tart Variation -->
+<article class="bg-parchment-highlight border-2 border-espresso-bark rounded p-3.5 card-ledger flex flex-col justify-between gap-3">
+<div class="space-y-3">
+<div class="aspect-[16/10] w-full bg-recessed-sand border-2 border-espresso-bark rounded overflow-hidden recessed-slot">
+<img class="w-full h-full object-cover" data-alt="Cozy 16-bit pixel-art spot illustration of a golden flaky Blueberry Tart Variation filled with glossy wild blueberries and dusted with powdered sugar on a ceramic plate. Warm pastoral ledger palette with buttercream parchment, blueberry slot blue, and espresso bark outlines, inviting farmhouse bakery lighting." src="https://lh3.googleusercontent.com/aida-public/AB6AXuBKhB5tx_5NXwg_SRZVA6OfUvrjVNf9oGHWa1TTLxqNr_cHlaKhmzg3wpT9ShraD7GJTceNjpdaA3AoE0vDKmqLBmcIKKkITdUIEUEH4ynxBL0Z0CxZZ-rqLi6n_br8svjqeQj8oD82ILA1zGfNmh1XXndLEOUyHif7U8B2AZ9SkvePGtJFjbcBNMlMtVh-4Rc6yhWQs_iDDz-OGFj3fNjJwTmzA04JnE6fuBvPGHySDcPw4TNQ4fzFnWFPsbwuf-E"/>
+</div>
+<div class="flex flex-wrap items-center justify-between gap-1.5">
+<div class="flex items-center gap-1.5">
+<span class="bg-sunburst-amber border border-espresso-bark px-2 py-0.5 rounded font-badge-meta text-badge-meta text-espresso-bark">NEW!</span>
+<span class="bg-buttercream-parchment border border-espresso-bark px-2 py-0.5 rounded font-badge-meta text-badge-meta text-espresso-bark">Snack</span>
+</div>
+<span class="inline-flex items-center gap-1 font-badge-meta text-badge-meta text-on-surface-variant">
+<span class="material-symbols-outlined text-badge-meta">schedule</span>
+                      45 min
+                    </span>
+</div>
+<div>
+<h2 class="font-card-heading text-section-title text-espresso-bark">Blueberry Tart Variation</h2>
+<p class="font-recipe-body text-recipe-body text-on-surface-variant line-clamp-2 mt-1">
+                      Crisp almond-oat crust layered with lemon-kissed wild blueberries and thyme honey glaze.
+                    </p>
+</div>
+<div class="flex flex-wrap gap-1.5">
+<span class="bg-buttercream-parchment border border-espresso-bark px-2 py-0.5 rounded font-badge-meta text-badge-meta text-espresso-bark">French</span>
+<span class="bg-surface-container-low border border-espresso-bark px-2 py-0.5 rounded font-badge-meta text-badge-meta text-on-surface-variant">Vegetarian</span>
+</div>
+</div>
+<div class="pt-3 border-t-2 border-espresso-bark/20 flex items-center justify-between gap-2">
+<span class="font-badge-meta text-badge-meta text-on-surface-variant">@baker_pip</span>
+<div class="flex items-center gap-2">
+<span class="bg-harvest-crimson text-parchment-highlight border border-espresso-bark px-2 py-0.5 rounded font-badge-meta text-badge-meta">340 KCAL</span>
+<button class="save-btn bg-meadow-sage text-on-primary border border-espresso-bark px-2 py-0.5 rounded font-badge-meta text-badge-meta" type="button">Saved</button>
+<a class="font-badge-meta text-badge-meta text-primary underline hover:text-espresso-bark" href="#">View</a>
+</div>
+</div>
+</article>
+<!-- Card 3: Garden Herb Salad -->
+<article class="bg-parchment-highlight border-2 border-espresso-bark rounded p-3.5 card-ledger flex flex-col justify-between gap-3">
+<div class="space-y-3">
+<div class="aspect-[16/10] w-full bg-recessed-sand border-2 border-espresso-bark rounded overflow-hidden recessed-slot">
+<img class="w-full h-full object-cover" data-alt="Cozy 16-bit pixel-art spot illustration of a fresh Garden Herb Salad in a wooden bowl with crisp emerald greens, radish slices, edible blossoms, and lemon vinaigrette. Warm pastoral ledger palette with meadow sage, buttercream parchment, and espresso bark outlines, bright sunlit garden mood." src="https://lh3.googleusercontent.com/aida-public/AB6AXuDxQjS5jW8ues_81YrpJ9u1jmtBG9hUUZ7f1ky9R3kUCl-WX7XnhXrpstQ4NC13ODVt-3ceHSbOtNjT4gIcIPyY8WN13imZZ6aBJv7czfl5hFOa6WLGcRF7rUaAegdBJAiF9hfW3k4JvKlpl0hnFGirMnD2_gcEDR3dITkAtwi0AN2etx0XQ6YlVcw-XmG4zMcpXx4DypGmuEzk2i95dvL9JlzBcWpJ5D5X1dpl6tm5PqbVZ7vreiHgPfniCL8_dw0"/>
+</div>
+<div class="flex flex-wrap items-center justify-between gap-1.5">
+<div class="flex items-center gap-1.5">
+<span class="bg-meadow-sage text-on-primary border border-espresso-bark px-2 py-0.5 rounded font-badge-meta text-badge-meta">PUBLISHED</span>
+<span class="bg-buttercream-parchment border border-espresso-bark px-2 py-0.5 rounded font-badge-meta text-badge-meta text-espresso-bark">Lunch</span>
+</div>
+<span class="inline-flex items-center gap-1 font-badge-meta text-badge-meta text-on-surface-variant">
+<span class="material-symbols-outlined text-badge-meta">schedule</span>
+                      15 min
+                    </span>
+</div>
+<div>
+<h2 class="font-card-heading text-section-title text-espresso-bark">Garden Herb Salad</h2>
+<p class="font-recipe-body text-recipe-body text-on-surface-variant line-clamp-2 mt-1">
+                      Crisp baby greens, dill, mint, and shaved radishes tossed in a bright apple cider vinaigrette.
+                    </p>
+</div>
+<div class="flex flex-wrap gap-1.5">
+<span class="bg-buttercream-parchment border border-espresso-bark px-2 py-0.5 rounded font-badge-meta text-badge-meta text-espresso-bark">Farmhouse</span>
+<span class="bg-surface-container-low border border-espresso-bark px-2 py-0.5 rounded font-badge-meta text-badge-meta text-on-surface-variant">Vegan</span>
+<span class="bg-surface-container-low border border-espresso-bark px-2 py-0.5 rounded font-badge-meta text-badge-meta text-on-surface-variant">Gluten Free</span>
+</div>
+</div>
+<div class="pt-3 border-t-2 border-espresso-bark/20 flex items-center justify-between gap-2">
+<span class="font-badge-meta text-badge-meta text-on-surface-variant">@farmer_adi</span>
+<div class="flex items-center gap-2">
+<span class="bg-harvest-crimson text-parchment-highlight border border-espresso-bark px-2 py-0.5 rounded font-badge-meta text-badge-meta">190 KCAL</span>
+<button class="save-btn bg-buttercream-parchment border border-espresso-bark px-2 py-0.5 rounded font-badge-meta text-badge-meta text-espresso-bark hover:bg-warm-honey" type="button">Save</button>
+<a class="font-badge-meta text-badge-meta text-primary underline hover:text-espresso-bark" href="#">View</a>
+</div>
+</div>
+</article>
+<!-- Card 4: Spiced Berry Jam -->
+<article class="bg-parchment-highlight border-2 border-espresso-bark rounded p-3.5 card-ledger flex flex-col justify-between gap-3">
+<div class="space-y-3">
+<div class="aspect-[16/10] w-full bg-recessed-sand border-2 border-espresso-bark rounded overflow-hidden recessed-slot">
+<img class="w-full h-full object-cover" data-alt="Cozy 16-bit pixel-art spot illustration of a glass mason jar filled with ruby-red Spiced Berry Jam tied with twine and a paper tag beside a slice of buttered toast. Warm pastoral ledger palette with harvest crimson, buttercream parchment, and espresso bark outlines." src="https://lh3.googleusercontent.com/aida-public/AB6AXuDFcvCaNuYzrSye4XilI-6gXffzaAOwSwRqLLlqnlm3Zl6M712Wvhc7p0W9wu1UBsIOo1sb9dZG9kE3p7LQ3VtRHqcxHaC56pSABp-EqzB0vh-vYuHAWIm6oUokbk1xIf9TFmdd0f0N9Ib9kKQeSi-l9rjqWXKCky5h9fsY8pxNY8FlNO_n9sYkBwT5kxHH6WQygb5DhUWN-H-_YDFSUI__eFTpyDMcsQycdDeb_FWXIf1kv3qnYUqujGAP-qt0Wis"/>
+</div>
+<div class="flex flex-wrap items-center justify-between gap-1.5">
+<div class="flex items-center gap-1.5">
+<span class="bg-warm-honey border border-espresso-bark px-2 py-0.5 rounded font-badge-meta text-badge-meta text-espresso-bark">CURATED</span>
+<span class="bg-buttercream-parchment border border-espresso-bark px-2 py-0.5 rounded font-badge-meta text-badge-meta text-espresso-bark">Breakfast</span>
+</div>
+<span class="inline-flex items-center gap-1 font-badge-meta text-badge-meta text-on-surface-variant">
+<span class="material-symbols-outlined text-badge-meta">schedule</span>
+                      50 min
+                    </span>
+</div>
+<div>
+<h2 class="font-card-heading text-section-title text-espresso-bark">Spiced Berry Jam</h2>
+<p class="font-recipe-body text-recipe-body text-on-surface-variant line-clamp-2 mt-1">
+                      Slow-simmered blackberries and raspberries infused with cinnamon stick and star anise.
+                    </p>
+</div>
+<div class="flex flex-wrap gap-1.5">
+<span class="bg-buttercream-parchment border border-espresso-bark px-2 py-0.5 rounded font-badge-meta text-badge-meta text-espresso-bark">Nordic</span>
+<span class="bg-surface-container-low border border-espresso-bark px-2 py-0.5 rounded font-badge-meta text-badge-meta text-on-surface-variant">Vegan</span>
+<span class="bg-surface-container-low border border-espresso-bark px-2 py-0.5 rounded font-badge-meta text-badge-meta text-on-surface-variant">Dairy Free</span>
+</div>
+</div>
+<div class="pt-3 border-t-2 border-espresso-bark/20 flex items-center justify-between gap-2">
+<span class="font-badge-meta text-badge-meta text-on-surface-variant">@hearth_pantry</span>
+<div class="flex items-center gap-2">
+<span class="bg-harvest-crimson text-parchment-highlight border border-espresso-bark px-2 py-0.5 rounded font-badge-meta text-badge-meta">120 KCAL</span>
+<button class="save-btn bg-buttercream-parchment border border-espresso-bark px-2 py-0.5 rounded font-badge-meta text-badge-meta text-espresso-bark hover:bg-warm-honey" type="button">Save</button>
+<a class="font-badge-meta text-badge-meta text-primary underline hover:text-espresso-bark" href="#">View</a>
+</div>
+</div>
+</article>
+<!-- Card 5: Roasted Garlic & Sage Risotto -->
+<article class="bg-parchment-highlight border-2 border-espresso-bark rounded p-3.5 card-ledger flex flex-col justify-between gap-3">
+<div class="space-y-3">
+<div class="aspect-[16/10] w-full bg-recessed-sand border-2 border-espresso-bark rounded overflow-hidden recessed-slot">
+<img class="w-full h-full object-cover" data-alt="Cozy 16-bit pixel-art spot illustration of a shallow stoneware bowl of creamy Roasted Garlic and Sage Risotto garnished with crispy fried sage leaves and cracked black pepper. Warm pastoral ledger palette with buttercream parchment, warm oak, and espresso bark outlines." src="https://lh3.googleusercontent.com/aida-public/AB6AXuD3HX-1DiViEJtEYixYRDmmLnZvgMP0fYGxSZLLf_fhTB6kY6UJroxNfGWLOaQRj43LoUff4RaFNJ3YkljbPeBlLtS2xZEvmuXUraHsS0RJkYjp7KRFiPutoZzq0gyY01x1bL0z_M8dbHFxTHY-SHCtp825EGpPsWrorJhkwp3Izvl-NwxQwP8jkn-2fNrwXVGZ3OxzOmeAkPqMvUBI_d9lJYhifjNQoDa3uxMW8MctFDFm4Er-9Byi5e5qVUm2V6Y"/>
+</div>
+<div class="flex flex-wrap items-center justify-between gap-1.5">
+<div class="flex items-center gap-1.5">
+<span class="bg-meadow-sage text-on-primary border border-espresso-bark px-2 py-0.5 rounded font-badge-meta text-badge-meta">PUBLISHED</span>
+<span class="bg-blueberry-slot text-on-primary border border-espresso-bark px-2 py-0.5 rounded font-badge-meta text-badge-meta">Dinner</span>
+</div>
+<span class="inline-flex items-center gap-1 font-badge-meta text-badge-meta text-on-surface-variant">
+<span class="material-symbols-outlined text-badge-meta">schedule</span>
+                      40 min
+                    </span>
+</div>
+<div>
+<h2 class="font-card-heading text-section-title text-espresso-bark">Roasted Garlic &amp; Sage Risotto</h2>
+<p class="font-recipe-body text-recipe-body text-on-surface-variant line-clamp-2 mt-1">
+                      Creamy Arborio rice stirred with caramelized garlic cloves, vegetable broth, and crispy sage.
+                    </p>
+</div>
+<div class="flex flex-wrap gap-1.5">
+<span class="bg-buttercream-parchment border border-espresso-bark px-2 py-0.5 rounded font-badge-meta text-badge-meta text-espresso-bark">Italian</span>
+<span class="bg-surface-container-low border border-espresso-bark px-2 py-0.5 rounded font-badge-meta text-badge-meta text-on-surface-variant">Vegetarian</span>
+<span class="bg-surface-container-low border border-espresso-bark px-2 py-0.5 rounded font-badge-meta text-badge-meta text-on-surface-variant">Gluten Free</span>
+</div>
+</div>
+<div class="pt-3 border-t-2 border-espresso-bark/20 flex items-center justify-between gap-2">
+<span class="font-badge-meta text-badge-meta text-on-surface-variant">@nonna_rosa</span>
+<div class="flex items-center gap-2">
+<span class="bg-harvest-crimson text-parchment-highlight border border-espresso-bark px-2 py-0.5 rounded font-badge-meta text-badge-meta">410 KCAL</span>
+<button class="save-btn bg-buttercream-parchment border border-espresso-bark px-2 py-0.5 rounded font-badge-meta text-badge-meta text-espresso-bark hover:bg-warm-honey" type="button">Save</button>
+<a class="font-badge-meta text-badge-meta text-primary underline hover:text-espresso-bark" href="#">View</a>
+</div>
+</div>
+</article>
+<!-- Card 6: Honey Oat Breakfast Loaf -->
+<article class="bg-parchment-highlight border-2 border-espresso-bark rounded p-3.5 card-ledger flex flex-col justify-between gap-3">
+<div class="space-y-3">
+<div class="aspect-[16/10] w-full bg-recessed-sand border-2 border-espresso-bark rounded overflow-hidden recessed-slot">
+<img class="w-full h-full object-cover" data-alt="Cozy 16-bit pixel-art spot illustration of a sliced golden-brown Honey Oat Breakfast Loaf sprinkled with rolled oats on a wooden cutting board beside a small honey dipper. Warm pastoral ledger palette with warm honey, sunlit cedar, and espresso bark outlines." src="https://lh3.googleusercontent.com/aida-public/AB6AXuCycbjiMxMc18GiTngLFxsfgn_qR1Bo4gMJ7cMP1hAmjO3kM6ZH5fy5Bg6Q_LDOGw64QEHhu7fOyTGoBx92fdK8etX_EgV5c2eeUJXNf4fcuCwwwFL-J8JdecgencC6JTlkGzrxOx6y8nVy9au3scvmQX5TEM_9uyBJ5APx_ntohEnQ1e51nKWl-Hwkt_JF4PCroma1msuoN8wN7s2rasxVp028ssqTPbUX-8tM4bp1ND1ZXqeND6OSU9o5FxAaO6U"/>
+</div>
+<div class="flex flex-wrap items-center justify-between gap-1.5">
+<div class="flex items-center gap-1.5">
+<span class="bg-sunburst-amber border border-espresso-bark px-2 py-0.5 rounded font-badge-meta text-badge-meta text-espresso-bark">NEW!</span>
+<span class="bg-buttercream-parchment border border-espresso-bark px-2 py-0.5 rounded font-badge-meta text-badge-meta text-espresso-bark">Breakfast</span>
+</div>
+<span class="inline-flex items-center gap-1 font-badge-meta text-badge-meta text-on-surface-variant">
+<span class="material-symbols-outlined text-badge-meta">schedule</span>
+                      55 min
+                    </span>
+</div>
+<div>
+<h2 class="font-card-heading text-section-title text-espresso-bark">Honey Oat Breakfast Loaf</h2>
+<p class="font-recipe-body text-recipe-body text-on-surface-variant line-clamp-2 mt-1">
+                      Hearty whole-grain loaf sweetened with wildflower honey and topped with toasted rolled oats.
+                    </p>
+</div>
+<div class="flex flex-wrap gap-1.5">
+<span class="bg-buttercream-parchment border border-espresso-bark px-2 py-0.5 rounded font-badge-meta text-badge-meta text-espresso-bark">Farmhouse</span>
+<span class="bg-surface-container-low border border-espresso-bark px-2 py-0.5 rounded font-badge-meta text-badge-meta text-on-surface-variant">Vegetarian</span>
+</div>
+</div>
+<div class="pt-3 border-t-2 border-espresso-bark/20 flex items-center justify-between gap-2">
+<span class="font-badge-meta text-badge-meta text-on-surface-variant">@oat_mill</span>
+<div class="flex items-center gap-2">
+<span class="bg-harvest-crimson text-parchment-highlight border border-espresso-bark px-2 py-0.5 rounded font-badge-meta text-badge-meta">260 KCAL</span>
+<button class="save-btn bg-buttercream-parchment border border-espresso-bark px-2 py-0.5 rounded font-badge-meta text-badge-meta text-espresso-bark hover:bg-warm-honey" type="button">Save</button>
+<a class="font-badge-meta text-badge-meta text-primary underline hover:text-espresso-bark" href="#">View</a>
+</div>
+</div>
+</article>
+</section>
+<!-- 6. Pagination Bar -->
+<nav aria-label="Pagination" class="pt-4 border-t-2 border-espresso-bark flex items-center justify-between gap-3">
+<button class="bg-parchment-highlight border-2 border-espresso-bark px-4 py-1.5 rounded font-section-title text-card-heading text-espresso-bark keycap-btn-sm hover:bg-warm-honey" type="button">
+                Previous
+              </button>
+<div class="flex items-center gap-1.5">
+<button class="w-9 h-9 bg-sunburst-amber border-2 border-espresso-bark rounded font-section-title text-card-heading text-espresso-bark keycap-btn-sm" type="button">1</button>
+<button class="w-9 h-9 bg-parchment-highlight border-2 border-espresso-bark rounded font-section-title text-card-heading text-espresso-bark keycap-btn-sm hover:bg-warm-honey" type="button">2</button>
+<button class="w-9 h-9 bg-parchment-highlight border-2 border-espresso-bark rounded font-section-title text-card-heading text-espresso-bark keycap-btn-sm hover:bg-warm-honey" type="button">3</button>
+<button class="w-9 h-9 bg-parchment-highlight border-2 border-espresso-bark rounded font-section-title text-card-heading text-espresso-bark keycap-btn-sm hover:bg-warm-honey" type="button">4</button>
+</div>
+<button class="bg-parchment-highlight border-2 border-espresso-bark px-4 py-1.5 rounded font-section-title text-card-heading text-espresso-bark keycap-btn-sm hover:bg-warm-honey" type="button">
+                Next
+              </button>
+</nav>
+</main>
+</div>
+</div>
+</div>
+</div>
+<script>
+    document.querySelectorAll('.meal-slot-chip').forEach((chip) => {
+      chip.addEventListener('click', () => {
+        const isActive = chip.classList.contains('bg-blueberry-slot');
+        if (isActive) {
+          chip.classList.remove('bg-blueberry-slot', 'text-on-primary');
+          chip.classList.add('bg-parchment-highlight', 'text-espresso-bark');
+        } else {
+          chip.classList.remove('bg-parchment-highlight', 'text-espresso-bark');
+          chip.classList.add('bg-blueberry-slot', 'text-on-primary');
+        }
+      });
+    });
+
+    document.querySelectorAll('.save-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const isSaved = btn.textContent.trim() === 'Saved';
+        if (isSaved) {
+          btn.textContent = 'Save';
+          btn.classList.remove('bg-meadow-sage', 'text-on-primary');
+          btn.classList.add('bg-buttercream-parchment', 'text-espresso-bark');
+        } else {
+          btn.textContent = 'Saved';
+          btn.classList.remove('bg-buttercream-parchment', 'text-espresso-bark');
+          btn.classList.add('bg-meadow-sage', 'text-on-primary');
+        }
+      });
+    });
+
+    document.getElementById('clear-filters-btn').addEventListener('click', () => {
+      document.getElementById('search-input').value = '';
+      document.getElementById('cuisine-select').value = 'all';
+      document.querySelectorAll('input[type="checkbox"]').forEach((cb) => {
+        cb.checked = false;
+      });
+      document.querySelectorAll('.meal-slot-chip').forEach((chip) => {
+        chip.classList.remove('bg-blueberry-slot', 'text-on-primary');
+        chip.classList.add('bg-parchment-highlight', 'text-espresso-bark');
+      });
+    });
+  </script>
+</body></html>

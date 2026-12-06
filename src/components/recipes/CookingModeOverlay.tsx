@@ -204,7 +204,7 @@ function CookingTimerStrip({
   return (
     <section
       aria-label="Active timers"
-      className="border-b border-slate-800 bg-slate-900/90 px-4 py-2.5 sm:px-6"
+      className="border-b-2 border-bark bg-honey/85 px-4 py-2.5 sm:px-6"
     >
       <div className="mx-auto flex max-w-4xl flex-wrap gap-2">
         {timers.map((timer) => {
@@ -214,21 +214,21 @@ function CookingTimerStrip({
             <div
               key={timer.instanceId}
               className={cn(
-                "flex flex-wrap items-center gap-2 rounded-lg border px-3 py-1.5 text-sm",
+                "flex flex-wrap items-center gap-2 rounded-sm border-2 border-bark px-3 py-1.5 text-sm shadow-[0_2px_0_0_rgba(74,31,10,0.16)]",
                 isDone
-                  ? "border-amber-400 bg-amber-500/20 text-amber-100"
-                  : "border-slate-700 bg-slate-800 text-slate-100",
+                  ? "bg-amber/40 text-ink"
+                  : "bg-parchment-hi text-ink",
               )}
             >
-              <Timer className="h-4 w-4 shrink-0 text-amber-300" aria-hidden="true" />
-              <span className="text-xs text-slate-300">
+              <Timer className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+              <span className="text-xs font-medium text-ink-muted">
                 Step {timer.stepNumber} ({timer.label})
               </span>
-              <span className="font-mono text-base font-bold tabular-nums">
+              <span className="font-pixel text-base font-bold tabular-nums text-crimson">
                 {formatTimerClock(timer.remainingSeconds)}
               </span>
               {isDone && (
-                <span className="rounded bg-amber-400 px-1.5 py-0.5 text-xs font-semibold uppercase text-slate-950">
+                <span className="rounded-sm border border-bark bg-sage px-1.5 py-0.5 font-pixel text-[10px] font-bold uppercase text-parchment-hi">
                   Done
                 </span>
               )}
@@ -237,7 +237,7 @@ function CookingTimerStrip({
                   type="button"
                   onClick={() => onTogglePause(timer.instanceId)}
                   aria-label={isPaused ? "Resume timer" : "Pause timer"}
-                  className="inline-flex h-7 items-center gap-1 rounded border border-slate-600 bg-slate-700 px-2 text-xs font-medium text-slate-100 hover:bg-slate-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
+                  className="pixel-keycap inline-flex h-7 items-center gap-1 rounded-sm bg-parchment px-2 text-xs font-semibold text-ink hover:bg-honey focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber"
                 >
                   {isPaused ? (
                     <Play className="h-3 w-3" aria-hidden="true" />
@@ -250,7 +250,7 @@ function CookingTimerStrip({
               <button
                 type="button"
                 onClick={() => onAddMinute(timer.instanceId)}
-                className="inline-flex h-7 items-center rounded border border-slate-600 bg-slate-700 px-2 text-xs font-medium text-slate-100 hover:bg-slate-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
+                className="pixel-keycap inline-flex h-7 items-center rounded-sm bg-parchment px-2 text-xs font-semibold text-ink hover:bg-honey focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber"
               >
                 +1m
               </button>
@@ -258,7 +258,7 @@ function CookingTimerStrip({
                 type="button"
                 onClick={() => onReset(timer.instanceId)}
                 aria-label="Reset timer"
-                className="inline-flex h-7 items-center rounded border border-slate-600 bg-slate-700 px-2 text-xs font-medium text-slate-100 hover:bg-slate-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
+                className="pixel-keycap inline-flex h-7 items-center rounded-sm bg-parchment px-2 text-xs font-semibold text-ink hover:bg-honey focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber"
               >
                 <RotateCcw className="h-3 w-3" aria-hidden="true" />
               </button>
@@ -266,7 +266,7 @@ function CookingTimerStrip({
                 type="button"
                 onClick={() => onDismiss(timer.instanceId)}
                 aria-label="Dismiss timer"
-                className="inline-flex h-7 items-center rounded border border-slate-600 bg-slate-700 px-2 text-xs font-medium text-slate-200 hover:bg-slate-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
+                className="pixel-keycap inline-flex h-7 items-center rounded-sm bg-parchment px-2 text-xs font-semibold text-ink hover:bg-honey focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber"
               >
                 <X className="h-3 w-3" aria-hidden="true" />
               </button>
@@ -300,28 +300,28 @@ function CookingIngredientsDrawer({
   return (
     <section
       aria-label="Recipe ingredients"
-      className="fixed inset-y-0 right-0 z-10 flex w-full max-w-md flex-col border-l border-slate-800 bg-slate-900 text-slate-50 shadow-2xl"
+      className="fixed inset-y-0 right-0 z-10 flex w-full max-w-md flex-col border-l-2 border-bark bg-parchment text-ink shadow-2xl"
     >
-      <div className="flex items-center justify-between border-b border-slate-800 px-4 py-3">
-        <h2 className="text-base font-semibold">
+      <div className="flex items-center justify-between border-b-2 border-bark bg-oak px-4 py-3 text-parchment-hi shadow-[inset_0_2px_0_0_var(--cedar),inset_0_-2px_0_0_var(--mahogany)]">
+        <h2 className="font-display text-lg font-bold">
           Ingredients ({checkedIndices.size}/{scaledIngredients.length})
         </h2>
         <button
           type="button"
           onClick={onCloseDrawer}
           aria-label="Close ingredients"
-          className="inline-flex h-9 items-center gap-1 rounded-md border border-slate-700 bg-slate-800 px-3 text-xs font-medium text-slate-100 hover:bg-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
+          className="pixel-keycap inline-flex h-9 items-center gap-1 rounded-sm bg-parchment-hi px-3 font-display text-xs font-bold text-ink hover:bg-parchment focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber"
         >
           <X className="h-4 w-4" aria-hidden="true" />
           Close
         </button>
       </div>
 
-      <div className="border-b border-slate-800 px-4 py-3">
+      <div className="border-b-2 border-bark/15 bg-honey/55 px-4 py-3">
         <div className="flex items-center justify-between gap-3">
           <label
             htmlFor="cooking-servings-input"
-            className="text-sm font-medium text-slate-200"
+            className="font-display text-sm font-bold text-ink"
           >
             Servings
           </label>
@@ -331,7 +331,7 @@ function CookingIngredientsDrawer({
               aria-label="Decrease servings"
               disabled={targetServings <= MIN_SERVINGS}
               onClick={() => onChangeServings(clampServings(targetServings - 1))}
-              className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-slate-700 bg-slate-800 text-slate-100 hover:bg-slate-700 disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
+              className="pixel-keycap inline-flex h-9 w-9 items-center justify-center rounded-sm bg-parchment-hi text-ink hover:bg-parchment disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber"
             >
               <Minus className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -348,14 +348,14 @@ function CookingIngredientsDrawer({
                 }
               }}
               aria-label="Servings"
-              className="h-9 w-16 rounded-md border border-slate-700 bg-slate-950 text-center text-sm font-medium text-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
+              className="recessed-slot h-9 w-16 rounded-sm text-center text-sm font-bold text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber"
             />
             <button
               type="button"
               aria-label="Increase servings"
               disabled={targetServings >= MAX_SERVINGS}
               onClick={() => onChangeServings(clampServings(targetServings + 1))}
-              className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-slate-700 bg-slate-800 text-slate-100 hover:bg-slate-700 disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
+              className="pixel-keycap inline-flex h-9 w-9 items-center justify-center rounded-sm bg-parchment-hi text-ink hover:bg-parchment disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber"
             >
               <Plus className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -365,7 +365,7 @@ function CookingIngredientsDrawer({
 
       <div className="flex-1 overflow-y-auto px-4 py-3">
         {scaledIngredients.length === 0 ? (
-          <p className="text-sm text-slate-400">No ingredients listed.</p>
+          <p className="text-sm text-ink-muted">No ingredients listed.</p>
         ) : (
           <ul className="space-y-2">
             {scaledIngredients.map((ingredient, index) => {
@@ -384,15 +384,17 @@ function CookingIngredientsDrawer({
                 <li key={`${ingredient.name}-${index}`}>
                   <label
                     className={cn(
-                      "flex cursor-pointer items-start gap-3 rounded-lg border border-slate-800 px-3 py-2.5 text-base transition-colors hover:bg-slate-800/70",
-                      checked && "text-slate-400 line-through",
+                      "flex cursor-pointer items-start gap-3 rounded-sm border-2 px-3 py-2.5 text-base transition-colors",
+                      checked
+                        ? "border-bark/15 bg-parchment/60 text-ink-muted line-through"
+                        : "border-bark/25 bg-parchment-hi text-ink hover:bg-honey/55",
                     )}
                   >
                     <input
                       type="checkbox"
                       checked={checked}
                       onChange={() => onToggleIngredient(index)}
-                      className="mt-1 h-4 w-4 rounded border-slate-600 accent-amber-400"
+                      className="mt-1 h-4 w-4 rounded border-bark accent-sage"
                     />
                     <span>{labelText}</span>
                   </label>
@@ -404,11 +406,11 @@ function CookingIngredientsDrawer({
       </div>
 
       {checkedIndices.size > 0 && (
-        <div className="border-t border-slate-800 px-4 py-3">
+        <div className="border-t-2 border-bark/15 bg-honey/45 px-4 py-3">
           <button
             type="button"
             onClick={onClearChecked}
-            className="text-xs font-medium text-slate-300 underline-offset-4 hover:underline"
+            className="text-xs font-semibold text-primary underline underline-offset-4 hover:text-ink"
           >
             Clear checked items
           </button>
@@ -659,26 +661,26 @@ export function CookingModeOverlay({
       role="dialog"
       aria-modal="true"
       aria-label={`Cooking mode: ${recipeTitle}`}
-      className="fixed inset-0 z-50 flex flex-col bg-slate-950 text-slate-50"
+      className="fixed inset-0 z-50 flex flex-col bg-parchment text-ink"
     >
-      <header className="flex items-center justify-between gap-3 border-b border-slate-800 px-4 py-3 sm:px-6">
+      <header className="flex items-center justify-between gap-3 border-b-2 border-bark bg-oak px-4 py-3 text-parchment-hi shadow-[inset_0_2px_0_0_var(--cedar),inset_0_-2px_0_0_var(--mahogany)] sm:px-6">
         <div className="flex min-w-0 items-center gap-3">
           <button
             type="button"
             onClick={onClose}
-            className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900 px-3 text-sm font-medium text-slate-100 hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
+            className="pixel-keycap inline-flex h-10 shrink-0 items-center gap-1.5 rounded-sm bg-parchment-hi px-3 font-display text-sm font-bold text-ink hover:bg-parchment focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber"
           >
             <X className="h-4 w-4" aria-hidden="true" />
             Exit
           </button>
-          <h2 className="truncate text-base font-semibold sm:text-lg">
+          <h2 className="truncate font-display text-lg font-bold text-parchment-hi sm:text-xl">
             {recipeTitle}
           </h2>
         </div>
 
         <div className="flex shrink-0 items-center gap-2">
           {wakeLockActive && (
-            <span className="hidden items-center gap-1 rounded-full border border-emerald-500/40 bg-emerald-500/15 px-2.5 py-1 text-xs font-medium text-emerald-200 sm:inline-flex">
+            <span className="hidden items-center gap-1 rounded-sm border border-sage-deep/60 bg-sage-tint px-2.5 py-1 text-xs font-semibold text-sage-deep sm:inline-flex">
               <Sun className="h-3.5 w-3.5" aria-hidden="true" />
               Screen awake
             </span>
@@ -698,10 +700,10 @@ export function CookingModeOverlay({
               }}
               aria-label="Cooked It!"
               className={cn(
-                "inline-flex h-10 items-center gap-1.5 rounded-lg border px-3 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300",
+                "pixel-keycap inline-flex h-10 items-center gap-1.5 rounded-sm px-3 font-display text-sm font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber",
                 cookStatus === "logged"
-                  ? "border-emerald-400/60 bg-emerald-500/20 text-emerald-100"
-                  : "border-amber-400/50 bg-amber-400/15 text-amber-200 hover:bg-amber-400/25",
+                  ? "bg-sage text-parchment-hi"
+                  : "bg-amber text-ink hover:bg-amber/90",
               )}
             >
               <Check className="h-4 w-4" aria-hidden="true" />
@@ -716,9 +718,9 @@ export function CookingModeOverlay({
             type="button"
             aria-expanded={isIngredientsOpen}
             onClick={() => setIsIngredientsOpen((prev) => !prev)}
-            className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900 px-3 text-sm font-medium text-slate-100 hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
+            className="pixel-keycap inline-flex h-10 items-center gap-1.5 rounded-sm bg-parchment-hi px-3 font-display text-sm font-bold text-ink hover:bg-parchment focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber"
           >
-            <ListChecks className="h-4 w-4 text-amber-300" aria-hidden="true" />
+            <ListChecks className="h-4 w-4 text-primary" aria-hidden="true" />
             Ingredients ({checkedIndices.size}/{scaledIngredients.length})
           </button>
         </div>
@@ -737,80 +739,89 @@ export function CookingModeOverlay({
         onTouchEnd={handleTouchEnd}
         className="flex flex-1 flex-col overflow-y-auto px-5 py-8 sm:px-8"
       >
-        <div className="my-auto mx-auto w-full max-w-3xl space-y-6">
-          <div className="space-y-2">
-            <div className="flex items-center justify-between text-sm font-medium text-slate-300">
-              <span>
-                Step {safeIndex + 1} of {totalSteps}
-              </span>
-              <span>{progressPercent}%</span>
-            </div>
-            <div
-              role="progressbar"
-              aria-valuemin={1}
-              aria-valuemax={Math.max(1, totalSteps)}
-              aria-valuenow={safeIndex + 1}
-              className="h-2 w-full overflow-hidden rounded-full bg-slate-800"
-            >
+        <div className="my-auto mx-auto w-full max-w-3xl">
+          <div className="relative space-y-6 rounded-sm border-2 border-bark bg-parchment-hi p-6 shadow-[0_4px_0_0_rgba(74,31,10,0.22)] sm:p-8">
+            <span
+              aria-hidden="true"
+              className="absolute right-3.5 top-3.5 h-3.5 w-3.5 rounded-full border-2 border-bark bg-crimson shadow-sm"
+            />
+
+            <div className="space-y-2 pr-6">
+              <div className="flex items-center justify-between text-sm">
+                <span className="font-display font-bold text-ink-muted">
+                  Step {safeIndex + 1} of {totalSteps}
+                </span>
+                <span className="font-pixel text-xs font-bold text-primary">
+                  {progressPercent}%
+                </span>
+              </div>
               <div
-                className="h-full rounded-full bg-amber-400 transition-all"
-                style={{ width: `${progressPercent}%` }}
-              />
-            </div>
-          </div>
-
-          {currentStep && (
-            <div className="space-y-4">
-              <p className="text-xl font-medium leading-relaxed text-slate-50 sm:text-2xl md:text-3xl">
-                {currentStep.text}
-              </p>
-
-              {stepIngredients.length > 0 && (
+                role="progressbar"
+                aria-valuemin={1}
+                aria-valuemax={Math.max(1, totalSteps)}
+                aria-valuenow={safeIndex + 1}
+                className="recessed-slot h-3 w-full overflow-hidden rounded-sm"
+              >
                 <div
-                  role="group"
-                  aria-label={`Step ${currentStep.stepNumber} ingredients`}
-                  className="flex flex-wrap gap-2"
-                >
-                  {stepIngredients.map((item) => (
-                    <span
-                      key={`${item.index}-${item.name}`}
-                      className="inline-flex items-center rounded-full border border-slate-700 bg-slate-900 px-3 py-1 text-sm font-medium text-amber-200"
-                    >
-                      {item.displayLabel}
-                    </span>
-                  ))}
-                </div>
-              )}
+                  className="h-full bg-sage transition-all"
+                  style={{ width: `${progressPercent}%` }}
+                />
+              </div>
             </div>
-          )}
 
-          {stepTimers.length > 0 && (
-            <div className="flex flex-wrap gap-2.5 pt-2">
-              {stepTimers.map((spec) => (
-                <button
-                  key={spec.id}
-                  type="button"
-                  onClick={() =>
-                    handleStartTimer(spec.label, spec.durationSeconds, spec.id)
-                  }
-                  className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-amber-400/50 bg-amber-400/15 px-4 py-2 text-sm font-semibold text-amber-200 hover:bg-amber-400/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
-                >
-                  <Timer className="h-4 w-4" aria-hidden="true" />
-                  Start {spec.label} timer
-                </button>
-              ))}
-            </div>
-          )}
+            {currentStep && (
+              <div className="space-y-5">
+                <p className="text-xl font-medium leading-relaxed text-ink sm:text-2xl md:text-3xl">
+                  {currentStep.text}
+                </p>
+
+                {stepIngredients.length > 0 && (
+                  <div
+                    role="group"
+                    aria-label={`Step ${currentStep.stepNumber} ingredients`}
+                    className="flex flex-wrap gap-2"
+                  >
+                    {stepIngredients.map((item) => (
+                      <span
+                        key={`${item.index}-${item.name}`}
+                        className="inline-flex items-center rounded-sm border border-bark/25 bg-honey/55 px-3 py-1 text-sm font-medium text-ink"
+                      >
+                        {item.displayLabel}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {stepTimers.length > 0 && (
+              <div className="flex flex-wrap gap-2.5 border-t-2 border-bark/15 pt-4">
+                {stepTimers.map((spec) => (
+                  <button
+                    key={spec.id}
+                    type="button"
+                    onClick={() =>
+                      handleStartTimer(spec.label, spec.durationSeconds, spec.id)
+                    }
+                    className="pixel-keycap inline-flex min-h-11 items-center gap-2 rounded-sm bg-amber px-4 py-2 font-display text-sm font-bold text-ink shadow-[inset_0_2px_0_0_var(--gold),0_3px_0_0_var(--bark)] hover:bg-amber/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber"
+                  >
+                    <Timer className="h-4 w-4" aria-hidden="true" />
+                    Start {spec.label} timer
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
       </main>
 
-      <footer className="border-t border-slate-800 bg-slate-950 px-4 py-3 sm:px-6">
+      <footer className="border-t-2 border-bark bg-honey/75 px-4 py-3 sm:px-6">
         <div className="mx-auto grid max-w-3xl grid-cols-2 gap-3">
           <button
             type="button"
             disabled={isFirstStep}
             onClick={goPrevious}
-            className="inline-flex min-h-14 items-center justify-center gap-2 rounded-xl border border-slate-700 bg-slate-900 px-4 text-base font-semibold text-slate-100 hover:bg-slate-800 disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
+            className="pixel-keycap inline-flex min-h-14 items-center justify-center gap-2 rounded-sm bg-parchment-hi px-4 font-display text-base font-bold text-ink hover:bg-parchment disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber"
           >
             <ChevronLeft className="h-5 w-5" aria-hidden="true" />
             Previous
@@ -820,7 +831,7 @@ export function CookingModeOverlay({
             <button
               type="button"
               onClick={onClose}
-              className="inline-flex min-h-14 items-center justify-center gap-2 rounded-xl bg-amber-400 px-4 text-base font-semibold text-slate-950 hover:bg-amber-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-200"
+              className="pixel-keycap inline-flex min-h-14 items-center justify-center gap-2 rounded-sm bg-sage px-4 font-display text-base font-bold text-parchment-hi shadow-[inset_0_2px_0_0_rgba(255,255,255,0.28),0_3px_0_0_var(--bark)] hover:bg-sage/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber"
             >
               <Check className="h-5 w-5" aria-hidden="true" />
               Finish Cooking
@@ -829,7 +840,7 @@ export function CookingModeOverlay({
             <button
               type="button"
               onClick={goNext}
-              className="inline-flex min-h-14 items-center justify-center gap-2 rounded-xl bg-amber-400 px-4 text-base font-semibold text-slate-950 hover:bg-amber-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-200"
+              className="pixel-keycap inline-flex min-h-14 items-center justify-center gap-2 rounded-sm bg-amber px-4 font-display text-base font-bold text-ink shadow-[inset_0_2px_0_0_var(--gold),0_3px_0_0_var(--bark)] hover:bg-amber/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber"
             >
               Next
               <ChevronRight className="h-5 w-5" aria-hidden="true" />

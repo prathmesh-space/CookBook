@@ -5,14 +5,19 @@ export default async function PlannerPage() {
   await requireServerSession("/planner");
 
   return (
-    <div className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6">
-      <div className="space-y-1">
-        <h1 className="text-3xl font-bold tracking-tight">Meal Planner</h1>
-        <p className="text-sm text-muted-foreground">
-          Schedule Cookbook and Catalog Recipes across local calendar dates and
-          Meal Slots.
-        </p>
-      </div>
+    <div className="space-y-6">
+      <header className="oak-bevel rounded-sm p-5 text-parchment-hi sm:p-6">
+        <div className="space-y-2">
+          <h1 className="font-display text-3xl font-bold tracking-tight text-parchment-hi sm:text-4xl">
+            Meal Planner
+          </h1>
+          <p className="max-w-xl text-sm leading-relaxed text-parchment/90">
+            Schedule Cookbook and Catalog recipes across calendar dates and meal
+            slots, then send ingredients straight to your Grocery List.
+          </p>
+        </div>
+      </header>
+
       <MealPlannerWorkspace />
     </div>
   );

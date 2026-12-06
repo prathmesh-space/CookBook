@@ -1,5 +1,5 @@
 import type { SupabaseClient, User } from "@supabase/supabase-js";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createSupabaseAppBackend } from "@/lib/backend/supabase";
 import type {
   NutritionPerServing,
@@ -1906,6 +1906,43 @@ describe("SupabaseAppBackend", () => {
     if (orphanPush.ok) {
       expect(orphanPush.data.items[0].name).toBe("butternut squash");
       expect(orphanPush.data.items[0].sourceRecipeId).toBeNull();
+    }
+  });
+
+  it("uses get_public_catalog_facets RPC when available to return server-aggregated facets", async () => {
+    const publicThai = makeRecipeRow({
+      id: "10000000-0000-4000-8000-000000000081",
+      title: "Green Thai Curry",
+      cuisines: ["Thai"],
+      meal_slots: ["dinner"],
+      diet_tags: ["gluten-free"],
+      intolerances: [],
+    });
+
+    const { client } = createFakeSupabaseClient({
+      recipes: [publicThai],
+    });
+    const rpcSpy = vi.fn(async (fn: string) => {
+      expect(fn).toBe("get_public_catalog_facets");
+      return {
+        data: {
+          cuisines: ["Italian", "Thai"],
+          diet_tags: ["gluten-free", "vegan"],
+          intolerances: ["dairy"],
+        },
+        error: null,
+      };
+    });
+    (client as unknown as { rpc: typeof rpcSpy }).rpc = rpcSpy;
+
+    const backend = createSupabaseAppBackend(client);
+    const res = await backend.queryCatalogRecipes({ cuisines: ["thai"] });
+
+    expect(rpcSpy).toHaveBeenCalledTimes(1);
+    expect(res.ok).toBe(true);
+    if (res.ok) {
+      expect(res.data.facets.cuisines).toEqual(["Italian", "Thai"]);
+      expect(res.data.items.map((item) => item.id)).toEqual([publicThai.id]);
     }
   });
 });

@@ -461,3 +461,44 @@ export function redactPublicCatalogPage(
     items: page.items.map(redactPublicCatalogRecipe),
   };
 }
+
+export type PaginationItem = number | "ellipsis";
+
+/**
+ * Returns a bounded list of page numbers and ellipsis markers so large catalogs
+ * do not overflow pagination controls.
+ */
+export function getPaginationItems(
+  currentPage: number,
+  totalPages: number,
+): PaginationItem[] {
+  if (!Number.isFinite(totalPages) || totalPages <= 0) return [];
+  if (totalPages <= 7) {
+    return Array.from({ length: totalPages }, (_, idx) => idx + 1);
+  }
+
+  const current = Math.min(totalPages, Math.max(1, Math.floor(currentPage)));
+  if (current <= 4) {
+    return [1, 2, 3, 4, 5, "ellipsis", totalPages];
+  }
+  if (current >= totalPages - 3) {
+    return [
+      1,
+      "ellipsis",
+      totalPages - 4,
+      totalPages - 3,
+      totalPages - 2,
+      totalPages - 1,
+      totalPages,
+    ];
+  }
+  return [
+    1,
+    "ellipsis",
+    current - 1,
+    current,
+    current + 1,
+    "ellipsis",
+    totalPages,
+  ];
+}

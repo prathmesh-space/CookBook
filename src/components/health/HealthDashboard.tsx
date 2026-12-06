@@ -152,29 +152,31 @@ export function HealthDashboard({ initialDate }: HealthDashboardProps) {
     <div className="space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-wrap items-center gap-2">
+          <div className="recessed-slot inline-flex items-center gap-1 rounded-sm p-1">
+            <Button
+              type="button"
+              size="sm"
+              variant={rangeMode === "single" ? "default" : "ghost"}
+              onClick={() => {
+                setRangeMode("single");
+                setEndInput(startInput);
+              }}
+            >
+              Single day
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant={rangeMode === "range" ? "default" : "ghost"}
+              onClick={() => setRangeMode("range")}
+            >
+              Date range
+            </Button>
+          </div>
           <Button
             type="button"
             size="sm"
-            variant={rangeMode === "single" ? "default" : "outline"}
-            onClick={() => {
-              setRangeMode("single");
-              setEndInput(startInput);
-            }}
-          >
-            Single day
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            variant={rangeMode === "range" ? "default" : "outline"}
-            onClick={() => setRangeMode("range")}
-          >
-            Date range
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            variant="ghost"
+            variant="outline"
             onClick={applySingleToday}
           >
             Today
@@ -182,7 +184,7 @@ export function HealthDashboard({ initialDate }: HealthDashboardProps) {
           <Button
             type="button"
             size="sm"
-            variant="ghost"
+            variant="outline"
             onClick={applyLastSevenDays}
           >
             Last 7 days
@@ -190,7 +192,7 @@ export function HealthDashboard({ initialDate }: HealthDashboardProps) {
           <Button
             type="button"
             size="sm"
-            variant="ghost"
+            variant="outline"
             onClick={applyCurrentMonth}
           >
             This month
@@ -209,11 +211,15 @@ export function HealthDashboard({ initialDate }: HealthDashboardProps) {
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,380px)]">
         {/* Macro Summary & Breakdown */}
         <div className="min-w-0 space-y-6">
-          <Card>
-            <CardHeader className="space-y-3">
+          <Card surface="pinned">
+            <span
+              aria-hidden="true"
+              className="absolute right-3 top-3 h-3.5 w-3.5 rounded-full border-2 border-bark bg-crimson shadow-sm"
+            />
+            <CardHeader className="space-y-3 border-b-2 border-bark/15 bg-honey/45 pb-4 pr-8">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <CardTitle className="text-xl">
+                  <CardTitle className="font-display text-xl">
                     Planned vs. Goal ({rangeHeading})
                   </CardTitle>
                   <CardDescription>
@@ -259,20 +265,23 @@ export function HealthDashboard({ initialDate }: HealthDashboardProps) {
               </div>
 
               {rangeTruncated && (
-                <p className="text-xs text-muted-foreground">
+                <p className="text-xs text-ink-muted">
                   Showing up to {MAX_PLAN_RANGE_DAYS} days per range evaluation.
                 </p>
               )}
             </CardHeader>
 
-            <CardContent className="space-y-4">
+            <CardContent className="space-y-4 pt-4">
               {mealsError && (
-                <p role="alert" className="text-sm text-destructive">
+                <p
+                  role="alert"
+                  className="rounded-sm border-2 border-bark bg-honey px-3 py-2 text-sm font-medium text-crimson"
+                >
                   {mealsError}
                 </p>
               )}
               {loadingMeals ? (
-                <p className="text-sm text-muted-foreground">
+                <p className="text-sm text-ink-muted">
                   Loading scheduled Meals...
                 </p>
               ) : (
@@ -282,23 +291,23 @@ export function HealthDashboard({ initialDate }: HealthDashboardProps) {
           </Card>
 
           {!loadingMeals && evaluation.days.length > 1 && (
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-lg">Daily Breakdown</CardTitle>
+            <Card surface="parchment">
+              <CardHeader className="border-b-2 border-bark/15 bg-honey/45 pb-4">
+                <CardTitle className="font-display text-lg">Daily Breakdown</CardTitle>
                 <CardDescription>
                   Per-day totals for calories, protein, carbs, fat, and sugar.
                 </CardDescription>
               </CardHeader>
-              <CardContent>
+              <CardContent className="pt-4">
                 <div className="space-y-2">
                   {evaluation.days.map((day) => (
                     <div
                       key={day.date}
-                      className="flex flex-col gap-2 rounded-md border p-3 sm:flex-row sm:items-center sm:justify-between"
+                      className="flex flex-col gap-2 rounded-sm border-2 border-bark/25 bg-parchment-hi p-3 sm:flex-row sm:items-center sm:justify-between"
                     >
                       <div className="min-w-0">
-                        <p className="text-sm font-medium">{day.date}</p>
-                        <p className="text-xs text-muted-foreground">
+                        <p className="font-display text-sm font-bold text-ink">{day.date}</p>
+                        <p className="text-xs text-ink-muted">
                           {day.mealCount} Meal{day.mealCount === 1 ? "" : "s"}
                           {day.mealsWithoutNutritionCount > 0
                             ? ` (${day.mealsWithoutNutritionCount} without nutrition)`
@@ -321,11 +330,11 @@ export function HealthDashboard({ initialDate }: HealthDashboardProps) {
         </div>
 
         {/* Daily Nutrition Goals Form */}
-        <Card className="min-w-0 h-fit">
-          <CardHeader>
+        <Card surface="parchment" className="min-w-0 h-fit">
+          <CardHeader className="border-b-2 border-bark/15 bg-honey/45 pb-4">
             <div className="flex items-center justify-between gap-2">
-              <CardTitle className="flex items-center gap-2 text-xl">
-                <Target className="h-5 w-5" aria-hidden="true" />
+              <CardTitle className="flex items-center gap-2 font-display text-xl">
+                <Target className="h-5 w-5 text-primary" aria-hidden="true" />
                 Daily Nutrition Goals
               </CardTitle>
               {!loadingGoal && goal === null && (
@@ -337,9 +346,12 @@ export function HealthDashboard({ initialDate }: HealthDashboardProps) {
               macros across scheduled Meals.
             </CardDescription>
           </CardHeader>
-          <CardContent className="space-y-3">
+          <CardContent className="space-y-3 pt-4">
             {goalError && (
-              <p role="alert" className="text-sm text-destructive">
+              <p
+                role="alert"
+                className="rounded-sm border-2 border-bark bg-honey px-3 py-2 text-sm font-medium text-crimson"
+              >
                 {goalError}
               </p>
             )}

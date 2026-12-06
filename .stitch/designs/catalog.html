@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CookBook — Catalog (Pastoral Ledger)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      --bg-meadow: #D6C191;
+      --surface-parchment: #FCE7B2;
+      --surface-warm: #F6D79A;
+      --surface-highlight: #FFF4D4;
+      --surface-inset: #E2B572;
+      --surface-slot: #CFA05E;
+      --surface-sage-wash: #DDECC8;
+      --oak: #B86624;
+      --cedar: #DC9142;
+      --mahogany: #6F2E0E;
+      --bark: #4A1F0A;
+      --walnut: #3E1A08;
+      --cedar-ink: #7A421A;
+      --amber: #F4A925;
+      --amber-deep: #C87516;
+      --sage: #3EA332;
+      --sage-deep: #246B1E;
+      --crimson: #A82419;
+      --sky: #3B7CC4;
+    }
+    body {
+      background-color: var(--bg-meadow);
+      color: var(--walnut);
+      font-family: "Plus Jakarta Sans", sans-serif;
+    }
+    .font-display { font-family: "Pixelify Sans", sans-serif; }
+    .font-pixel { font-family: "Pixelify Sans", sans-serif; letter-spacing: 0.04em; }
+    .font-body { font-family: "Plus Jakarta Sans", sans-serif; }
+    .wood-outer {
+      background-color: var(--oak);
+      border: 3px solid var(--bark);
+      border-radius: 4px;
+      padding: 4px;
+    }
+    .wood-bevel {
+      border-top: 3px solid var(--cedar);
+      border-left: 3px solid var(--cedar);
+      border-right: 3px solid var(--mahogany);
+      border-bottom: 3px solid var(--mahogany);
+      padding: 4px;
+    }
+    .wood-inner {
+      background-color: var(--surface-parchment);
+      border: 2px solid var(--bark);
+    }
+    .recessed-well {
+      background-color: var(--surface-inset);
+      border-top: 3px solid var(--mahogany);
+      border-left: 3px solid var(--mahogany);
+      border-right: 2px solid var(--surface-highlight);
+      border-bottom: 2px solid var(--surface-highlight);
+    }
+    .pixel-card {
+      background-color: var(--surface-highlight);
+      border: 2px solid var(--bark);
+      border-radius: 4px;
+      box-shadow: 0 4px 0 #8F5122;
+    }
+    .pixel-btn-amber {
+      background-color: var(--amber);
+      border: 2px solid var(--bark);
+      border-top: 2px solid #FFD046;
+      border-left: 2px solid #FFD046;
+      border-bottom: 4px solid var(--amber-deep);
+      border-radius: 2px;
+      color: var(--walnut);
+    }
+    .pixel-btn-parchment {
+      background-color: var(--surface-highlight);
+      border: 2px solid var(--bark);
+      border-bottom: 4px solid var(--cedar);
+      border-radius: 2px;
+      color: var(--walnut);
+    }
+    svg.pixel-art { shape-rendering: crispEdges; }
+  </style>
+</head>
+<body class="p-4 md:p-8 antialiased">
+  <div class="max-w-[1280px] mx-auto wood-outer">
+    <div class="wood-bevel">
+      <div class="wood-inner overflow-hidden">
+
+        <!-- Top Wooden Shelf Navigation (Paper 02A style) -->
+        <header class="bg-[#B86624] border-b-[3px] border-[#4A1F0A] px-5 py-2.5 flex flex-wrap items-center justify-between gap-4">
+          <a href="#" class="inline-flex items-center gap-2.5 bg-[#FFF4D4] border-2 border-[#4A1F0A] px-3 py-1.5 shrink-0">
+            <svg class="pixel-art w-5 h-5" viewBox="0 0 16 16">
+              <rect x="4" y="1" width="2" height="2" fill="#DC9142"/>
+              <rect x="9" y="0" width="2" height="3" fill="#DC9142"/>
+              <rect x="2" y="5" width="12" height="2" fill="#4A1F0A"/>
+              <rect x="3" y="7" width="10" height="6" fill="#A82419"/>
+              <rect x="4" y="7" width="8" height="2" fill="#F4A925"/>
+              <rect x="3" y="13" width="10" height="2" fill="#4A1F0A"/>
+            </svg>
+            <span class="font-display font-bold text-base text-[#3E1A08]">CookBook</span>
+          </a>
+
+          <nav aria-label="Primary workspaces" class="hidden lg:flex items-center gap-1.5">
+            <a href="#" class="bg-[#E2B572] border-2 border-[#4A1F0A] px-3 py-1.5 font-display font-semibold text-sm text-[#3E1A08] hover:bg-[#F6D79A]">Home</a>
+            <a href="#" aria-current="page" class="bg-[#FFF4D4] border-2 border-[#4A1F0A] border-t-[3px] border-t-[#F4A925] px-3.5 py-1.5 font-display font-bold text-sm text-[#3E1A08]">Catalog</a>
+            <a href="#" class="bg-[#E2B572] border-2 border-[#4A1F0A] px-3 py-1.5 font-display font-semibold text-sm text-[#3E1A08] hover:bg-[#F6D79A]">Feed</a>
+            <a href="#" class="bg-[#E2B572] border-2 border-[#4A1F0A] px-3 py-1.5 font-display font-semibold text-sm text-[#3E1A08] hover:bg-[#F6D79A]">Cookbook</a>
+            <a href="#" class="bg-[#E2B572] border-2 border-[#4A1F0A] px-3 py-1.5 font-display font-semibold text-sm text-[#3E1A08] hover:bg-[#F6D79A]">AI Chef</a>
+            <a href="#" class="bg-[#E2B572] border-2 border-[#4A1F0A] px-3 py-1.5 font-display font-semibold text-sm text-[#3E1A08] hover:bg-[#F6D79A]">Meal Planner</a>
+            <a href="#" class="bg-[#E2B572] border-2 border-[#4A1F0A] px-3 py-1.5 font-display font-semibold text-sm text-[#3E1A08] hover:bg-[#F6D79A]">Grocery List</a>
+            <a href="#" class="bg-[#E2B572] border-2 border-[#4A1F0A] px-3 py-1.5 font-display font-semibold text-sm text-[#3E1A08] hover:bg-[#F6D79A]">Health</a>
+          </nav>
+
+          <div class="flex items-center gap-2 shrink-0">
+            <span class="bg-[#FCE7B2] border-2 border-[#4A1F0A] px-2.5 py-1 font-body font-bold text-xs text-[#3E1A08]">@farmer_adi</span>
+            <a href="#" class="pixel-btn-amber px-3.5 py-1.5 font-display font-bold text-xs">Open Cookbook</a>
+          </div>
+        </header>
+
+        <main class="px-6 md:px-12 py-10 space-y-10">
+
+          <!-- Clean Split Editorial Hero (The Green Spoon rhythm in Stardew Paper craft) -->
+          <section class="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+            <div class="lg:col-span-7 space-y-5">
+              <div class="inline-flex items-center gap-2 bg-[#F4A925] border-2 border-[#4A1F0A] px-3 py-1">
+                <span class="font-pixel font-bold text-xs text-[#3E1A08]">NEW!</span>
+                <span class="font-pixel font-semibold text-xs text-[#3E1A08]">VALLEY ARCHIVE · PUBLIC CATALOG</span>
+              </div>
+              <h1 class="font-display font-bold text-4xl md:text-[44px] leading-[1.08] tracking-tight text-[#3E1A08]">
+                Seasonal Dishes from the Valley Kitchen
+              </h1>
+              <p class="font-body text-[15px] leading-[22px] text-[#7A421A] max-w-[54ch]">
+                Discover curated farmhouse staples and community Published Recipes with USDA-verified per-serving nutrition, flexible scaling, and one-click Cookbook saving.
+              </p>
+              <div class="flex flex-wrap items-center gap-4 pt-1">
+                <button type="button" class="pixel-btn-amber inline-flex items-center gap-2 px-5 py-2.5 font-display font-bold text-sm">
+                  <svg class="pixel-art w-4 h-4" viewBox="0 0 12 12">
+                    <rect x="1" y="1" width="10" height="10" fill="#FFF4D4" stroke="#4A1F0A" stroke-width="1"/>
+                    <rect x="3" y="3" width="2" height="2" fill="#4A1F0A"/>
+                    <rect x="7" y="7" width="2" height="2" fill="#4A1F0A"/>
+                    <rect x="5" y="5" width="2" height="2" fill="#A82419"/>
+                  </svg>
+                  <span>Surprise Me</span>
+                </button>
+                <a href="#recipe-grid" class="pixel-btn-parchment inline-flex items-center gap-2 px-5 py-2.5 font-display font-bold text-sm">
+                  <span>Browse All Recipes</span>
+                  <span class="font-pixel text-xs">↓</span>
+                </a>
+              </div>
+            </div>
+
+            <!-- Stepped Oak Portrait Frame holding crisp outlined Stardew pixel-art Kitchen Still Life -->
+            <div class="lg:col-span-5">
+              <div class="wood-outer">
+                <div class="wood-bevel">
+                  <div class="bg-[#FFF4D4] border-2 border-[#4A1F0A] p-5 flex items-center justify-center">
+                    <svg class="pixel-art w-full max-w-[340px] h-[200px]" viewBox="0 0 64 38">
+                      <!-- Warm parchment sky & hearth shelf -->
+                      <rect x="2" y="2" width="60" height="34" fill="#FCE7B2"/>
+                      <rect x="2" y="29" width="60" height="7" fill="#E2B572"/>
+                      <rect x="2" y="29" width="60" height="1" fill="#4A1F0A"/>
+                      <!-- Rosemary herb bundle (left) -->
+                      <rect x="9" y="12" width="2" height="15" fill="#246B1E"/>
+                      <rect x="6" y="14" width="3" height="2" fill="#3EA332"/>
+                      <rect x="11" y="13" width="3" height="2" fill="#3EA332"/>
+                      <rect x="6" y="18" width="3" height="2" fill="#3EA332"/>
+                      <rect x="11" y="17" width="3" height="2" fill="#3EA332"/>
+                      <rect x="7" y="22" width="2" height="2" fill="#3EA332"/>
+                      <!-- Outlined Heirloom Pumpkin -->
+                      <rect x="21" y="7" width="4" height="3" fill="#4A1F0A"/>
+                      <rect x="22" y="8" width="2" height="2" fill="#3EA332"/>
+                      <rect x="16" y="10" width="14" height="2" fill="#4A1F0A"/>
+                      <rect x="14" y="12" width="18" height="15" fill="#4A1F0A"/>
+                      <rect x="15" y="12" width="16" height="14" fill="#C87516"/>
+                      <rect x="17" y="11" width="12" height="15" fill="#F4A925"/>
+                      <rect x="20" y="11" width="6" height="15" fill="#FFD046"/>
+                      <rect x="19" y="12" width="1" height="13" fill="#C87516"/>
+                      <rect x="26" y="12" width="1" height="13" fill="#C87516"/>
+                      <rect x="15" y="27" width="16" height="2" fill="#4A1F0A"/>
+                      <!-- Garlic bulb (center-right) -->
+                      <rect x="35" y="18" width="3" height="3" fill="#4A1F0A"/>
+                      <rect x="33" y="21" width="7" height="7" fill="#4A1F0A"/>
+                      <rect x="34" y="21" width="5" height="6" fill="#FFF4D4"/>
+                      <rect x="36" y="19" width="1" height="2" fill="#D6B88A"/>
+                      <rect x="36" y="22" width="1" height="5" fill="#D6B88A"/>
+                      <!-- Outlined Wooden Spoon -->
+                      <rect x="44" y="6" width="6" height="8" fill="#4A1F0A"/>
+                      <rect x="45" y="7" width="4" height="6" fill="#B86624"/>
+                      <rect x="46" y="8" width="2" height="4" fill="#DC9142"/>
+                      <rect x="46" y="14" width="2" height="14" fill="#4A1F0A"/>
+                      <rect x="46" y="14" width="1" height="13" fill="#8F5122"/>
+                      <!-- Crimson Berry Bowl (right) -->
+                      <rect x="51" y="21" width="8" height="6" fill="#4A1F0A"/>
+                      <rect x="52" y="20" width="6" height="2" fill="#A82419"/>
+                      <rect x="53" y="19" width="2" height="2" fill="#D94436"/>
+                      <rect x="52" y="23" width="6" height="3" fill="#FFF4D4"/>
+                    </svg>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- Centered 5-Icon Quick Category Strip (The Green Spoon layout + Paper recessed slots) -->
+          <section class="border-y-2 border-[#C9A46B] py-5">
+            <div class="flex flex-wrap items-center justify-center gap-8 md:gap-12">
+              <button type="button" class="flex flex-col items-center gap-2 group">
+                <span class="w-12 h-12 bg-[#F4A925] border-2 border-[#4A1F0A] shadow-[0_3px_0_#8F5122] flex items-center justify-center">
+                  <svg class="pixel-art w-6 h-6" viewBox="0 0 16 16"><rect x="7" y="2" width="2" height="12" fill="#4A1F0A"/><rect x="2" y="7" width="12" height="2" fill="#4A1F0A"/><rect x="5" y="5" width="6" height="6" fill="#FFF4D4"/></svg>
+                </span>
+                <span class="font-display font-bold text-xs text-[#3E1A08]">All Picks</span>
+              </button>
+              <button type="button" class="flex flex-col items-center gap-2 group">
+                <span class="w-12 h-12 bg-[#FFF4D4] border-2 border-[#4A1F0A] shadow-[0_3px_0_#8F5122] flex items-center justify-center group-hover:bg-[#F6D79A]">
+                  <svg class="pixel-art w-6 h-6" viewBox="0 0 16 16"><rect x="2" y="6" width="12" height="6" fill="#4A1F0A"/><rect x="3" y="7" width="10" height="4" fill="#DC9142"/><rect x="4" y="5" width="8" height="3" fill="#F4A925"/><rect x="6" y="6" width="4" height="1" fill="#FFF4D4"/></svg>
+                </span>
+                <span class="font-display font-semibold text-xs text-[#7A421A]">Breakfast</span>
+              </button>
+              <button type="button" class="flex flex-col items-center gap-2 group">
+                <span class="w-12 h-12 bg-[#FFF4D4] border-2 border-[#4A1F0A] shadow-[0_3px_0_#8F5122] flex items-center justify-center group-hover:bg-[#F6D79A]">
+                  <svg class="pixel-art w-6 h-6" viewBox="0 0 16 16"><rect x="3" y="3" width="10" height="6" fill="#3EA332"/><rect x="6" y="5" width="3" height="2" fill="#A82419"/><rect x="2" y="9" width="12" height="4" fill="#4A1F0A"/><rect x="3" y="10" width="10" height="2" fill="#B86624"/></svg>
+                </span>
+                <span class="font-display font-semibold text-xs text-[#7A421A]">Lunch</span>
+              </button>
+              <button type="button" class="flex flex-col items-center gap-2 group">
+                <span class="w-12 h-12 bg-[#FFF4D4] border-2 border-[#4A1F0A] shadow-[0_3px_0_#8F5122] flex items-center justify-center group-hover:bg-[#F6D79A]">
+                  <svg class="pixel-art w-6 h-6" viewBox="0 0 16 16"><rect x="2" y="4" width="12" height="9" fill="#4A1F0A"/><rect x="3" y="6" width="10" height="6" fill="#A82419"/><rect x="4" y="5" width="8" height="2" fill="#F4A925"/></svg>
+                </span>
+                <span class="font-display font-semibold text-xs text-[#7A421A]">Dinner</span>
+              </button>
+              <button type="button" class="flex flex-col items-center gap-2 group">
+                <span class="w-12 h-12 bg-[#FFF4D4] border-2 border-[#4A1F0A] shadow-[0_3px_0_#8F5122] flex items-center justify-center group-hover:bg-[#F6D79A]">
+                  <svg class="pixel-art w-6 h-6" viewBox="0 0 16 16"><rect x="2" y="5" width="12" height="8" fill="#4A1F0A"/><rect x="3" y="6" width="10" height="4" fill="#3B7CC4"/><rect x="3" y="10" width="10" height="2" fill="#DC9142"/><rect x="6" y="7" width="2" height="2" fill="#87DDF7"/></svg>
+                </span>
+                <span class="font-display font-semibold text-xs text-[#7A421A]">Snack</span>
+              </button>
+            </div>
+          </section>
+
+          <!-- Clean Search & Facet Toolbar (Paper 02A recessed sand input) -->
+          <section class="bg-[#F6D79A] border-2 border-[#4A1F0A] p-3.5 flex flex-col lg:flex-row items-stretch lg:items-center gap-3">
+            <div class="recessed-well flex-1 flex items-center gap-2.5 px-3.5 py-2">
+              <svg class="pixel-art w-4 h-4 shrink-0" viewBox="0 0 16 16"><rect x="3" y="2" width="6" height="2" fill="#4A1F0A"/><rect x="2" y="4" width="2" height="4" fill="#4A1F0A"/><rect x="9" y="4" width="2" height="4" fill="#4A1F0A"/><rect x="3" y="8" width="6" height="2" fill="#4A1F0A"/><rect x="10" y="10" width="4" height="4" fill="#4A1F0A"/></svg>
+              <input type="text" placeholder="Search pumpkin, garlic, vegan..." class="w-full bg-transparent text-sm text-[#3E1A08] placeholder:text-[#7A421A] focus:outline-none font-body" />
+              <span class="font-pixel font-semibold text-xs text-[#7A421A] shrink-0">USDA + LOCAL</span>
+            </div>
+
+            <div class="flex flex-wrap sm:flex-nowrap items-center gap-2.5">
+              <select aria-label="Cuisine" class="bg-[#FFF4D4] border-2 border-[#4A1F0A] pl-3 pr-9 py-2 font-display font-semibold text-sm text-[#3E1A08] focus:outline-none">
+                <option>Cuisine: All</option>
+                <option>Farmhouse</option>
+                <option>Nordic</option>
+              </select>
+              <select aria-label="Dietary Tags" class="bg-[#FFF4D4] border-2 border-[#4A1F0A] pl-3 pr-9 py-2 font-display font-semibold text-sm text-[#3E1A08] focus:outline-none">
+                <option>Dietary: All</option>
+                <option>Vegetarian</option>
+                <option>Vegan</option>
+              </select>
+              <div class="inline-flex bg-[#E2B572] border-2 border-[#4A1F0A] p-0.5 shrink-0">
+                <button type="button" class="bg-[#FFF4D4] border border-[#4A1F0A] px-3 py-1.5 font-pixel font-bold text-xs text-[#3E1A08]">RANDOM PICKS</button>
+                <button type="button" class="px-3 py-1.5 font-pixel font-semibold text-xs text-[#7A421A]">ALL RECIPES</button>
+              </div>
+            </div>
+          </section>
+
+          <!-- Clean 6-Card Recipe Grid (Green Spoon 3-col airiness + Paper Stardew pixel sprites) -->
+          <section id="recipe-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+
+            <!-- Card 1: Farmer's Pumpkin Soup -->
+            <article class="pixel-card flex flex-col overflow-hidden">
+              <div class="h-44 bg-[#F6D79A] border-b-2 border-[#4A1F0A] flex items-center justify-center p-4">
+                <svg class="pixel-art w-28 h-28" viewBox="0 0 24 24">
+                  <!-- Steam wisps -->
+                  <rect x="9" y="2" width="1" height="3" fill="#FFF4D4"/>
+                  <rect x="14" y="1" width="1" height="4" fill="#FFF4D4"/>
+                  <!-- Soup bowl rim & outline -->
+                  <rect x="4" y="8" width="16" height="2" fill="#4A1F0A"/>
+                  <rect x="3" y="10" width="18" height="8" fill="#4A1F0A"/>
+                  <rect x="5" y="18" width="14" height="3" fill="#4A1F0A"/>
+                  <!-- Cream rim & soup fill -->
+                  <rect x="5" y="9" width="14" height="2" fill="#FFF4D4"/>
+                  <rect x="5" y="10" width="14" height="3" fill="#F4A925"/>
+                  <rect x="8" y="10" width="8" height="2" fill="#FFD046"/>
+                  <rect x="11" y="9" width="2" height="2" fill="#3EA332"/>
+                  <!-- Speckled stoneware bowl body -->
+                  <rect x="4" y="13" width="16" height="5" fill="#B86624"/>
+                  <rect x="6" y="14" width="12" height="3" fill="#DC9142"/>
+                  <rect x="7" y="18" width="10" height="2" fill="#6F2E0E"/>
+                </svg>
+              </div>
+              <div class="p-5 flex-1 flex flex-col justify-between gap-4">
+                <div class="space-y-1.5">
+                  <span class="inline-block bg-[#F4A925] border border-[#4A1F0A] px-2 py-0.5 font-pixel font-bold text-[11px] text-[#3E1A08]">DINNER · CURATED</span>
+                  <h2 class="font-display font-bold text-xl text-[#3E1A08] leading-tight">Farmer's Pumpkin Soup</h2>
+                  <p class="font-body text-sm text-[#7A421A] leading-relaxed">Velvety roasted heirloom pumpkin simmered with sweet shallots, sage, and nutmeg.</p>
+                </div>
+                <div class="pt-3 border-t border-[#D6B88A] flex items-center justify-between gap-2">
+                  <div class="flex items-center gap-2">
+                    <span class="font-pixel font-semibold text-xs text-[#7A421A]">35 MIN</span>
+                    <span class="bg-[#FBE5B0] border border-[#4A1F0A] px-2 py-0.5 font-pixel font-bold text-xs text-[#A82419]">280 KCAL</span>
+                  </div>
+                  <button type="button" class="bg-[#FCE7B2] hover:bg-[#F4A925] border-2 border-[#4A1F0A] px-3 py-1 font-display font-bold text-xs text-[#3E1A08]">Save Copy</button>
+                </div>
+              </div>
+            </article>
+
+            <!-- Card 2: Blueberry Tart -->
+            <article class="pixel-card flex flex-col overflow-hidden">
+              <div class="h-44 bg-[#DDECC8] border-b-2 border-[#4A1F0A] flex items-center justify-center p-4">
+                <svg class="pixel-art w-28 h-28" viewBox="0 0 24 24">
+                  <rect x="11" y="4" width="3" height="2" fill="#246B1E"/>
+                  <rect x="9" y="5" width="3" height="2" fill="#3EA332"/>
+                  <!-- Tart outline -->
+                  <rect x="4" y="7" width="16" height="11" fill="#4A1F0A"/>
+                  <rect x="3" y="10" width="18" height="7" fill="#4A1F0A"/>
+                  <rect x="5" y="18" width="14" height="2" fill="#4A1F0A"/>
+                  <!-- Berry filling & lattice -->
+                  <rect x="5" y="8" width="14" height="5" fill="#3B7CC4"/>
+                  <rect x="7" y="9" width="2" height="2" fill="#87DDF7"/>
+                  <rect x="13" y="9" width="2" height="2" fill="#87DDF7"/>
+                  <rect x="10" y="10" width="2" height="2" fill="#104FA6"/>
+                  <!-- Golden fluted crust -->
+                  <rect x="4" y="13" width="16" height="4" fill="#F4A925"/>
+                  <rect x="6" y="14" width="12" height="3" fill="#DC9142"/>
+                  <rect x="6" y="17" width="12" height="2" fill="#B86624"/>
+                </svg>
+              </div>
+              <div class="p-5 flex-1 flex flex-col justify-between gap-4">
+                <div class="space-y-1.5">
+                  <span class="inline-block bg-[#3B7CC4] border border-[#4A1F0A] px-2 py-0.5 font-pixel font-bold text-[11px] text-[#FFF4D4]">SNACK · COMMUNITY</span>
+                  <h2 class="font-display font-bold text-xl text-[#3E1A08] leading-tight">Blueberry Tart</h2>
+                  <p class="font-body text-sm text-[#7A421A] leading-relaxed">Crisp almond-butter pastry filled with wild valley blueberries, lemon zest, and honey.</p>
+                </div>
+                <div class="pt-3 border-t border-[#D6B88A] flex items-center justify-between gap-2">
+                  <div class="flex items-center gap-2">
+                    <span class="font-pixel font-semibold text-xs text-[#7A421A]">45 MIN</span>
+                    <span class="bg-[#FBE5B0] border border-[#4A1F0A] px-2 py-0.5 font-pixel font-bold text-xs text-[#A82419]">340 KCAL</span>
+                  </div>
+                  <button type="button" class="bg-[#FCE7B2] hover:bg-[#F4A925] border-2 border-[#4A1F0A] px-3 py-1 font-display font-bold text-xs text-[#3E1A08]">Save Copy</button>
+                </div>
+              </div>
+            </article>
+
+            <!-- Card 3: Garlic Herb Roasted Potatoes -->
+            <article class="pixel-card flex flex-col overflow-hidden">
+              <div class="h-44 bg-[#F6D79A] border-b-2 border-[#4A1F0A] flex items-center justify-center p-4">
+                <svg class="pixel-art w-28 h-28" viewBox="0 0 24 24">
+                  <!-- Skillet & handle -->
+                  <rect x="2" y="11" width="16" height="8" fill="#4A1F0A"/>
+                  <rect x="18" y="13" width="5" height="3" fill="#4A1F0A"/>
+                  <rect x="18" y="14" width="4" height="1" fill="#8F5122"/>
+                  <!-- Roasted potatoes -->
+                  <rect x="5" y="7" width="4" height="5" fill="#F4A925"/>
+                  <rect x="9" y="6" width="5" height="6" fill="#FFD046"/>
+                  <rect x="13" y="8" width="4" height="4" fill="#DC9142"/>
+                  <rect x="4" y="10" width="12" height="3" fill="#F4A925"/>
+                  <rect x="8" y="8" width="2" height="2" fill="#FFF4D4"/>
+                  <!-- Rosemary sprig -->
+                  <rect x="10" y="5" width="3" height="2" fill="#3EA332"/>
+                  <rect x="3" y="13" width="14" height="4" fill="#6F2E0E"/>
+                </svg>
+              </div>
+              <div class="p-5 flex-1 flex flex-col justify-between gap-4">
+                <div class="space-y-1.5">
+                  <span class="inline-block bg-[#F4A925] border border-[#4A1F0A] px-2 py-0.5 font-pixel font-bold text-[11px] text-[#3E1A08]">DINNER · CURATED</span>
+                  <h2 class="font-display font-bold text-xl text-[#3E1A08] leading-tight">Garlic Herb Potatoes</h2>
+                  <p class="font-body text-sm text-[#7A421A] leading-relaxed">Golden baby potatoes roasted in cold-pressed olive oil, crushed garlic, and rosemary.</p>
+                </div>
+                <div class="pt-3 border-t border-[#D6B88A] flex items-center justify-between gap-2">
+                  <div class="flex items-center gap-2">
+                    <span class="font-pixel font-semibold text-xs text-[#7A421A]">40 MIN</span>
+                    <span class="bg-[#FBE5B0] border border-[#4A1F0A] px-2 py-0.5 font-pixel font-bold text-xs text-[#A82419]">260 KCAL</span>
+                  </div>
+                  <button type="button" class="bg-[#FCE7B2] hover:bg-[#F4A925] border-2 border-[#4A1F0A] px-3 py-1 font-display font-bold text-xs text-[#3E1A08]">Save Copy</button>
+                </div>
+              </div>
+            </article>
+
+            <!-- Card 4: Garden Herb Salad -->
+            <article class="pixel-card flex flex-col overflow-hidden">
+              <div class="h-44 bg-[#DDECC8] border-b-2 border-[#4A1F0A] flex items-center justify-center p-4">
+                <svg class="pixel-art w-28 h-28" viewBox="0 0 24 24">
+                  <rect x="5" y="5" width="14" height="8" fill="#246B1E"/>
+                  <rect x="6" y="6" width="12" height="6" fill="#3EA332"/>
+                  <rect x="8" y="7" width="3" height="3" fill="#A82419"/>
+                  <rect x="13" y="8" width="3" height="2" fill="#FFD046"/>
+                  <rect x="10" y="5" width="3" height="2" fill="#87DDF7"/>
+                  <!-- Wooden bowl -->
+                  <rect x="3" y="12" width="18" height="7" fill="#4A1F0A"/>
+                  <rect x="4" y="13" width="16" height="4" fill="#B86624"/>
+                  <rect x="6" y="14" width="12" height="2" fill="#DC9142"/>
+                  <rect x="5" y="18" width="14" height="2" fill="#4A1F0A"/>
+                </svg>
+              </div>
+              <div class="p-5 flex-1 flex flex-col justify-between gap-4">
+                <div class="space-y-1.5">
+                  <span class="inline-block bg-[#3EA332] border border-[#246B1E] px-2 py-0.5 font-pixel font-bold text-[11px] text-[#FFF4D4]">LUNCH · COMMUNITY</span>
+                  <h2 class="font-display font-bold text-xl text-[#3E1A08] leading-tight">Garden Herb Salad</h2>
+                  <p class="font-body text-sm text-[#7A421A] leading-relaxed">Tender greenhouse greens, shaved radish, and fresh dill in bright cider vinaigrette.</p>
+                </div>
+                <div class="pt-3 border-t border-[#D6B88A] flex items-center justify-between gap-2">
+                  <div class="flex items-center gap-2">
+                    <span class="font-pixel font-semibold text-xs text-[#7A421A]">15 MIN</span>
+                    <span class="bg-[#FBE5B0] border border-[#4A1F0A] px-2 py-0.5 font-pixel font-bold text-xs text-[#A82419]">190 KCAL</span>
+                  </div>
+                  <button type="button" class="bg-[#FCE7B2] hover:bg-[#F4A925] border-2 border-[#4A1F0A] px-3 py-1 font-display font-bold text-xs text-[#3E1A08]">Save Copy</button>
+                </div>
+              </div>
+            </article>
+
+            <!-- Card 5: Spiced Berry Jam -->
+            <article class="pixel-card flex flex-col overflow-hidden">
+              <div class="h-44 bg-[#F6D79A] border-b-2 border-[#4A1F0A] flex items-center justify-center p-4">
+                <svg class="pixel-art w-28 h-28" viewBox="0 0 24 24">
+                  <!-- Lid & cloth -->
+                  <rect x="7" y="3" width="10" height="4" fill="#4A1F0A"/>
+                  <rect x="8" y="4" width="8" height="2" fill="#FFF4D4"/>
+                  <rect x="6" y="6" width="12" height="2" fill="#DC9142"/>
+                  <!-- Glass jar -->
+                  <rect x="5" y="8" width="14" height="12" fill="#4A1F0A"/>
+                  <rect x="6" y="9" width="12" height="10" fill="#A82419"/>
+                  <rect x="7" y="10" width="2" height="8" fill="#D94436"/>
+                  <!-- Parchment label -->
+                  <rect x="8" y="11" width="8" height="5" fill="#FCE7B2"/>
+                  <rect x="9" y="12" width="6" height="1" fill="#4A1F0A"/>
+                  <rect x="9" y="14" width="4" height="1" fill="#F4A925"/>
+                </svg>
+              </div>
+              <div class="p-5 flex-1 flex flex-col justify-between gap-4">
+                <div class="space-y-1.5">
+                  <span class="inline-block bg-[#F4A925] border border-[#4A1F0A] px-2 py-0.5 font-pixel font-bold text-[11px] text-[#3E1A08]">BREAKFAST · CURATED</span>
+                  <h2 class="font-display font-bold text-xl text-[#3E1A08] leading-tight">Spiced Berry Jam</h2>
+                  <p class="font-body text-sm text-[#7A421A] leading-relaxed">Small-batch blackberries simmered slowly with cinnamon bark and bright lemon juice.</p>
+                </div>
+                <div class="pt-3 border-t border-[#D6B88A] flex items-center justify-between gap-2">
+                  <div class="flex items-center gap-2">
+                    <span class="font-pixel font-semibold text-xs text-[#7A421A]">50 MIN</span>
+                    <span class="bg-[#FBE5B0] border border-[#4A1F0A] px-2 py-0.5 font-pixel font-bold text-xs text-[#A82419]">120 KCAL</span>
+                  </div>
+                  <button type="button" class="bg-[#FCE7B2] hover:bg-[#F4A925] border-2 border-[#4A1F0A] px-3 py-1 font-display font-bold text-xs text-[#3E1A08]">Save Copy</button>
+                </div>
+              </div>
+            </article>
+
+            <!-- Card 6: Farmhouse Sourdough -->
+            <article class="pixel-card flex flex-col overflow-hidden">
+              <div class="h-44 bg-[#DDECC8] border-b-2 border-[#4A1F0A] flex items-center justify-center p-4">
+                <svg class="pixel-art w-28 h-28" viewBox="0 0 24 24">
+                  <!-- Loaf outline -->
+                  <rect x="5" y="7" width="14" height="9" fill="#4A1F0A"/>
+                  <rect x="4" y="9" width="16" height="6" fill="#4A1F0A"/>
+                  <!-- Golden crust -->
+                  <rect x="6" y="8" width="12" height="6" fill="#F4A925"/>
+                  <rect x="5" y="10" width="14" height="4" fill="#DC9142"/>
+                  <rect x="8" y="9" width="2" height="3" fill="#FFF4D4"/>
+                  <rect x="13" y="9" width="2" height="3" fill="#FFF4D4"/>
+                  <!-- Oak breadboard -->
+                  <rect x="2" y="15" width="20" height="4" fill="#4A1F0A"/>
+                  <rect x="3" y="16" width="18" height="2" fill="#B86624"/>
+                </svg>
+              </div>
+              <div class="p-5 flex-1 flex flex-col justify-between gap-4">
+                <div class="space-y-1.5">
+                  <span class="inline-block bg-[#3EA332] border border-[#246B1E] px-2 py-0.5 font-pixel font-bold text-[11px] text-[#FFF4D4]">BREAKFAST · COMMUNITY</span>
+                  <h2 class="font-display font-bold text-xl text-[#3E1A08] leading-tight">Farmhouse Sourdough</h2>
+                  <p class="font-body text-sm text-[#7A421A] leading-relaxed">Naturally leavened country loaf with a blistered golden crust and open tangy crumb.</p>
+                </div>
+                <div class="pt-3 border-t border-[#D6B88A] flex items-center justify-between gap-2">
+                  <div class="flex items-center gap-2">
+                    <span class="font-pixel font-semibold text-xs text-[#7A421A]">60 MIN</span>
+                    <span class="bg-[#FBE5B0] border border-[#4A1F0A] px-2 py-0.5 font-pixel font-bold text-xs text-[#A82419]">240 KCAL</span>
+                  </div>
+                  <button type="button" class="bg-[#FCE7B2] hover:bg-[#F4A925] border-2 border-[#4A1F0A] px-3 py-1 font-display font-bold text-xs text-[#3E1A08]">Save Copy</button>
+                </div>
+              </div>
+            </article>
+
+          </section>
+        </main>
+
+        <!-- Anchored Espresso Bark Footer -->
+        <footer class="bg-[#4A1F0A] border-t-4 border-[#B86624] px-8 md:px-12 py-8 flex flex-col md:flex-row justify-between items-start gap-8 text-[#FFF4D4]">
+          <div class="space-y-2 max-w-sm">
+            <div class="font-display font-bold text-xl text-[#FFD046]">CookBook · Pastoral Ledger</div>
+            <p class="font-body text-xs text-[#FCE7B2] leading-relaxed">Personal &amp; community culinary workspace for discovering Published Recipes, planning Meals, and tracking daily Nutrition Goals.</p>
+          </div>
+          <div class="flex gap-12">
+            <div class="space-y-2">
+              <div class="font-pixel font-bold text-xs text-[#F4A925]">WORKSPACES</div>
+              <ul class="space-y-1 font-display text-sm text-[#FCE7B2]">
+                <li><a href="#" class="hover:text-[#FFD046]">Home</a></li>
+                <li><a href="#" class="text-[#FFD046] font-bold">Catalog</a></li>
+                <li><a href="#" class="hover:text-[#FFD046]">Cookbook</a></li>
+                <li><a href="#" class="hover:text-[#FFD046]">Meal Planner</a></li>
+              </ul>
+            </div>
+            <div class="space-y-2">
+              <div class="font-pixel font-bold text-xs text-[#F4A925]">COMMUNITY</div>
+              <ul class="space-y-1 font-display text-sm text-[#FCE7B2]">
+                <li><a href="#" class="hover:text-[#FFD046]">Feed</a></li>
+                <li><a href="#" class="hover:text-[#FFD046]">AI Chef</a></li>
+                <li><a href="#" class="hover:text-[#FFD046]">Grocery List</a></li>
+                <li><a href="#" class="hover:text-[#FFD046]">Health</a></li>
+              </ul>
+            </div>
+          </div>
+        </footer>
+
+      </div>
+    </div>
+  </div>
+</body>
+</html>

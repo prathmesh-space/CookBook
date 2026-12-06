@@ -21,6 +21,7 @@ export interface RecipeLikesButtonProps {
   onAuthRequired?: (message: string) => void;
   onLikeUpdated?: (next: { likeCount: number; likedByMe: boolean }) => void;
   size?: "sm" | "default";
+  showLikedBy?: boolean;
 }
 
 export function RecipeLikesButton({
@@ -32,6 +33,7 @@ export function RecipeLikesButton({
   onAuthRequired,
   onLikeUpdated,
   size = "sm",
+  showLikedBy = true,
 }: RecipeLikesButtonProps) {
   const [likeCount, setLikeCount] = React.useState(initialLikeCount);
   const [likedByMe, setLikedByMe] = React.useState(initialLikedByMe);
@@ -105,20 +107,22 @@ export function RecipeLikesButton({
         <span>{likeCount}</span>
       </Button>
 
-      <Button
-        type="button"
-        variant="ghost"
-        size="sm"
-        aria-label="Liked by"
-        aria-expanded={isPopoverOpen}
-        onClick={() => void handleTogglePopover()}
-        className="h-8 px-2 text-xs text-muted-foreground hover:text-foreground"
-      >
-        <Users className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
-        Liked by
-      </Button>
+      {showLikedBy && (
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          aria-label="Liked by"
+          aria-expanded={isPopoverOpen}
+          onClick={() => void handleTogglePopover()}
+          className="h-8 px-2 text-xs text-muted-foreground hover:text-foreground"
+        >
+          <Users className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
+          Liked by
+        </Button>
+      )}
 
-      {isPopoverOpen && (
+      {showLikedBy && isPopoverOpen && (
         <div
           role="dialog"
           aria-label="Users who liked this recipe"

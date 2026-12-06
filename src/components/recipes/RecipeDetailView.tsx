@@ -374,153 +374,235 @@ export function RecipeDetailView({
         </Link>
       </div>
 
-      <header className="grid gap-6 lg:grid-cols-[1.15fr_1fr] lg:items-start">
-        <div className="overflow-hidden rounded-xl border border-border bg-muted aspect-[16/10]">
-          <RecipeCoverImage src={recipe.imageUrl} alt={recipe.title} />
-        </div>
-
-        <div className="min-w-0 space-y-4">
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="outline">{sourceLabel}</Badge>
-            {recipe.mealSlots.map((slot) => (
-              <Badge key={slot} variant="secondary">
-                {MEAL_SLOT_LABELS[slot]}
-              </Badge>
-            ))}
-            {recipe.cuisines.map((cuisine) => (
-              <Badge key={cuisine} variant="outline">
-                {cuisine}
-              </Badge>
-            ))}
+      <header className="rounded-sm border-2 border-bark bg-parchment-hi p-5 shadow-[0_4px_0_0_rgba(74,31,10,0.2)] sm:p-6">
+        <div className="grid gap-6 lg:grid-cols-[1.15fr_1fr] lg:items-start">
+          <div className="aspect-[16/10] overflow-hidden rounded-sm border-2 border-bark bg-sand-slot">
+            <RecipeCoverImage src={recipe.imageUrl} alt={recipe.title} />
           </div>
 
-          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
-            {recipe.title}
-          </h1>
-
-          {recipe.summary && (
-            <p className="text-base text-muted-foreground">{recipe.summary}</p>
-          )}
-
-          <dl className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-muted-foreground">
-            <div className="flex items-center gap-1.5">
-              <Clock className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <dt className="sr-only">Recipe timing</dt>
-              <dd>
-                {formatRecipeTiming(recipe.prepMinutes, recipe.cookMinutes) ??
-                  "Time not listed"}
-              </dd>
+          <div className="min-w-0 space-y-4">
+            <div className="flex flex-wrap items-center gap-1.5 text-xs">
+              <span className="rounded-sm border border-bark/30 bg-honey/70 px-2 py-0.5 font-medium text-ink">
+                {sourceLabel}
+              </span>
+              {recipe.mealSlots.map((slot) => (
+                <span
+                  key={slot}
+                  className="rounded-sm border border-bark/25 bg-parchment px-2 py-0.5 font-medium text-ink-muted"
+                >
+                  {MEAL_SLOT_LABELS[slot]}
+                </span>
+              ))}
+              {recipe.cuisines.map((cuisine) => (
+                <span
+                  key={cuisine}
+                  className="rounded-sm border border-bark/25 bg-parchment px-2 py-0.5 font-medium text-ink-muted"
+                >
+                  {cuisine}
+                </span>
+              ))}
             </div>
-            <div className="flex items-center gap-1.5">
-              <Users className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <dt className="sr-only">Base servings</dt>
-              <dd>
-                Base recipe: {baseServings}{" "}
-                {baseServings === 1 ? "serving" : "servings"}
-              </dd>
+
+            <div className="space-y-2">
+              <h1 className="font-display text-3xl font-bold tracking-tight text-ink sm:text-4xl">
+                {recipe.title}
+              </h1>
+
+              {recipe.summary && (
+                <p className="max-w-[60ch] text-sm leading-relaxed text-ink-muted sm:text-base">
+                  {recipe.summary}
+                </p>
+              )}
             </div>
-            {(authorName ||
-              (recipe.authorUsername && (isPublic || mode === "catalog")) ||
-              isPublic ||
-              mode === "catalog") && (
-              <div>
-                <dt className="sr-only">Author</dt>
-                <dd className="flex flex-wrap items-center gap-1.5">
-                  <span>
-                    {getCatalogAttributionLabel({
-                      source: recipe.source,
-                      authorName,
-                    })}
-                  </span>
-                  {recipe.authorUsername && (isPublic || mode === "catalog") && (
+
+            <dl className="flex flex-wrap gap-x-5 gap-y-2 border-y-2 border-bark/15 py-3 text-sm text-ink-muted">
+              <div className="flex items-center gap-1.5">
+                <Clock className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+                <dt className="sr-only">Recipe timing</dt>
+                <dd className="font-medium text-ink">
+                  {formatRecipeTiming(recipe.prepMinutes, recipe.cookMinutes) ??
+                    "Time not listed"}
+                </dd>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <Users className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+                <dt className="sr-only">Base servings</dt>
+                <dd className="font-medium text-ink">
+                  Base recipe: {baseServings}{" "}
+                  {baseServings === 1 ? "serving" : "servings"}
+                </dd>
+              </div>
+              {(authorName ||
+                (recipe.authorUsername && (isPublic || mode === "catalog")) ||
+                isPublic ||
+                mode === "catalog") && (
+                <div>
+                  <dt className="sr-only">Author</dt>
+                  <dd className="flex flex-wrap items-center gap-1.5">
+                    <span>
+                      {getCatalogAttributionLabel({
+                        source: recipe.source,
+                        authorName,
+                      })}
+                    </span>
+                    {recipe.authorUsername && (isPublic || mode === "catalog") && (
+                      <Link
+                        href={`/u/${recipe.authorUsername}`}
+                        className="font-semibold text-primary underline decoration-bark/40 underline-offset-4 hover:decoration-primary"
+                      >
+                        @{recipe.authorUsername}
+                      </Link>
+                    )}
+                  </dd>
+                </div>
+              )}
+              {recipe.adaptedFrom && (
+                <div>
+                  <dt className="sr-only">Source attribution</dt>
+                  <dd>
+                    Adapted from{" "}
                     <Link
-                      href={`/u/${recipe.authorUsername}`}
-                      className="font-medium text-primary underline underline-offset-4 hover:text-primary/80"
+                      href={`/catalog/${recipe.adaptedFrom.id}`}
+                      className="font-semibold text-ink underline underline-offset-4 hover:text-primary"
                     >
-                      @{recipe.authorUsername}
+                      {recipe.adaptedFrom.title}
                     </Link>
-                  )}
-                </dd>
-              </div>
-            )}
-            {recipe.adaptedFrom && (
-              <div>
-                <dt className="sr-only">Source attribution</dt>
-                <dd>
-                  Adapted from{" "}
-                  <Link
-                    href={`/catalog/${recipe.adaptedFrom.id}`}
-                    className="font-medium text-foreground underline underline-offset-4 hover:text-primary"
-                  >
-                    {recipe.adaptedFrom.title}
-                  </Link>
-                </dd>
-              </div>
-            )}
-          </dl>
+                  </dd>
+                </div>
+              )}
+            </dl>
 
-          {(recipe.dietTags.length > 0 ||
-            (recipe.intolerances && recipe.intolerances.length > 0)) && (
-              <div className="space-y-2 pt-1">
+            {(recipe.dietTags.length > 0 ||
+              (recipe.intolerances && recipe.intolerances.length > 0)) && (
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
                 {recipe.dietTags.length > 0 && (
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="text-xs font-medium text-muted-foreground">
+                    <span className="font-semibold text-ink-muted">
                       Diets:
                     </span>
                     {recipe.dietTags.map((diet) => (
-                      <Badge key={diet} variant="secondary">
+                      <span
+                        key={diet}
+                        className="rounded-sm border border-sage-deep/35 bg-sage-tint px-2 py-0.5 font-medium text-sage-deep"
+                      >
                         {formatCatalogTagLabel(diet)}
-                      </Badge>
+                      </span>
                     ))}
                   </div>
                 )}
                 {recipe.intolerances && recipe.intolerances.length > 0 && (
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="text-xs font-medium text-muted-foreground">
+                    <span className="font-semibold text-ink-muted">
                       Contains:
                     </span>
                     {recipe.intolerances.map((allergen) => (
-                      <Badge key={allergen} variant="outline">
+                      <span
+                        key={allergen}
+                        className="rounded-sm border border-bark/25 bg-honey/60 px-2 py-0.5 font-medium text-ink"
+                      >
                         {formatCatalogTagLabel(allergen)}
-                      </Badge>
+                      </span>
                     ))}
                   </div>
                 )}
               </div>
             )}
 
-          <div className="flex flex-wrap items-center gap-2 pt-2 print:hidden">
-            {mode === "catalog" ? (
-              <>
+            <div className="space-y-2.5 pt-1 print:hidden">
+              {/* Primary Kitchen Actions */}
+              <div className="flex flex-wrap items-center gap-2">
                 <Button
                   type="button"
-                  variant={savedRecipeId ? "secondary" : "default"}
-                  aria-pressed={Boolean(savedRecipeId)}
-                  disabled={isMutating}
-                  onClick={() => void handleToggleCatalogSave()}
+                  variant="sage"
+                  disabled={sortedInstructions.length === 0}
+                  onClick={() => setIsCookingMode(true)}
                 >
-                  {savedRecipeId ? (
-                    <BookmarkCheck className="h-4 w-4" aria-hidden="true" />
-                  ) : (
-                    <Bookmark className="h-4 w-4" aria-hidden="true" />
-                  )}
-                  {isMutating
-                    ? "Updating..."
-                    : savedRecipeId
-                      ? "Saved in Cookbook"
-                      : "Save to Cookbook"}
+                  <Play className="h-4 w-4" aria-hidden="true" />
+                  Start Cooking
                 </Button>
-                {savedRecipeId && (
-                  <Link
-                    href={`/cookbook/${savedRecipeId}`}
-                    className={buttonVariants({ variant: "outline" })}
-                  >
-                    View in Cookbook
-                  </Link>
+
+                {mode === "catalog" ? (
+                  <>
+                    <Button
+                      type="button"
+                      variant={savedRecipeId ? "secondary" : "default"}
+                      aria-pressed={Boolean(savedRecipeId)}
+                      disabled={isMutating}
+                      onClick={() => void handleToggleCatalogSave()}
+                    >
+                      {savedRecipeId ? (
+                        <BookmarkCheck className="h-4 w-4" aria-hidden="true" />
+                      ) : (
+                        <Bookmark className="h-4 w-4" aria-hidden="true" />
+                      )}
+                      {isMutating
+                        ? "Updating..."
+                        : savedRecipeId
+                          ? "Saved in Cookbook"
+                          : "Save to Cookbook"}
+                    </Button>
+                    {savedRecipeId && (
+                      <Link
+                        href={`/cookbook/${savedRecipeId}`}
+                        className={buttonVariants({ variant: "outline" })}
+                      >
+                        View in Cookbook
+                      </Link>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    <Link
+                      href={`/cookbook/${recipe.id}/edit`}
+                      className={buttonVariants({ variant: "default" })}
+                    >
+                      <Pencil className="h-4 w-4" aria-hidden="true" />
+                      Edit Recipe
+                    </Link>
+                    {canPublish && (
+                      <>
+                        <Button
+                          type="button"
+                          variant={isPublic ? "secondary" : "outline"}
+                          aria-pressed={isPublic}
+                          disabled={isMutating}
+                          onClick={() => void handleTogglePublished()}
+                        >
+                          <Globe className="h-4 w-4" aria-hidden="true" />
+                          {isPublic
+                            ? "Unpublish from Catalog"
+                            : "Publish to Catalog"}
+                        </Button>
+                        {isPublic && (
+                          <Link
+                            href={`/catalog/${recipe.id}`}
+                            className={buttonVariants({ variant: "outline" })}
+                          >
+                            View in Catalog
+                          </Link>
+                        )}
+                      </>
+                    )}
+                  </>
                 )}
-                {isPublic && (
+
+                <Button
+                  type="button"
+                  variant="secondary"
+                  disabled={isMutating || recipe.ingredients.length === 0}
+                  onClick={() => void handleAddToGroceryList()}
+                >
+                  <ShoppingBasket className="h-4 w-4" aria-hidden="true" />
+                  Add to Grocery List
+                </Button>
+              </div>
+
+              {/* Secondary Utility & Social Actions */}
+              <div className="flex flex-wrap items-center gap-2 border-t border-bark/15 pt-2.5">
+                {mode === "catalog" && isPublic && (
                   <Button
                     type="button"
+                    size="sm"
                     variant="outline"
                     disabled={isMutating}
                     onClick={() => void handlePinToTop3()}
@@ -528,179 +610,136 @@ export function RecipeDetailView({
                     Pin to Top 3
                   </Button>
                 )}
-              </>
-            ) : (
-              <>
-                <Link
-                  href={`/cookbook/${recipe.id}/edit`}
-                  className={buttonVariants({ variant: "outline" })}
-                >
-                  <Pencil className="h-4 w-4" aria-hidden="true" />
-                  Edit Recipe
-                </Link>
-                {canPublish && (
+                {mode === "cookbook" && (
                   <>
                     <Button
                       type="button"
-                      variant={isPublic ? "secondary" : "default"}
-                      aria-pressed={isPublic}
+                      size="sm"
+                      variant={isFavorite ? "secondary" : "outline"}
+                      aria-pressed={isFavorite}
                       disabled={isMutating}
-                      onClick={() => void handleTogglePublished()}
+                      onClick={() => void handleToggleFavorite()}
                     >
-                      <Globe className="h-4 w-4" aria-hidden="true" />
-                      {isPublic
-                        ? "Unpublish from Catalog"
-                        : "Publish to Catalog"}
+                      <Heart
+                        className={
+                          isFavorite ? "h-4 w-4 fill-crimson text-crimson" : "h-4 w-4"
+                        }
+                        aria-hidden="true"
+                      />
+                      {isFavorite ? "Favorited" : "Add to favorites"}
                     </Button>
-                    {isPublic && (
-                      <Link
-                        href={`/catalog/${recipe.id}`}
-                        className={buttonVariants({ variant: "outline" })}
-                      >
-                        View in Catalog
-                      </Link>
-                    )}
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={isMutating}
+                      onClick={() => void handleRemoveFromCookbook()}
+                    >
+                      <Trash2 className="h-4 w-4" aria-hidden="true" />
+                      Remove from Cookbook
+                    </Button>
                   </>
                 )}
-                <Button
-                  type="button"
-                  variant={isFavorite ? "secondary" : "outline"}
-                  aria-pressed={isFavorite}
-                  disabled={isMutating}
-                  onClick={() => void handleToggleFavorite()}
-                >
-                  <Heart
-                    className={
-                      isFavorite ? "h-4 w-4 fill-current" : "h-4 w-4"
-                    }
-                    aria-hidden="true"
-                  />
-                  {isFavorite ? "Favorited" : "Add to favorites"}
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={isMutating}
-                  onClick={() => void handleRemoveFromCookbook()}
-                >
-                  <Trash2 className="h-4 w-4" aria-hidden="true" />
-                  Remove from Cookbook
-                </Button>
-              </>
-            )}
-            <Link
-              href={`/cookbook/new?variationOf=${encodeURIComponent(recipe.id)}`}
-              className={buttonVariants({ variant: "outline" })}
-            >
-              <Copy className="h-4 w-4" aria-hidden="true" />
-              Duplicate as Variation
-            </Link>
-            <Button
-              type="button"
-              variant="outline"
-              disabled={isMutating || recipe.ingredients.length === 0}
-              onClick={() => void handleAddToGroceryList()}
-            >
-              <ShoppingBasket className="h-4 w-4" aria-hidden="true" />
-              Add to Grocery List
-            </Button>
-            <Button
-              type="button"
-              disabled={sortedInstructions.length === 0}
-              onClick={() => setIsCookingMode(true)}
-            >
-              <Play className="h-4 w-4" aria-hidden="true" />
-              Start Cooking
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => window.print()}
-            >
-              <Printer className="h-4 w-4" aria-hidden="true" />
-              Print
-            </Button>
-            <RecipeShareButton
-              recipe={{ ...recipe, isPublic }}
-              onPublished={(updated) => {
-                setIsPublic(Boolean(updated.isPublic));
-                if (updated.authorName) {
-                  setAuthorName(updated.authorName);
-                }
-                pushSuccessToast("Published to Feed and copied link!");
-              }}
-              onNotify={pushSuccessToast}
-              onError={(message) => setFeedback({ kind: "error", message })}
-            />
-            {isPublic && (
-              <RecipeLikesButton
-                recipeId={recipe.id}
-                initialLikeCount={initialLikesSummary?.likeCount ?? 0}
-                initialLikedByMe={initialLikesSummary?.likedByMe ?? false}
-                initialLikedBy={initialLikesSummary?.likedBy}
-                isAuthenticated={isAuthenticated}
-                onAuthRequired={(message) =>
-                  setFeedback({ kind: "auth", message })
-                }
-              />
-            )}
-          </div>
-
-          {feedback && feedback.kind !== "success" && (
-            <div
-              role="alert"
-              className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-muted/60 px-3 py-2 text-sm text-foreground print:hidden"
-            >
-              <span>{feedback.message}</span>
-              {feedback.kind === "auth" && (
                 <Link
-                  href={signInHref}
-                  className={buttonVariants({ size: "sm" })}
-                >
-                  Sign in
-                </Link>
-              )}
-            </div>
-          )}
-
-          {feedback && feedback.kind === "success" && (
-            <div
-              role="status"
-              className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm text-emerald-900 print:hidden"
-            >
-              <span>{feedback.message}</span>
-              {feedback.actionHref && feedback.actionLabel && (
-                <Link
-                  href={feedback.actionHref}
+                  href={`/cookbook/new?variationOf=${encodeURIComponent(recipe.id)}`}
                   className={buttonVariants({ variant: "outline", size: "sm" })}
                 >
-                  {feedback.actionLabel}
+                  <Copy className="h-4 w-4" aria-hidden="true" />
+                  Duplicate as Variation
                 </Link>
-              )}
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => window.print()}
+                >
+                  <Printer className="h-4 w-4" aria-hidden="true" />
+                  Print
+                </Button>
+                <RecipeShareButton
+                  recipe={{ ...recipe, isPublic }}
+                  size="sm"
+                  onPublished={(updated) => {
+                    setIsPublic(Boolean(updated.isPublic));
+                    if (updated.authorName) {
+                      setAuthorName(updated.authorName);
+                    }
+                    pushSuccessToast("Published to Feed and copied link!");
+                  }}
+                  onNotify={pushSuccessToast}
+                  onError={(message) => setFeedback({ kind: "error", message })}
+                />
+                {isPublic && (
+                  <RecipeLikesButton
+                    recipeId={recipe.id}
+                    initialLikeCount={initialLikesSummary?.likeCount ?? 0}
+                    initialLikedByMe={initialLikesSummary?.likedByMe ?? false}
+                    initialLikedBy={initialLikesSummary?.likedBy}
+                    isAuthenticated={isAuthenticated}
+                    onAuthRequired={(message) =>
+                      setFeedback({ kind: "auth", message })
+                    }
+                  />
+                )}
+              </div>
             </div>
-          )}
+
+            {feedback && feedback.kind !== "success" && (
+              <div
+                role="alert"
+                className="flex flex-wrap items-center justify-between gap-3 rounded-sm border-2 border-bark bg-honey px-3.5 py-2.5 text-sm font-medium text-ink print:hidden"
+              >
+                <span>{feedback.message}</span>
+                {feedback.kind === "auth" && (
+                  <Link
+                    href={signInHref}
+                    className={buttonVariants({ size: "sm" })}
+                  >
+                    Sign in
+                  </Link>
+                )}
+              </div>
+            )}
+
+            {feedback && feedback.kind === "success" && (
+              <div
+                role="status"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-sm border-2 border-bark bg-sage-tint px-3.5 py-2.5 text-sm font-medium text-ink print:hidden"
+              >
+                <span>{feedback.message}</span>
+                {feedback.actionHref && feedback.actionLabel && (
+                  <Link
+                    href={feedback.actionHref}
+                    className={buttonVariants({ variant: "outline", size: "sm" })}
+                  >
+                    {feedback.actionLabel}
+                  </Link>
+                )}
+              </div>
+            )}
+          </div>
         </div>
       </header>
 
       <div className="grid gap-6 lg:grid-cols-[1fr_1.35fr]">
         <div className="space-y-6">
-          <Card>
-            <CardHeader className="space-y-3">
+          <Card surface="parchment">
+            <CardHeader className="space-y-3 border-b-2 border-bark/15 bg-honey/45 pb-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="text-lg font-semibold leading-tight tracking-tight">
+                <h2 className="font-display text-xl font-bold leading-tight tracking-tight text-ink">
                   Ingredients
                 </h2>
-                <span className="text-xs text-muted-foreground print:hidden">
+                <span className="text-xs font-medium text-ink-muted print:hidden">
                   {checkedCount} of {scaledIngredients.length} checked
                 </span>
               </div>
 
-              <p className="hidden text-sm font-medium text-muted-foreground print:block">
+              <p className="hidden text-sm font-medium text-ink-muted print:block">
                 Printing for {targetServings}{" "}
                 {targetServings === 1 ? "serving" : "servings"}
               </p>
 
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-muted/40 p-3 print:hidden">
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-sm border-2 border-bark/25 bg-parchment-hi p-3 print:hidden">
                 <Label
                   htmlFor="recipe-servings-input"
                   className="text-sm font-medium"
@@ -760,13 +799,13 @@ export function RecipeDetailView({
               </div>
             </CardHeader>
 
-            <CardContent className="space-y-3">
+            <CardContent className="space-y-3 pt-4">
               {scaledIngredients.length === 0 ? (
-                <p className="text-sm text-muted-foreground">
+                <p className="text-sm text-ink-muted">
                   No ingredients listed for this Recipe.
                 </p>
               ) : (
-                <ul className="space-y-2">
+                <ul className="divide-y divide-bark/10">
                   {scaledIngredients.map((ingredient, index) => {
                     const checked = checkedIndices.has(index);
                     const amountText = [
@@ -786,15 +825,15 @@ export function RecipeDetailView({
                       <li key={`${ingredient.name}-${index}`}>
                         <label
                           className={cn(
-                            "flex cursor-pointer items-start gap-3 rounded-md border border-transparent px-2 py-1.5 text-sm transition-colors hover:bg-muted/50",
-                            checked && "text-muted-foreground line-through",
+                            "flex cursor-pointer items-start gap-3 rounded-sm px-2 py-2 text-sm transition-colors hover:bg-honey/40",
+                            checked ? "text-ink-muted line-through" : "text-ink",
                           )}
                         >
                           <input
                             type="checkbox"
                             checked={checked}
                             onChange={() => toggleIngredient(index)}
-                            className="mt-0.5 h-4 w-4 rounded border-border accent-primary print:hidden"
+                            className="mt-0.5 h-4 w-4 rounded border-bark accent-sage print:hidden"
                           />
                           <span>{labelText}</span>
                         </label>
@@ -819,11 +858,11 @@ export function RecipeDetailView({
           </Card>
 
           <section aria-labelledby="nutrition-heading">
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
+            <Card surface="parchment">
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 border-b-2 border-bark/15 bg-honey/45 pb-3">
                 <h2
                   id="nutrition-heading"
-                  className="text-lg font-semibold leading-tight tracking-tight"
+                  className="font-display text-xl font-bold leading-tight tracking-tight text-ink"
                 >
                   Nutrition per serving
                 </h2>
@@ -833,42 +872,42 @@ export function RecipeDetailView({
                   </Badge>
                 )}
               </CardHeader>
-              <CardContent>
+              <CardContent className="pt-4">
                 {nutrition ? (
                   <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                    <div className="rounded-md border border-border bg-muted/30 p-3">
-                      <dt className="text-xs text-muted-foreground">Calories</dt>
-                      <dd className="text-base font-semibold">
+                    <div className="rounded-sm border-2 border-bark/25 bg-parchment-hi p-3">
+                      <dt className="text-xs font-medium text-ink-muted">Calories</dt>
+                      <dd className="font-display text-lg font-bold text-ink">
                         {nutrition.calories} kcal
                       </dd>
                     </div>
-                    <div className="rounded-md border border-border bg-muted/30 p-3">
-                      <dt className="text-xs text-muted-foreground">Protein</dt>
-                      <dd className="text-base font-semibold">
+                    <div className="rounded-sm border-2 border-bark/25 bg-parchment-hi p-3">
+                      <dt className="text-xs font-medium text-ink-muted">Protein</dt>
+                      <dd className="font-display text-lg font-bold text-ink">
                         {nutrition.proteinG}g
                       </dd>
                     </div>
-                    <div className="rounded-md border border-border bg-muted/30 p-3">
-                      <dt className="text-xs text-muted-foreground">Carbs</dt>
-                      <dd className="text-base font-semibold">
+                    <div className="rounded-sm border-2 border-bark/25 bg-parchment-hi p-3">
+                      <dt className="text-xs font-medium text-ink-muted">Carbs</dt>
+                      <dd className="font-display text-lg font-bold text-ink">
                         {nutrition.carbsG}g
                       </dd>
                     </div>
-                    <div className="rounded-md border border-border bg-muted/30 p-3">
-                      <dt className="text-xs text-muted-foreground">Fat</dt>
-                      <dd className="text-base font-semibold">
+                    <div className="rounded-sm border-2 border-bark/25 bg-parchment-hi p-3">
+                      <dt className="text-xs font-medium text-ink-muted">Fat</dt>
+                      <dd className="font-display text-lg font-bold text-ink">
                         {nutrition.fatG}g
                       </dd>
                     </div>
-                    <div className="rounded-md border border-border bg-muted/30 p-3">
-                      <dt className="text-xs text-muted-foreground">Sugar</dt>
-                      <dd className="text-base font-semibold">
+                    <div className="rounded-sm border-2 border-bark/25 bg-parchment-hi p-3">
+                      <dt className="text-xs font-medium text-ink-muted">Sugar</dt>
+                      <dd className="font-display text-lg font-bold text-ink">
                         {nutrition.sugarG}g
                       </dd>
                     </div>
                   </dl>
                 ) : (
-                  <p className="text-sm text-muted-foreground">
+                  <p className="text-sm text-ink-muted">
                     Per-serving nutrition data is not available for this Recipe.
                   </p>
                 )}
@@ -877,21 +916,21 @@ export function RecipeDetailView({
           </section>
         </div>
 
-        <Card>
-          <CardHeader>
-            <h2 className="text-lg font-semibold leading-tight tracking-tight">
+        <Card surface="default">
+          <CardHeader className="border-b-2 border-bark/15 bg-honey/45 pb-4">
+            <h2 className="font-display text-xl font-bold leading-tight tracking-tight text-ink">
               Instructions
             </h2>
           </CardHeader>
-          <CardContent>
+          <CardContent className="pt-4">
             {sortedInstructions.length === 0 ? (
-              <p className="text-sm text-muted-foreground">
+              <p className="text-sm text-ink-muted">
                 No preparation steps provided.
               </p>
             ) : (
               <ol
                 aria-label="Cooking instructions"
-                className="space-y-4"
+                className="space-y-3.5"
               >
                 {sortedInstructions.map((step, index) => {
                   const stepIngredients = matchStepIngredients(
@@ -902,13 +941,13 @@ export function RecipeDetailView({
                   return (
                     <li
                       key={`${step.stepNumber}-${index}`}
-                      className="flex gap-3 rounded-lg border border-border bg-background p-4 break-inside-avoid"
+                      className="flex gap-3.5 rounded-sm border-2 border-bark/20 bg-parchment/70 p-4 break-inside-avoid"
                     >
-                      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">
+                      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-sm border-2 border-bark bg-honey font-pixel text-xs font-bold text-ink">
                         {step.stepNumber}
                       </span>
                       <div className="min-w-0 flex-1 space-y-2.5 pt-0.5">
-                        <p className="text-sm leading-relaxed text-foreground">
+                        <p className="text-sm leading-relaxed text-ink">
                           {step.text}
                         </p>
                         {stepIngredients.length > 0 && (
@@ -920,7 +959,7 @@ export function RecipeDetailView({
                             {stepIngredients.map((item) => (
                               <span
                                 key={`${item.index}-${item.name}`}
-                                className="inline-flex items-center rounded-full border border-border bg-muted/60 px-2.5 py-0.5 text-xs font-medium text-foreground"
+                                className="inline-flex items-center rounded-sm border border-bark/25 bg-parchment-hi px-2.5 py-0.5 text-xs font-medium text-ink"
                               >
                                 {item.displayLabel}
                               </span>
