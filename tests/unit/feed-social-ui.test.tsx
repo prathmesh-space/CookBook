@@ -56,7 +56,7 @@ describe("Feed, Likes, Comments, and Share UI", () => {
           creator: {
             username: "chef_alice",
             displayName: "Chef Alice",
-            avatarUrl: null,
+            avatarUrl: "https://example.com/alice.png",
           },
           likeCount: 3,
           likedByMe: false,
@@ -106,6 +106,13 @@ describe("Feed, Likes, Comments, and Share UI", () => {
     expect(screen.queryByRole("button", { name: /liked by/i })).not.toBeInTheDocument();
     const creatorLink = screen.getByRole("link", { name: "@chef_alice" });
     expect(creatorLink).toHaveAttribute("href", "/u/chef_alice");
+    const avatarLink = screen.getByRole("link", {
+      name: "View Chef Alice's profile",
+    });
+    expect(avatarLink).toHaveAttribute("href", "/u/chef_alice");
+    expect(
+      within(avatarLink).getByRole("img", { name: "Chef Alice" }),
+    ).toHaveAttribute("src", "https://example.com/alice.png");
 
     // Toggle Like
     await user.click(screen.getByRole("button", { name: /like recipe/i }));
@@ -267,7 +274,7 @@ describe("Feed, Likes, Comments, and Share UI", () => {
         userId: "user-other",
         username: "other_cook",
         displayName: "Other Cook",
-        avatarUrl: null,
+        avatarUrl: "https://example.com/other.png",
         body: "Great crunch!",
         createdAt: "2026-12-01T12:00:00.000Z",
         updatedAt: "2026-12-01T12:00:00.000Z",
@@ -314,6 +321,13 @@ describe("Feed, Likes, Comments, and Share UI", () => {
     );
 
     expect(screen.getByText("Great crunch!")).toBeInTheDocument();
+    const commenterAvatarLink = screen.getByRole("link", {
+      name: "View Other Cook's profile",
+    });
+    expect(commenterAvatarLink).toHaveAttribute("href", "/u/other_cook");
+    expect(
+      within(commenterAvatarLink).getByRole("img", { name: "Other Cook" }),
+    ).toHaveAttribute("src", "https://example.com/other.png");
 
     // Post new comment
     await user.type(

@@ -253,6 +253,7 @@ describe("Catalog filtering, search, pagination, and URL params", () => {
       isPublic: true,
       authorName: "Chef Ada",
       authorUsername: "chef_ada",
+      authorAvatarUrl: "https://example.com/ada.png",
       cookMinutes: 25,
       adaptedFrom: { id: "orig-1", title: "Original Dish" },
       isFavorite: true,
@@ -266,5 +267,6 @@ describe("Catalog filtering, search, pagination, and URL params", () => {
     expect(redacted.adaptedFrom).toEqual({ id: "orig-1", title: "Original Dish" });
     expect(redacted.authorName).toBe("Chef Ada");
     expect(redacted.authorUsername).toBe("chef_ada");
+    expect(redacted.authorAvatarUrl).toBe("https://example.com/ada.png");
   });
 });

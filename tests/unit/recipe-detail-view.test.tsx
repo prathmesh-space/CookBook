@@ -644,18 +644,30 @@ describe("RecipeDetailView", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("renders creator @username link to /u/[username] on public recipes when authorUsername is present", () => {
+  it("renders creator profile picture and clickable avatar + @username links to /u/[username] on public recipes", () => {
     const publicRecipe = {
       ...BASELINE_CATALOG_RECIPES[0],
       source: "custom" as const,
       isPublic: true,
       authorName: "Chef Ada",
       authorUsername: "chef_ada",
+      authorAvatarUrl: "https://example.com/ada-avatar.png",
     };
 
     render(<RecipeDetailView recipe={publicRecipe} mode="catalog" />);
 
     const authorLink = screen.getByRole("link", { name: "@chef_ada" });
     expect(authorLink).toHaveAttribute("href", "/u/chef_ada");
+
+    const nameLink = screen.getByRole("link", { name: "Chef Ada" });
+    expect(nameLink).toHaveAttribute("href", "/u/chef_ada");
+
+    const avatarLink = screen.getByRole("link", {
+      name: "View Chef Ada's profile",
+    });
+    expect(avatarLink).toHaveAttribute("href", "/u/chef_ada");
+    expect(
+      within(avatarLink).getByRole("img", { name: "Chef Ada" }),
+    ).toHaveAttribute("src", "https://example.com/ada-avatar.png");
   });
 });

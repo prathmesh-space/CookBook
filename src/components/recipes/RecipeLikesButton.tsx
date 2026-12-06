@@ -1,10 +1,10 @@
 "use client";
 
 import * as React from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { Heart, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { UserAvatar } from "@/components/ui/UserAvatar";
 import type { RecipeLiker } from "@/lib/domain/types";
 import {
   fetchRecipeLikesRequest,
@@ -151,19 +151,25 @@ export function RecipeLikesButton({
                   key={liker.userId}
                   className="flex items-center gap-2 text-xs"
                 >
-                  {liker.avatarUrl ? (
-                    <Image
-                      src={liker.avatarUrl}
-                      alt={liker.displayName}
-                      width={24}
-                      height={24}
-                      unoptimized
-                      className="h-6 w-6 rounded-full object-cover"
-                    />
+                  {liker.username ? (
+                    <Link
+                      href={`/u/${liker.username}`}
+                      aria-label={`View ${liker.displayName}'s profile`}
+                      className="inline-flex shrink-0 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber"
+                    >
+                      <UserAvatar
+                        src={liker.avatarUrl}
+                        displayName={liker.displayName}
+                        size="sm"
+                      />
+                    </Link>
                   ) : (
-                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-muted text-[11px] font-semibold">
-                      {liker.displayName.slice(0, 1).toUpperCase()}
-                    </span>
+                    <UserAvatar
+                      src={liker.avatarUrl}
+                      displayName={liker.displayName}
+                      size="sm"
+                      decorative
+                    />
                   )}
                   <div className="min-w-0 flex-1 truncate">
                     <span className="font-medium text-foreground">

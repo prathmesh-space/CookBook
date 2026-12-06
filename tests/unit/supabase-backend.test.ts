@@ -268,6 +268,12 @@ function createFakeSupabaseClient(initial: {
         predicates.push((row) => row[col] !== val);
         return builder;
       },
+      returns<T>() {
+        return Promise.resolve(executeList()) as unknown as Promise<{
+          data: T | null;
+          error: { message: string } | null;
+        }>;
+      },
       async maybeSingle() {
         const result = executeList();
         if (result.error) {
@@ -907,6 +913,24 @@ function createFakeSupabaseClient(initial: {
               },
             };
             return builder;
+          },
+        };
+      }
+      if (table === "recipe_likes" || table === "recipe_comments") {
+        return {
+          select() {
+            return {
+              in() {
+                return {
+                  returns<T>() {
+                    return Promise.resolve({
+                      data: [] as unknown as T,
+                      error: null,
+                    });
+                  },
+                };
+              },
+            };
           },
         };
       }
@@ -1943,6 +1967,60 @@ describe("SupabaseAppBackend", () => {
     if (res.ok) {
       expect(res.data.facets.cuisines).toEqual(["Italian", "Thai"]);
       expect(res.data.items.map((item) => item.id)).toEqual([publicThai.id]);
+    }
+  });
+
+  it("uses get_public_profile_summaries RPC for creator avatars and usernames in catalog detail and feed", async () => {
+    const creatorId = "20000000-0000-4000-8000-000000000099";
+    const communityRecipe = makeRecipeRow({
+      id: "10000000-0000-4000-8000-000000000099",
+      owner_id: creatorId,
+      source: "custom",
+      is_public: true,
+      author_name: "Chef Maya",
+      title: "Smoky Lentil Dal",
+    });
+
+    const { client } = createFakeSupabaseClient({
+      recipes: [communityRecipe],
+    });
+    const rpcSpy = vi.fn(
+      async (fn: string, params?: { p_user_ids?: string[] }) => {
+        if (fn === "get_public_profile_summaries") {
+          expect(params?.p_user_ids).toEqual([creatorId]);
+          return {
+            data: [
+              {
+                id: creatorId,
+                username: "chef_maya",
+                display_name: "Chef Maya",
+                avatar_url: "https://example.com/maya.png",
+              },
+            ],
+            error: null,
+          };
+        }
+        return { data: null, error: null };
+      },
+    );
+    (client as unknown as { rpc: typeof rpcSpy }).rpc = rpcSpy;
+
+    const backend = createSupabaseAppBackend(client);
+    const detail = await backend.getCatalogRecipeById(communityRecipe.id);
+    expect(detail.ok).toBe(true);
+    if (detail.ok) {
+      expect(detail.data.authorUsername).toBe("chef_maya");
+      expect(detail.data.authorAvatarUrl).toBe("https://example.com/maya.png");
+    }
+
+    const feed = await backend.queryFeedRecipes();
+    expect(feed.ok).toBe(true);
+    if (feed.ok) {
+      expect(feed.data.items[0].creator).toEqual({
+        username: "chef_maya",
+        displayName: "Chef Maya",
+        avatarUrl: "https://example.com/maya.png",
+      });
     }
   });
 });

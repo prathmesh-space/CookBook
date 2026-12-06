@@ -71,13 +71,35 @@ export const usernameSchema = z
     "That username is reserved. Please choose another.",
   );
 
+export function isSafeAvatarUrl(value: string | null | undefined): value is string {
+  if (!value) return false;
+  const trimmed = value.trim();
+  if (!trimmed || /[\s\u0000-\u001f]/.test(trimmed)) return false;
+  if (trimmed.startsWith("/")) {
+    if (trimmed.startsWith("//") || trimmed.includes("..")) return false;
+    return (
+      trimmed.startsWith("/api/recipe-images/") ||
+      trimmed.startsWith("/images/")
+    );
+  }
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === "https:" || parsed.protocol === "http:";
+  } catch {
+    return false;
+  }
+}
+
 const safeAvatarUrlSchema = z
-  .string()
-  .trim()
-  .url("Avatar URL must be a valid web address.")
+  .union([z.string(), z.null()])
+  .transform((value) => {
+    if (value === null) return null;
+    const trimmed = value.trim();
+    return trimmed.length === 0 ? null : trimmed;
+  })
   .refine(
-    (value) => /^https?:\/\//i.test(value),
-    "Avatar URL must use http or https.",
+    (value) => value === null || isSafeAvatarUrl(value),
+    "Avatar URL must be an uploaded image or valid http(s) web address.",
   );
 
 const safeSocialUrlSchema = z
@@ -151,7 +173,7 @@ export const profileUpdateSchema = z.object({
   bio: bioSchema.optional(),
   socialLinks: socialLinksSchema.optional(),
   topRecipeIds: topRecipeIdsSchema.optional(),
-  avatarUrl: safeAvatarUrlSchema.nullable().optional(),
+  avatarUrl: safeAvatarUrlSchema.optional(),
   dietaryPreferences: z
     .array(z.string().trim())
     .transform((items) => Array.from(new Set(items.filter(Boolean))))

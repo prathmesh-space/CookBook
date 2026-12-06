@@ -8,6 +8,7 @@ import {
 } from "@/lib/auth/routes";
 import {
   isReservedUsername,
+  isSafeAvatarUrl,
   normalizeEmail,
   profileUpdateSchema,
   signInSchema,
@@ -103,6 +104,29 @@ describe("Auth validation schemas", () => {
       avatarUrl: "javascript:alert(1)",
     });
     expect(badAvatar.success).toBe(false);
+
+    expect(isSafeAvatarUrl("/api/recipe-images/u-1/avatar.png")).toBe(true);
+    expect(isSafeAvatarUrl("https://cdn.example.com/avatar.webp")).toBe(true);
+    expect(isSafeAvatarUrl("//evil.example/avatar.png")).toBe(false);
+    expect(isSafeAvatarUrl("/api/recipe-images/../secret.png")).toBe(false);
+
+    const localAvatar = profileUpdateSchema.safeParse({
+      avatarUrl: "/api/recipe-images/u-1/avatar.png",
+    });
+    expect(localAvatar.success).toBe(true);
+    if (localAvatar.success) {
+      expect(localAvatar.data.avatarUrl).toBe(
+        "/api/recipe-images/u-1/avatar.png",
+      );
+    }
+
+    const clearedAvatar = profileUpdateSchema.safeParse({
+      avatarUrl: "   ",
+    });
+    expect(clearedAvatar.success).toBe(true);
+    if (clearedAvatar.success) {
+      expect(clearedAvatar.data.avatarUrl).toBeNull();
+    }
   });
 
   it("validates username, bio (max 280), typed socialLinks, and topRecipeIds (max 3) in profile updates", () => {

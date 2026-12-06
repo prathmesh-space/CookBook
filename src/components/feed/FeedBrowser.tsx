@@ -13,6 +13,7 @@ import { RecipeLikesButton } from "@/components/recipes/RecipeLikesButton";
 import { RecipeShareButton } from "@/components/recipes/RecipeShareButton";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { UserAvatar } from "@/components/ui/UserAvatar";
 import type {
   FeedCreatorSummary,
   FeedPageResult,
@@ -29,30 +30,35 @@ export interface FeedBrowserProps {
 }
 
 function CreatorByline({ creator }: { creator: FeedCreatorSummary }) {
-  const initial = creator.displayName.trim().slice(0, 1).toUpperCase() || "C";
+  const profileHref = creator.username ? `/u/${creator.username}` : null;
 
   return (
     <span className="inline-flex items-center gap-2 text-xs text-ink-muted">
-      {creator.avatarUrl ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={creator.avatarUrl}
-          alt={creator.displayName}
-          className="h-5 w-5 rounded-sm border border-bark object-cover"
-        />
-      ) : (
-        <span
-          aria-hidden="true"
-          className="inline-flex h-5 w-5 items-center justify-center rounded-sm border border-bark bg-honey font-pixel text-[10px] font-bold text-ink"
+      {profileHref ? (
+        <Link
+          href={profileHref}
+          aria-label={`View ${creator.displayName}'s profile`}
+          className="inline-flex shrink-0 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber"
         >
-          {initial}
-        </span>
+          <UserAvatar
+            src={creator.avatarUrl}
+            displayName={creator.displayName}
+            size="sm"
+          />
+        </Link>
+      ) : (
+        <UserAvatar
+          src={creator.avatarUrl}
+          displayName={creator.displayName}
+          size="sm"
+          decorative
+        />
       )}
       <span>
         by{" "}
-        {creator.username ? (
+        {profileHref ? (
           <Link
-            href={`/u/${creator.username}`}
+            href={profileHref}
             className="font-semibold text-primary underline decoration-bark/40 underline-offset-2 hover:decoration-primary"
           >
             @{creator.username}

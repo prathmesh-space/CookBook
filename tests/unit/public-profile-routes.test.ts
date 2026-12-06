@@ -1,7 +1,9 @@
+// @vitest-environment node
 import { NextResponse } from "next/server";
 import { describe, expect, it } from "vitest";
 import { createSignupPostHandler } from "@/app/api/auth/signup/route";
 import { createProfileHandlers } from "@/app/api/profile/route";
+import { createProfileAvatarHandlers } from "@/app/api/profile/avatar/route";
 import { createProfileTopRecipesHandlers } from "@/app/api/profile/top-recipes/route";
 import { createPublicProfileGetHandler } from "@/app/api/u/[username]/route";
 import type { RouteBackendContext } from "@/lib/backend";
@@ -382,5 +384,92 @@ describe("Public Profile, Username & Top 3 API Routes", () => {
     expect(body.profile.email).toBeUndefined();
     expect(body.profile.dietaryPreferences).toBeUndefined();
     expect(body.profile.publishedRecipes[0].isFavorite).toBeUndefined();
+  });
+
+  it("uploads a profile picture via /api/profile/avatar, persists it, and propagates it to feed and recipe detail", async () => {
+    const { resolveContext } = createContextHarness();
+    const signup = createSignupPostHandler(resolveContext);
+    const avatarHandlers = createProfileAvatarHandlers(resolveContext);
+    const profileHandlers = createProfileHandlers(resolveContext);
+
+    const pngBytes = new Uint8Array([
+      0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00,
+    ]);
+
+    const unauthForm = new FormData();
+    unauthForm.append(
+      "file",
+      new File([pngBytes], "avatar.png", { type: "image/png" }),
+    );
+    const unauthRes = await avatarHandlers.POST(
+      new Request("http://localhost/api/profile/avatar", {
+        method: "POST",
+        body: unauthForm,
+      }),
+    );
+    expect(unauthRes.status).toBe(401);
+
+    await signup(
+      new Request("http://localhost/api/auth/signup", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          displayName: "Chef Avatar",
+          username: "chef_avatar",
+          email: "avatar@example.com",
+          password: "password-123",
+        }),
+      }),
+    );
+
+    const uploadForm = new FormData();
+    uploadForm.append(
+      "file",
+      new File([pngBytes], "avatar.png", { type: "image/png" }),
+    );
+    const uploadRes = await avatarHandlers.POST(
+      new Request("http://localhost/api/profile/avatar", {
+        method: "POST",
+        body: uploadForm,
+      }),
+    );
+    expect(uploadRes.status).toBe(201);
+    const uploadBody = await uploadRes.json();
+    expect(uploadBody.avatarUrl).toMatch(/^\/api\/recipe-images\/.+\.png$/);
+
+    const patchRes = await profileHandlers.PATCH(
+      new Request("http://localhost/api/profile", {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ avatarUrl: uploadBody.avatarUrl }),
+      }),
+    );
+    expect(patchRes.status).toBe(200);
+    const patchBody = await patchRes.json();
+    expect(patchBody.profile.avatarUrl).toBe(uploadBody.avatarUrl);
+
+    const ctx = await resolveContext();
+    const created = await ctx.backend.createCustomRecipe(
+      makeCustomInput("Avatar Focaccia"),
+    );
+    expect(created.ok).toBe(true);
+    if (!created.ok) return;
+    await ctx.backend.setRecipePublished(created.data.id, true);
+
+    const feedRes = await ctx.backend.queryFeedRecipes();
+    expect(feedRes.ok).toBe(true);
+    if (feedRes.ok) {
+      expect(feedRes.data.items[0].creator.avatarUrl).toBe(
+        uploadBody.avatarUrl,
+      );
+      expect(feedRes.data.items[0].creator.username).toBe("chef_avatar");
+    }
+
+    const detailRes = await ctx.backend.getCatalogRecipeById(created.data.id);
+    expect(detailRes.ok).toBe(true);
+    if (detailRes.ok) {
+      expect(detailRes.data.authorAvatarUrl).toBe(uploadBody.avatarUrl);
+      expect(detailRes.data.authorUsername).toBe("chef_avatar");
+    }
   });
 });

@@ -6,6 +6,7 @@ import { MessageSquare, Pencil, Trash2 } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
+import { UserAvatar } from "@/components/ui/UserAvatar";
 import type { RecipeComment } from "@/lib/domain/types";
 import { MAX_COMMENT_LENGTH } from "@/lib/recipes/social";
 import {
@@ -186,9 +187,23 @@ export function RecipeCommentsPanel({
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-2 text-sm">
-                        <span className="font-semibold text-foreground">
+                        <Link
+                          href={`/u/${comment.username}`}
+                          aria-label={`View ${comment.displayName}'s profile`}
+                          className="inline-flex shrink-0 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber"
+                        >
+                          <UserAvatar
+                            src={comment.avatarUrl}
+                            displayName={comment.displayName}
+                            size="sm"
+                          />
+                        </Link>
+                        <Link
+                          href={`/u/${comment.username}`}
+                          className="font-semibold text-foreground hover:text-primary hover:underline underline-offset-2"
+                        >
                           {comment.displayName}
-                        </span>
+                        </Link>
                         <Link
                           href={`/u/${comment.username}`}
                           className="text-xs text-primary underline underline-offset-2"

@@ -846,6 +846,8 @@ export function createInMemoryAppBackend(
             ...recipe,
             authorUsername:
               ownerAccount?.profile.username ?? recipe.authorUsername ?? null,
+            authorAvatarUrl:
+              ownerAccount?.profile.avatarUrl ?? recipe.authorAvatarUrl ?? null,
           }),
         ),
       };
@@ -895,13 +897,28 @@ export function createInMemoryAppBackend(
         };
       }
 
+      const isSavedCopy = recipe.source === "saved_copy";
+      const sourceRecipe =
+        isSavedCopy && recipe.sourceRecipeId
+          ? store.recipes.find(
+              (item) => item.id === recipe.sourceRecipeId && item.isPublic,
+            )
+          : undefined;
+      const sourceOwner = sourceRecipe?.ownerId
+        ? store.accountsById.get(sourceRecipe.ownerId)
+        : undefined;
+
       return {
         ok: true,
         data: structuredClone(
           attachAdaptedFrom({
             ...recipe,
-            authorUsername:
-              actor.data.profile.username ?? recipe.authorUsername ?? null,
+            authorUsername: isSavedCopy
+              ? (sourceOwner?.profile.username ?? null)
+              : (actor.data.profile.username ?? recipe.authorUsername ?? null),
+            authorAvatarUrl: isSavedCopy
+              ? (sourceOwner?.profile.avatarUrl ?? null)
+              : (actor.data.profile.avatarUrl ?? recipe.authorAvatarUrl ?? null),
           }),
         ),
       };

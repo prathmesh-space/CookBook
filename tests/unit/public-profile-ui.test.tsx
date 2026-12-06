@@ -160,4 +160,91 @@ describe("ProfileSettingsForm & PublicProfileView", () => {
       "/profile",
     );
   });
+
+  it("uploads a profile picture in ProfileSettingsForm and renders local uploaded avatars in PublicProfileView", async () => {
+    const user = userEvent.setup();
+    const initialProfile: UserProfile = {
+      id: "user-1",
+      email: "ada@example.com",
+      displayName: "Chef Ada",
+      username: "chef_ada",
+      bio: null,
+      socialLinks: {},
+      topRecipeIds: [],
+      avatarUrl: null,
+      dietaryPreferences: [],
+    };
+
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            avatarUrl: "/api/recipe-images/user-1/avatar.png",
+          }),
+          { status: 201, headers: { "content-type": "application/json" } },
+        ),
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            profile: {
+              ...initialProfile,
+              avatarUrl: "/api/recipe-images/user-1/avatar.png",
+            },
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        ),
+      );
+
+    render(<ProfileSettingsForm initialProfile={initialProfile} />);
+
+    const fileInput = screen.getByLabelText(/profile picture file/i);
+    const pngFile = new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], "avatar.png", {
+      type: "image/png",
+    });
+    await user.upload(fileInput, pngFile);
+
+    await waitFor(() => {
+      expect(fetchSpy).toHaveBeenCalledWith(
+        "/api/profile/avatar",
+        expect.objectContaining({ method: "POST" }),
+      );
+      expect(
+        screen.getByRole("img", { name: /chef ada profile picture/i }),
+      ).toHaveAttribute("src", "/api/recipe-images/user-1/avatar.png");
+    });
+
+    await user.click(screen.getByRole("button", { name: /save profile/i }));
+
+    await waitFor(() => {
+      expect(fetchSpy).toHaveBeenLastCalledWith(
+        "/api/profile",
+        expect.objectContaining({
+          method: "PATCH",
+          body: expect.stringContaining("/api/recipe-images/user-1/avatar.png"),
+        }),
+      );
+    });
+
+    render(
+      <PublicProfileView
+        profile={{
+          id: "user-1",
+          username: "chef_ada",
+          displayName: "Chef Ada",
+          avatarUrl: "/api/recipe-images/user-1/avatar.png",
+          bio: null,
+          socialLinks: {},
+          stats: { publishedRecipesCount: 0, likesReceivedCount: 0 },
+          topRecipes: [],
+          publishedRecipes: [],
+        }}
+      />,
+    );
+
+    expect(
+      screen.getByRole("img", { name: "Chef Ada avatar" }),
+    ).toHaveAttribute("src", "/api/recipe-images/user-1/avatar.png");
+  });
 });

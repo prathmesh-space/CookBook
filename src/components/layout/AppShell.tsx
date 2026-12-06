@@ -6,6 +6,8 @@ import { usePathname, useRouter } from "next/navigation";
 import { Menu, User, X } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { SectionPixelIcon } from "@/components/ui/SectionPixelIcon";
+import { UserAvatar } from "@/components/ui/UserAvatar";
+import { isSafeAvatarUrl } from "@/lib/auth/validation";
 import { isPersonalWorkspacePath } from "@/lib/auth/routes";
 import type { UserSession } from "@/lib/domain/types";
 import {
@@ -196,9 +198,19 @@ export function AppShell({ session, children }: AppShellProps) {
                           }
                           onClick={closeMobileMenu}
                           title={`${session.user.displayName}${session.user.username ? ` (@${session.user.username})` : ""}`}
-                          className="pixel-keycap inline-flex h-8 w-8 items-center justify-center rounded-sm bg-parchment-hi text-ink hover:bg-parchment focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber"
+                          className="pixel-keycap inline-flex h-8 w-8 items-center justify-center overflow-hidden rounded-sm bg-parchment-hi text-ink hover:bg-parchment focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber"
                         >
-                          <User className="h-4 w-4 shrink-0" aria-hidden="true" />
+                          {isSafeAvatarUrl(session.user.avatarUrl) ? (
+                            <UserAvatar
+                              src={session.user.avatarUrl}
+                              displayName={session.user.displayName}
+                              size="md"
+                              decorative
+                              className="h-full w-full border-0"
+                            />
+                          ) : (
+                            <User className="h-4 w-4 shrink-0" aria-hidden="true" />
+                          )}
                           <span className="sr-only">
                             {session.user.displayName}
                           </span>

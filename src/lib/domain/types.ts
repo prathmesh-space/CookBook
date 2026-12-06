@@ -83,6 +83,7 @@ export interface Recipe {
   adaptedFrom?: { id: string; title: string } | null;
   authorName?: string | null;
   authorUsername?: string | null;
+  authorAvatarUrl?: string | null;
   title: string;
   summary: string;
   cuisines: string[];

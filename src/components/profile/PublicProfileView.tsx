@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ChefHat, Clock, ExternalLink, Globe, Heart } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { UserAvatar } from "@/components/ui/UserAvatar";
 import type { PublicProfile, Recipe, SocialLinks } from "@/lib/domain/types";
 import { computeTotalMinutes } from "@/lib/recipes/timing";
 
@@ -23,13 +24,6 @@ const SOCIAL_LINK_LABELS: Array<{
 function isSafeHttpUrl(value: string | null | undefined): value is string {
   if (!value) return false;
   return /^https?:\/\//i.test(value.trim());
-}
-
-function getInitials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return "C";
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
 }
 
 function ProfileRecipeCard({
@@ -129,21 +123,12 @@ export function PublicProfileView({
       <header className="oak-bevel rounded-sm p-5 text-parchment-hi sm:p-6">
         <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-            {isSafeHttpUrl(profile.avatarUrl) ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={profile.avatarUrl}
-                alt={`${profile.displayName} avatar`}
-                className="h-20 w-20 rounded-sm border-2 border-bark bg-parchment-hi object-cover shadow-sm"
-              />
-            ) : (
-              <div
-                aria-hidden="true"
-                className="flex h-20 w-20 shrink-0 items-center justify-center rounded-sm border-2 border-bark bg-parchment-hi font-display text-2xl font-bold text-ink shadow-sm"
-              >
-                {getInitials(profile.displayName)}
-              </div>
-            )}
+            <UserAvatar
+              src={profile.avatarUrl}
+              displayName={profile.displayName}
+              size="lg"
+              alt={`${profile.displayName} avatar`}
+            />
 
             <div className="space-y-2">
               <div className="flex flex-wrap items-center gap-2.5">

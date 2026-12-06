@@ -1625,19 +1625,20 @@ export function createSupabaseAppBackend(supabase: SupabaseClient): AppBackend {
       }
 
       let authorUsername: string | null = null;
+      let authorAvatarUrl: string | null = null;
       if (data.owner_id) {
-        const { data: profileData } = await supabase
-          .from("profiles")
-          .select("username")
-          .eq("id", data.owner_id)
-          .maybeSingle<{ username: string | null }>();
-        authorUsername = profileData?.username ?? null;
+        const summaries = await fetchPublicProfileSummaries(supabase, [
+          data.owner_id,
+        ]);
+        const summary = summaries.get(data.owner_id);
+        authorUsername = summary?.username ?? null;
+        authorAvatarUrl = summary?.avatar_url ?? null;
       }
 
       const mapped = await attachAdaptedFrom(mapRecipeRow(data));
       return {
         ok: true,
-        data: { ...mapped, authorUsername },
+        data: { ...mapped, authorUsername, authorAvatarUrl },
       };
     },
 
@@ -1713,19 +1714,34 @@ export function createSupabaseAppBackend(supabase: SupabaseClient): AppBackend {
       }
 
       let authorUsername: string | null = null;
-      if (data.owner_id) {
-        const { data: profileData } = await supabase
-          .from("profiles")
-          .select("username")
-          .eq("id", data.owner_id)
-          .maybeSingle<{ username: string | null }>();
-        authorUsername = profileData?.username ?? null;
+      let authorAvatarUrl: string | null = null;
+      let authorOwnerId: string | null =
+        data.source === "saved_copy" ? null : data.owner_id;
+
+      if (data.source === "saved_copy" && data.source_recipe_id) {
+        const { data: sourceRow } = await supabase
+          .from("recipes")
+          .select("owner_id, is_public")
+          .eq("id", data.source_recipe_id)
+          .maybeSingle<{ owner_id: string | null; is_public: boolean }>();
+        if (sourceRow?.is_public && sourceRow.owner_id) {
+          authorOwnerId = sourceRow.owner_id;
+        }
+      }
+
+      if (authorOwnerId) {
+        const summaries = await fetchPublicProfileSummaries(supabase, [
+          authorOwnerId,
+        ]);
+        const summary = summaries.get(authorOwnerId);
+        authorUsername = summary?.username ?? null;
+        authorAvatarUrl = summary?.avatar_url ?? null;
       }
 
       const mapped = await attachAdaptedFrom(mapRecipeRow(data));
       return {
         ok: true,
-        data: { ...mapped, authorUsername },
+        data: { ...mapped, authorUsername, authorAvatarUrl },
       };
     },
 
@@ -2947,7 +2963,7 @@ export function createSupabaseAppBackend(supabase: SupabaseClient): AppBackend {
         ),
       );
 
-      const [likesRes, commentsRes, profilesRes] = await Promise.all([
+      const [likesRes, commentsRes, profileById] = await Promise.all([
         recipeIds.length > 0
           ? supabase
               .from("recipe_likes")
@@ -2962,25 +2978,8 @@ export function createSupabaseAppBackend(supabase: SupabaseClient): AppBackend {
               .in("recipe_id", recipeIds)
               .returns<Array<{ recipe_id: string }>>()
           : Promise.resolve({ data: [], error: null }),
-        ownerIds.length > 0
-          ? supabase
-              .from("profiles")
-              .select("id, username, display_name, avatar_url")
-              .in("id", ownerIds)
-              .returns<
-                Array<{
-                  id: string;
-                  username: string | null;
-                  display_name: string | null;
-                  avatar_url: string | null;
-                }>
-              >()
-          : Promise.resolve({ data: [], error: null }),
+        fetchPublicProfileSummaries(supabase, ownerIds),
       ]);
-
-      const profileById = new Map(
-        (profilesRes.data ?? []).map((p) => [p.id, p]),
-      );
       const likeStats = new Map<
         string,
         { count: number; likedByMe: boolean }
@@ -3149,7 +3148,24 @@ export function createSupabaseAppBackend(supabase: SupabaseClient): AppBackend {
         };
       }
 
-      return { ok: true, data: (data ?? []).map(mapSupabaseCommentRow) };
+      const rows = data ?? [];
+      const missingUserIds = rows
+        .filter((row) => {
+          const joined = Array.isArray(row.profiles)
+            ? row.profiles[0]
+            : row.profiles;
+          return !joined;
+        })
+        .map((row) => row.user_id);
+      const fallbackProfiles = await fetchPublicProfileSummaries(
+        supabase,
+        missingUserIds,
+      );
+
+      return {
+        ok: true,
+        data: rows.map((row) => mapSupabaseCommentRow(row, fallbackProfiles)),
+      };
     },
 
     async createRecipeComment(
@@ -3396,10 +3412,12 @@ interface SupabaseRecipeCommentRow {
     | null;
 }
 
-function mapSupabaseCommentRow(row: SupabaseRecipeCommentRow): RecipeComment {
-  const profile = Array.isArray(row.profiles)
-    ? row.profiles[0]
-    : row.profiles;
+function mapSupabaseCommentRow(
+  row: SupabaseRecipeCommentRow,
+  fallbackProfiles?: Map<string, PublicProfileSummaryRow>,
+): RecipeComment {
+  const joined = Array.isArray(row.profiles) ? row.profiles[0] : row.profiles;
+  const profile = joined ?? fallbackProfiles?.get(row.user_id);
   return {
     id: row.id,
     recipeId: row.recipe_id,
@@ -3411,6 +3429,90 @@ function mapSupabaseCommentRow(row: SupabaseRecipeCommentRow): RecipeComment {
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
+}
+
+interface PublicProfileSummaryRow {
+  id: string;
+  username: string | null;
+  display_name: string | null;
+  avatar_url: string | null;
+}
+
+async function fetchPublicProfileSummaries(
+  supabase: SupabaseClient,
+  userIds: readonly string[],
+): Promise<Map<string, PublicProfileSummaryRow>> {
+  const uniqueIds = Array.from(new Set(userIds.filter(Boolean)));
+  const map = new Map<string, PublicProfileSummaryRow>();
+  if (uniqueIds.length === 0) return map;
+
+  const rpcClient = supabase as unknown as {
+    rpc?: (
+      fn: string,
+      params?: Record<string, unknown>,
+    ) => Promise<{ data: unknown; error: { message?: string } | null }>;
+  };
+
+  if (typeof rpcClient.rpc === "function") {
+    const rpcRes = await rpcClient.rpc("get_public_profile_summaries", {
+      p_user_ids: uniqueIds,
+    });
+    if (!rpcRes.error && Array.isArray(rpcRes.data)) {
+      for (const row of rpcRes.data as PublicProfileSummaryRow[]) {
+        if (row && typeof row.id === "string") {
+          map.set(row.id, row);
+        }
+      }
+      if (map.size > 0) return map;
+    }
+  }
+
+  const baseSelect = supabase
+    .from("profiles")
+    .select("id, username, display_name, avatar_url") as unknown as {
+    in?: (
+      col: string,
+      vals: readonly string[],
+    ) => {
+      returns?: <T>() => Promise<{ data: T | null }>;
+    };
+    eq?: (
+      col: string,
+      val: string,
+    ) => {
+      maybeSingle: <T>() => Promise<{ data: T | null }>;
+    };
+  };
+
+  if (typeof baseSelect.in === "function") {
+    const inQuery = baseSelect.in("id", uniqueIds);
+    const res =
+      typeof inQuery.returns === "function"
+        ? await inQuery.returns<PublicProfileSummaryRow[]>()
+        : await (inQuery as unknown as Promise<{
+            data: PublicProfileSummaryRow[] | null;
+          }>);
+    for (const row of res?.data ?? []) {
+      if (row && typeof row.id === "string") {
+        map.set(row.id, row);
+      }
+    }
+    return map;
+  }
+
+  if (typeof baseSelect.eq === "function") {
+    const results = await Promise.all(
+      uniqueIds.map((id) =>
+        baseSelect.eq!("id", id).maybeSingle<PublicProfileSummaryRow>(),
+      ),
+    );
+    for (const res of results) {
+      if (res?.data && typeof res.data.id === "string") {
+        map.set(res.data.id, res.data);
+      }
+    }
+  }
+  return map;
 }
 
 async function requirePublicRecipeSupabase(
@@ -3485,10 +3587,24 @@ async function fetchSupabaseLikesSummary(
   }
 
   const rows = data ?? [];
+  const missingUserIds = rows
+    .filter((row) => {
+      const joined = Array.isArray(row.profiles)
+        ? row.profiles[0]
+        : row.profiles;
+      return !joined;
+    })
+    .map((row) => row.user_id);
+  const fallbackProfiles = await fetchPublicProfileSummaries(
+    supabase,
+    missingUserIds,
+  );
+
   const likedBy: RecipeLiker[] = rows.map((row) => {
-    const profile = Array.isArray(row.profiles)
+    const joined = Array.isArray(row.profiles)
       ? row.profiles[0]
       : row.profiles;
+    const profile = joined ?? fallbackProfiles.get(row.user_id);
     return {
       userId: row.user_id,
       username: profile?.username ?? null,

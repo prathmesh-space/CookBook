@@ -433,6 +433,7 @@ export function redactPublicCatalogRecipe(recipe: Recipe): Recipe {
       : (recipe.adaptedFrom ?? null),
     authorName: recipe.authorName ?? null,
     authorUsername: recipe.authorUsername ?? null,
+    authorAvatarUrl: recipe.authorAvatarUrl ?? null,
     title: recipe.title,
     summary: recipe.summary,
     cuisines: [...recipe.cuisines],

@@ -32,6 +32,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { UserAvatar } from "@/components/ui/UserAvatar";
 import {
   createToastId,
   type ToastNotification,
@@ -433,29 +434,83 @@ export function RecipeDetailView({
                 </dd>
               </div>
               {(authorName ||
-                (recipe.authorUsername && (isPublic || mode === "catalog")) ||
+                recipe.authorUsername ||
+                recipe.authorAvatarUrl ||
                 isPublic ||
-                mode === "catalog") && (
-                <div>
-                  <dt className="sr-only">Author</dt>
-                  <dd className="flex flex-wrap items-center gap-1.5">
-                    <span>
-                      {getCatalogAttributionLabel({
-                        source: recipe.source,
-                        authorName,
-                      })}
-                    </span>
-                    {recipe.authorUsername && (isPublic || mode === "catalog") && (
-                      <Link
-                        href={`/u/${recipe.authorUsername}`}
-                        className="font-semibold text-primary underline decoration-bark/40 underline-offset-4 hover:decoration-primary"
-                      >
-                        @{recipe.authorUsername}
-                      </Link>
-                    )}
-                  </dd>
-                </div>
-              )}
+                mode === "catalog") && (() => {
+                const authorHref =
+                  recipe.authorUsername &&
+                  (isPublic ||
+                    mode === "catalog" ||
+                    recipe.source !== "saved_copy")
+                    ? `/u/${recipe.authorUsername}`
+                    : null;
+                const authorDisplay =
+                  authorName?.trim() ||
+                  (recipe.authorUsername
+                    ? `@${recipe.authorUsername}`
+                    : "Community Chef");
+
+                return (
+                  <div>
+                    <dt className="sr-only">Author</dt>
+                    <dd className="flex flex-wrap items-center gap-2">
+                      {recipe.source !== "curated" &&
+                        (recipe.authorAvatarUrl || recipe.authorUsername) &&
+                        (authorHref ? (
+                          <Link
+                            href={authorHref}
+                            aria-label={`View ${authorDisplay}'s profile`}
+                            className="inline-flex shrink-0 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber"
+                          >
+                            <UserAvatar
+                              src={recipe.authorAvatarUrl}
+                              displayName={authorDisplay}
+                              size="sm"
+                            />
+                          </Link>
+                        ) : (
+                          <UserAvatar
+                            src={recipe.authorAvatarUrl}
+                            displayName={authorDisplay}
+                            size="sm"
+                            decorative
+                          />
+                        ))}
+                      {authorHref ? (
+                        <>
+                          {authorName?.trim() ? (
+                            <span>
+                              By{" "}
+                              <Link
+                                href={authorHref}
+                                className="font-semibold text-ink hover:text-primary hover:underline underline-offset-4"
+                              >
+                                {authorName.trim()}
+                              </Link>
+                            </span>
+                          ) : (
+                            <span>By Community Chef</span>
+                          )}
+                          <Link
+                            href={authorHref}
+                            className="font-semibold text-primary underline decoration-bark/40 underline-offset-4 hover:decoration-primary"
+                          >
+                            @{recipe.authorUsername}
+                          </Link>
+                        </>
+                      ) : (
+                        <span>
+                          {getCatalogAttributionLabel({
+                            source: recipe.source,
+                            authorName,
+                          })}
+                        </span>
+                      )}
+                    </dd>
+                  </div>
+                );
+              })()}
               {recipe.adaptedFrom && (
                 <div>
                   <dt className="sr-only">Source attribution</dt>

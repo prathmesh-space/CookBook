@@ -3,6 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { Trash2, Upload } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
   Card,
@@ -10,6 +11,7 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { UserAvatar } from "@/components/ui/UserAvatar";
 import type { Recipe, SocialLinks, UserProfile } from "@/lib/domain/types";
 
 export interface ProfileSettingsFormProps {
@@ -28,6 +30,10 @@ export function ProfileSettingsForm({
   const [username, setUsername] = React.useState(
     initialProfile.username ?? "",
   );
+  const [avatarUrl, setAvatarUrl] = React.useState(
+    initialProfile.avatarUrl ?? "",
+  );
+  const [isUploadingAvatar, setIsUploadingAvatar] = React.useState(false);
   const [bio, setBio] = React.useState(initialProfile.bio ?? "");
   const [website, setWebsite] = React.useState(
     initialProfile.socialLinks?.website ?? "",
@@ -92,6 +98,45 @@ export function ProfileSettingsForm({
     setTopRecipeIds((prev) => prev.filter((id) => id !== recipeId));
   }
 
+  async function handleAvatarUpload(
+    event: React.ChangeEvent<HTMLInputElement>,
+  ) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+
+    setIsUploadingAvatar(true);
+    setErrorMessage(null);
+    setSavedMessage(null);
+
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      const response = await fetch("/api/profile/avatar", {
+        method: "POST",
+        body: formData,
+      });
+      const body = (await response.json()) as {
+        avatarUrl?: string;
+        error?: { message?: string };
+      };
+
+      if (!response.ok || !body.avatarUrl) {
+        setErrorMessage(
+          body.error?.message || "Unable to upload profile picture.",
+        );
+        return;
+      }
+
+      setAvatarUrl(body.avatarUrl);
+      setSavedMessage("Profile picture uploaded. Click Save profile to apply it.");
+    } catch {
+      setErrorMessage("Unable to upload profile picture right now.");
+    } finally {
+      setIsUploadingAvatar(false);
+    }
+  }
+
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setErrorMessage(null);
@@ -113,6 +158,7 @@ export function ProfileSettingsForm({
 
       const payload: Record<string, unknown> = {
         displayName,
+        avatarUrl: avatarUrl.trim() || null,
         bio: bio.trim() || null,
         socialLinks,
         topRecipeIds,
@@ -144,6 +190,7 @@ export function ProfileSettingsForm({
       setDisplayName(body.profile.displayName);
       setUsername(body.profile.username ?? "");
       setHasUsername(Boolean(body.profile.username));
+      setAvatarUrl(body.profile.avatarUrl ?? "");
       setBio(body.profile.bio ?? "");
       setWebsite(body.profile.socialLinks?.website ?? "");
       setInstagram(body.profile.socialLinks?.instagram ?? "");
@@ -215,6 +262,83 @@ export function ProfileSettingsForm({
           )}
 
         <form onSubmit={handleSubmit} className="space-y-5">
+          <div className="space-y-3 rounded-sm border-2 border-bark/25 bg-parchment-hi/70 p-4">
+            <p className="font-display text-base font-bold text-ink">
+              Profile picture
+            </p>
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+              <UserAvatar
+                src={avatarUrl}
+                displayName={displayName || initialProfile.displayName}
+                size="lg"
+                alt={`${displayName || initialProfile.displayName} profile picture`}
+              />
+              <div className="min-w-0 flex-1 space-y-2.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <label
+                    htmlFor="profile-avatar-upload"
+                    className={buttonVariants({
+                      variant: "outline",
+                      size: "sm",
+                      className: "cursor-pointer",
+                    })}
+                  >
+                    <Upload className="h-4 w-4" aria-hidden="true" />
+                    <span>
+                      {isUploadingAvatar
+                        ? "Uploading..."
+                        : avatarUrl.trim()
+                          ? "Change picture"
+                          : "Upload picture"}
+                    </span>
+                    <input
+                      id="profile-avatar-upload"
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      aria-label="Profile picture file"
+                      disabled={saving || isUploadingAvatar}
+                      onChange={(event) => void handleAvatarUpload(event)}
+                      className="sr-only"
+                    />
+                  </label>
+                  {avatarUrl.trim() && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      disabled={saving || isUploadingAvatar}
+                      onClick={() => {
+                        setAvatarUrl("");
+                        setErrorMessage(null);
+                      }}
+                    >
+                      <Trash2 className="h-4 w-4" aria-hidden="true" />
+                      Remove
+                    </Button>
+                  )}
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="profile-avatar-url" className="text-xs">
+                    Or paste image URL
+                  </Label>
+                  <Input
+                    id="profile-avatar-url"
+                    name="avatarUrl"
+                    type="text"
+                    placeholder="https://example.com/avatar.jpg"
+                    value={avatarUrl}
+                    onChange={(event) => setAvatarUrl(event.target.value)}
+                    disabled={saving || isUploadingAvatar}
+                  />
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  JPEG, PNG, or WebP up to 5 MB. Shown on your profile, Feed
+                  cards, and recipe pages.
+                </p>
+              </div>
+            </div>
+          </div>
+
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label htmlFor="profile-email">Email</Label>
@@ -410,7 +534,11 @@ export function ProfileSettingsForm({
             />
           </div>
 
-          <Button type="submit" variant="sage" disabled={saving}>
+          <Button
+            type="submit"
+            variant="sage"
+            disabled={saving || isUploadingAvatar}
+          >
             {saving ? "Saving..." : "Save profile"}
           </Button>
         </form>
