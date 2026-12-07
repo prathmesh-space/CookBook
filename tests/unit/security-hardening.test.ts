@@ -13,6 +13,8 @@ import {
   resolveRequestOrigin,
   sanitizeBackendError,
 } from "@/lib/auth/http";
+import { createCookBookApp } from "@/lib/app";
+import { createInMemoryPersistenceAdapter } from "@/lib/backend/in-memory-persistence";
 import type { RouteBackendContext } from "@/lib/backend";
 import {
   createInMemoryAppBackend,
@@ -207,20 +209,22 @@ describe("Security hardening controls", () => {
 
   it("rejects oversized image uploads before buffering bytes", async () => {
     const store = createInMemoryStore();
-    const backend = createInMemoryAppBackend({
-      store,
-      session: {
-        user: {
-          id: "user-ada",
-          email: "ada@example.com",
-          displayName: "Chef Ada",
-          avatarUrl: null,
-          dietaryPreferences: [],
+    const app = createCookBookApp(
+      createInMemoryPersistenceAdapter({
+        store,
+        session: {
+          user: {
+            id: "user-ada",
+            email: "ada@example.com",
+            displayName: "Chef Ada",
+            avatarUrl: null,
+            dietaryPreferences: [],
+          },
         },
-      },
-    });
+      }),
+    );
     const { POST } = createCookbookImageHandlers(async () => ({
-      backend,
+      app,
       applyCookies: (res: NextResponse) => res,
     }));
 
@@ -279,23 +283,25 @@ describe("Security hardening controls", () => {
     );
 
     const store = createInMemoryStore();
-    const backend = createInMemoryAppBackend({
-      store,
-      session: {
-        user: {
-          id: "user-ada",
-          email: "ada@example.com",
-          displayName: "Chef Ada",
-          avatarUrl: null,
-          dietaryPreferences: [],
+    const app = createCookBookApp(
+      createInMemoryPersistenceAdapter({
+        store,
+        session: {
+          user: {
+            id: "user-ada",
+            email: "ada@example.com",
+            displayName: "Chef Ada",
+            avatarUrl: null,
+            dietaryPreferences: [],
+          },
         },
-      },
-    });
+      }),
+    );
     const spy = vi.spyOn(console, "error").mockImplementation(() => {});
     try {
       const { POST } = createAiRecommendHandlers({
         resolveContext: async () => ({
-          backend,
+          app,
           applyCookies: (res: NextResponse) => res,
         }),
         resolveProviders: () => ({

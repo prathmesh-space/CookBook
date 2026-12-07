@@ -29,6 +29,23 @@ vi.mock("next/navigation", () => ({
   notFound: notFoundMock,
 }));
 
+vi.mock("@/lib/app", () => ({
+  getCookBookApp: async () => ({
+    getSession: getSessionMock,
+    queryCatalogRecipes: queryCatalogMock,
+    getCatalogRecipeDetail: getCatalogRecipeByIdMock,
+    queryCookbookRecipes: queryCookbookMock,
+    getCookbookRecipeById: getCookbookRecipeByIdMock,
+    getRecipeNote: vi.fn().mockResolvedValue({ ok: true, data: null }),
+    listCookLogs: vi.fn().mockResolvedValue({ ok: true, data: [] }),
+    getRecipeLikes: vi.fn().mockResolvedValue({
+      ok: true,
+      data: { recipeId: "r-1", likeCount: 0, likedByMe: false, likedBy: [] },
+    }),
+    listRecipeComments: vi.fn().mockResolvedValue({ ok: true, data: [] }),
+  }),
+}));
+
 vi.mock("@/lib/backend", () => ({
   getAppBackend: () => ({
     getSession: getSessionMock,

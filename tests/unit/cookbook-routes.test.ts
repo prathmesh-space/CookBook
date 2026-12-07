@@ -3,15 +3,17 @@ import { NextResponse } from "next/server";
 import { describe, expect, it } from "vitest";
 import { createCookbookHandlers } from "@/app/api/cookbook/route";
 import { createCookbookItemHandlers } from "@/app/api/cookbook/[id]/route";
+import { createCookBookApp, type CookBookRouteContext } from "@/lib/app";
 import type { RouteBackendContext } from "@/lib/backend";
 import {
   createInMemoryAppBackend,
   createInMemoryStore,
 } from "@/lib/backend/in-memory";
+import { createInMemoryPersistenceAdapter } from "@/lib/backend/in-memory-persistence";
 import { BASELINE_CATALOG_RECIPES } from "@/lib/backend/seed";
 import type { Recipe, UserProfile } from "@/lib/domain/types";
 
-function makeContextForUser(
+function makeBackendContextForUser(
   store: ReturnType<typeof createInMemoryStore>,
   user?: UserProfile,
 ): RouteBackendContext {
@@ -28,11 +30,31 @@ function makeContextForUser(
   };
 }
 
+function makeContextForUser(
+  store: ReturnType<typeof createInMemoryStore>,
+  user?: UserProfile,
+): CookBookRouteContext {
+  const app = createCookBookApp(
+    createInMemoryPersistenceAdapter({
+      store,
+      session: user ? { user } : null,
+    }),
+  );
+  return {
+    app,
+    applyCookies(response: NextResponse) {
+      response.headers.set("Cache-Control", "private, no-store");
+      return response;
+    },
+  };
+}
+
 describe("Cookbook API Route Handlers", () => {
   const ada: UserProfile = {
     id: "user-ada",
     email: "ada@example.com",
     displayName: "Chef Ada",
+    username: "chef-ada",
     avatarUrl: null,
     dietaryPreferences: [],
   };
@@ -341,13 +363,16 @@ describe("Cookbook API Route Handlers", () => {
     const adaCtx = () => Promise.resolve(makeContextForUser(store, ada));
     const bobCtx = () => Promise.resolve(makeContextForUser(store, bob));
 
+    const guestBackendCtx = () =>
+      Promise.resolve(makeBackendContextForUser(store));
+
     const { createCatalogGetHandler } = await import("@/app/api/catalog/route");
     const { createCatalogRecipeGetHandler } = await import(
       "@/app/api/catalog/[id]/route"
     );
 
-    const catalogGet = createCatalogGetHandler(guestCtx);
-    const catalogDetailGet = createCatalogRecipeGetHandler(guestCtx);
+    const catalogGet = createCatalogGetHandler(guestBackendCtx);
+    const catalogDetailGet = createCatalogRecipeGetHandler(guestBackendCtx);
     const guestItem = createCookbookItemHandlers(guestCtx);
     const adaItem = createCookbookItemHandlers(adaCtx);
     const bobCookbook = createCookbookHandlers(bobCtx);

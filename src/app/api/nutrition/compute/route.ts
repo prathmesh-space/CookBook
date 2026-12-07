@@ -1,7 +1,10 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import {
+  createCookBookRouteContext,
+  type CookBookRouteContext,
+} from "@/lib/app";
 import { readValidatedJsonBody } from "@/lib/auth/http";
-import { createRouteAppBackend, type RouteBackendContext } from "@/lib/backend";
 import {
   getCulinaryNutritionService,
   withAuthenticatedNutritionService,
@@ -21,10 +24,10 @@ const computeNutritionRequestSchema = z.object({
 });
 
 export function createNutritionComputeHandlers(deps?: {
-  resolveContext?: (request: Request) => Promise<RouteBackendContext>;
+  resolveContext?: (request: Request) => Promise<CookBookRouteContext>;
   resolveService?: () => Promise<CulinaryNutritionService>;
 }) {
-  const resolveContext = deps?.resolveContext ?? createRouteAppBackend;
+  const resolveContext = deps?.resolveContext ?? createCookBookRouteContext;
   const resolveService = deps?.resolveService ?? getCulinaryNutritionService;
 
   async function POST(request: Request) {
@@ -39,10 +42,9 @@ export function createNutritionComputeHandlers(deps?: {
           computeNutritionRequestSchema,
           "Invalid nutrition calculation payload.",
           "Please enter valid ingredients and servings to compute nutrition.",
-          context,
         );
         if (!parsed.ok) {
-          return parsed.response;
+          return context.applyCookies(parsed.response);
         }
 
         const result = await service.computeRecipeNutrition(parsed.data);

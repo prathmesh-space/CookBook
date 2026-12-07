@@ -1,10 +1,10 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
+import type { CookBookRouteContext } from "@/lib/app";
 import { jsonBackendError } from "@/lib/auth/http";
 import {
   createSupabaseReaderClient,
   getSharedInMemoryStore,
-  type RouteBackendContext,
 } from "@/lib/backend";
 import {
   getGeminiApiKey,
@@ -89,20 +89,19 @@ export async function getCulinaryNutritionService(): Promise<CulinaryNutritionSe
 export async function withAuthenticatedNutritionService(
   request: Request,
   unauthorizedMessage: string,
-  resolveContext: (request: Request) => Promise<RouteBackendContext>,
+  resolveContext: (request: Request) => Promise<CookBookRouteContext>,
   resolveService: () => Promise<CulinaryNutritionService>,
   handler: (
     service: CulinaryNutritionService,
-    context: RouteBackendContext,
+    context: CookBookRouteContext,
   ) => Promise<NextResponse>,
   fallbackErrorMessage: string,
 ): Promise<NextResponse> {
   const context = await resolveContext(request);
-  const session = await context.backend.getSession();
+  const session = await context.app.getSession();
   if (!session) {
-    return jsonBackendError(
-      { code: "unauthorized", message: unauthorizedMessage },
-      context,
+    return context.applyCookies(
+      jsonBackendError({ code: "unauthorized", message: unauthorizedMessage }),
     );
   }
 
@@ -111,12 +110,11 @@ export async function withAuthenticatedNutritionService(
     return await handler(service, context);
   } catch (error) {
     console.error("[nutrition-route]", error);
-    return jsonBackendError(
-      {
+    return context.applyCookies(
+      jsonBackendError({
         code: "backend_error",
         message: fallbackErrorMessage,
-      },
-      context,
+      }),
     );
   }
 }

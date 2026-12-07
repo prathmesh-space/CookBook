@@ -1,8 +1,11 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import {
+  createCookBookRouteContext,
+  type CookBookRouteContext,
+} from "@/lib/app";
 import { jsonBackendError, readJsonBody } from "@/lib/auth/http";
 import { parseWithValidation } from "@/lib/auth/validation";
-import { createRouteAppBackend, type RouteBackendContext } from "@/lib/backend";
 import type {
   NutritionPerServing,
   ResolvedNutritionIngredient,
@@ -45,7 +48,7 @@ const importRequestSchema = z.discriminatedUnion("mode", [
 ]);
 
 export interface CookbookImportHandlerDeps {
-  resolveContext?: (request: Request) => Promise<RouteBackendContext>;
+  resolveContext?: (request: Request) => Promise<CookBookRouteContext>;
   fetchHtml?: (url: string) => Promise<SsrfFetchResult>;
   extractWithLlm?: (prompt: string) => Promise<string>;
   nutritionService?: CulinaryNutritionService;
@@ -76,30 +79,28 @@ function resolveDefaultLlmExtractor(): (prompt: string) => Promise<string> {
 export function createCookbookImportHandlers(
   deps: CookbookImportHandlerDeps = {},
 ) {
-  const resolveContext = deps.resolveContext ?? createRouteAppBackend;
+  const resolveContext = deps.resolveContext ?? createCookBookRouteContext;
   const fetchHtml = deps.fetchHtml ?? createSsrfSafeHtmlFetcher();
 
   async function POST(request: Request) {
     const context = await resolveContext(request);
-    const session = await context.backend.getSession();
+    const session = await context.app.getSession();
     if (!session) {
-      return jsonBackendError(
-        {
+      return context.applyCookies(
+        jsonBackendError({
           code: "unauthorized",
           message: "Sign in to import recipes into your Cookbook.",
-        },
-        context,
+        }),
       );
     }
 
     const body = await readJsonBody(request);
     if (!body.ok) {
-      return jsonBackendError(
-        {
+      return context.applyCookies(
+        jsonBackendError({
           code: "validation_error",
           message: "Invalid import request payload.",
-        },
-        context,
+        }),
       );
     }
 
@@ -109,7 +110,7 @@ export function createCookbookImportHandlers(
       "Provide a recipe URL or pasted recipe text.",
     );
     if (!parsed.ok) {
-      return jsonBackendError(parsed.error, context);
+      return context.applyCookies(jsonBackendError(parsed.error));
     }
 
     const extractWithLlm = deps.extractWithLlm ?? resolveDefaultLlmExtractor();
@@ -143,12 +144,11 @@ export function createCookbookImportHandlers(
       } else {
         const stripped = stripHtmlToRecipeText(fetched.html);
         if (!stripped) {
-          return jsonBackendError(
-            {
+          return context.applyCookies(
+            jsonBackendError({
               code: "validation_error",
               message: "No readable recipe content was found at that URL.",
-            },
-            context,
+            }),
           );
         }
 
@@ -159,18 +159,17 @@ export function createCookbookImportHandlers(
           );
         } catch (error) {
           console.error("[cookbook-import]", error);
-          return jsonBackendError(
-            {
+          return context.applyCookies(
+            jsonBackendError({
               code: "backend_error",
               message: "Unable to extract a recipe from that page right now.",
-            },
-            context,
+            }),
           );
         }
 
         const parsedLlm = parseRecipeImportLlmOutput(rawLlm, fetched.finalUrl);
         if (!parsedLlm.ok) {
-          return jsonBackendError(parsedLlm.error, context);
+          return context.applyCookies(jsonBackendError(parsedLlm.error));
         }
         draft = parsedLlm.data;
         extractionMethod = "llm";
@@ -187,18 +186,17 @@ export function createCookbookImportHandlers(
         );
       } catch (error) {
         console.error("[cookbook-import]", error);
-        return jsonBackendError(
-          {
+        return context.applyCookies(
+          jsonBackendError({
             code: "backend_error",
             message: "Unable to extract a recipe from the pasted text right now.",
-          },
-          context,
+          }),
         );
       }
 
       const parsedLlm = parseRecipeImportLlmOutput(rawLlm, safeSourceUrl);
       if (!parsedLlm.ok) {
-        return jsonBackendError(parsedLlm.error, context);
+        return context.applyCookies(jsonBackendError(parsedLlm.error));
       }
       draft = parsedLlm.data;
       extractionMethod = "llm";

@@ -2,9 +2,9 @@ import Link from "next/link";
 import { CookbookBrowser } from "@/components/cookbook/CookbookBrowser";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { getCookBookApp } from "@/lib/app";
 import { sanitizeBackendError } from "@/lib/auth/http";
 import { requireServerSession } from "@/lib/auth/session";
-import { getAppBackend } from "@/lib/backend";
 import { parseCookbookSearchParams } from "@/lib/recipes/cookbook";
 
 export const dynamic = "force-dynamic";
@@ -19,7 +19,8 @@ export default async function CookbookPage(props?: CookbookPageProps) {
     ? await props.searchParams
     : {};
   const initialQuery = parseCookbookSearchParams(resolvedSearchParams);
-  const result = await getAppBackend().queryCookbookRecipes(initialQuery);
+  const app = await getCookBookApp();
+  const result = await app.queryCookbookRecipes(initialQuery);
 
   if (!result.ok) {
     return (

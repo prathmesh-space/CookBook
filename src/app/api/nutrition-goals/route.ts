@@ -1,17 +1,19 @@
 import { NextResponse } from "next/server";
-import { jsonBackendError, readValidatedJsonBody } from "@/lib/auth/http";
-import { createRouteAppBackend, type RouteBackendContext } from "@/lib/backend";
-import { nutritionGoalInputSchema } from "@/lib/health/nutrition-goals";
+import {
+  createCookBookRouteContext,
+  type CookBookRouteContext,
+} from "@/lib/app";
+import { jsonBackendError, readJsonBody } from "@/lib/auth/http";
 
 export function createNutritionGoalHandlers(
-  resolveContext: (request: Request) => Promise<RouteBackendContext> =
-    createRouteAppBackend,
+  resolveContext: (request: Request) => Promise<CookBookRouteContext> =
+    createCookBookRouteContext,
 ) {
   async function GET(request: Request) {
     const context = await resolveContext(request);
-    const result = await context.backend.getNutritionGoal();
+    const result = await context.app.getNutritionGoal();
     if (!result.ok) {
-      return jsonBackendError(result.error, context);
+      return context.applyCookies(jsonBackendError(result.error));
     }
 
     return context.applyCookies(
@@ -21,29 +23,19 @@ export function createNutritionGoalHandlers(
 
   async function PUT(request: Request) {
     const context = await resolveContext(request);
-    const session = await context.backend.getSession();
-    if (!session) {
-      return jsonBackendError(
-        {
-          code: "unauthorized",
-          message: "Sign in to save your Nutrition Goals.",
-        },
-        context,
+    const body = await readJsonBody(request);
+    if (!body.ok) {
+      return context.applyCookies(
+        jsonBackendError({
+          code: "validation_error",
+          message: "Invalid Nutrition Goal payload.",
+        }),
       );
     }
 
-    const body = await readValidatedJsonBody(
-      request,
-      nutritionGoalInputSchema,
-      "Invalid Nutrition Goal payload.",
-      "Please enter valid non-negative Nutrition Goal targets.",
-      context,
-    );
-    if (!body.ok) return body.response;
-
-    const result = await context.backend.upsertNutritionGoal(body.data);
+    const result = await context.app.upsertNutritionGoal(body.data);
     if (!result.ok) {
-      return jsonBackendError(result.error, context);
+      return context.applyCookies(jsonBackendError(result.error));
     }
 
     return context.applyCookies(
