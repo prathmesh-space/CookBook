@@ -412,6 +412,44 @@ function isUsernameTakenError(error: { code?: string; message?: string }): boole
   );
 }
 
+function mapTopRecipeRpcError(
+  error: { code?: string; message?: string },
+  fallbackMessage: string,
+): BackendResult<never> {
+  const message = error.message || fallbackMessage;
+  if (
+    error.code === "22023" ||
+    error.code === "22P02" ||
+    /public recipes|at most 3|recipe id is required/i.test(message)
+  ) {
+    return {
+      ok: false,
+      error: {
+        code: "validation_error",
+        message:
+          error.code === "22P02"
+            ? "Top 3 favorites can only include valid public recipes."
+            : message,
+        fieldErrors: {
+          topRecipeIds: [
+            error.code === "22P02"
+              ? "Top 3 favorites can only include valid public recipes."
+              : message,
+          ],
+        },
+      },
+    };
+  }
+
+  return {
+    ok: false,
+    error: {
+      code: "backend_error",
+      message,
+    },
+  };
+}
+
 function isEmailTakenError(error: AuthError): boolean {
   const code = (error as { code?: string }).code;
   if (code === "user_already_exists" || code === "email_exists") {
@@ -946,12 +984,15 @@ export function createSupabaseAppBackend(supabase: SupabaseClient): AppBackend {
       });
 
       if (error || !data?.url) {
+        console.error(
+          "[oauth_failed]",
+          error?.message || "Missing OAuth redirect URL.",
+        );
         return {
           ok: false,
           error: {
             code: "oauth_failed",
-            message:
-              error?.message || "Unable to start Google sign-in right now.",
+            message: "Unable to start Google sign-in right now.",
           },
         };
       }
@@ -965,24 +1006,27 @@ export function createSupabaseAppBackend(supabase: SupabaseClient): AppBackend {
     async exchangeOAuthCode(code: string): Promise<BackendResult<UserSession>> {
       const trimmed = code.trim();
       if (!trimmed) {
+        console.error("[oauth_failed]", "Missing OAuth authorization code.");
         return {
           ok: false,
           error: {
             code: "oauth_failed",
-            message: "Missing OAuth authorization code.",
+            message: "Unable to start Google sign-in right now.",
           },
         };
       }
 
       const { data, error } = await supabase.auth.exchangeCodeForSession(trimmed);
       if (error || !data.user) {
+        console.error(
+          "[oauth_failed]",
+          error?.message || "Missing OAuth user in session exchange.",
+        );
         return {
           ok: false,
           error: {
             code: "oauth_failed",
-            message:
-              error?.message ||
-              "Unable to verify Google sign-in. Please try again.",
+            message: "Unable to start Google sign-in right now.",
           },
         };
       }
@@ -1060,81 +1104,21 @@ export function createSupabaseAppBackend(supabase: SupabaseClient): AppBackend {
       );
       if (!parsed.ok) return parsed;
 
+      let resolvedTopRecipeIds: string[] | undefined;
       if (parsed.data.topRecipeIds !== undefined) {
-        if (parsed.data.topRecipeIds.length > 0) {
-          const { data: pubRows, error: pubError } = await supabase
-            .from("recipes")
-            .select("id, is_public")
-            .in("id", parsed.data.topRecipeIds);
-
-          if (pubError) {
-            return {
-              ok: false,
-              error: {
-                code: "backend_error",
-                message: pubError.message || "Unable to verify Top 3 recipes.",
-              },
-            };
-          }
-
-          const publicIds = new Set(
-            (pubRows ?? [])
-              .filter((r: { id: string; is_public: boolean }) => r.is_public)
-              .map((r: { id: string }) => r.id),
+        const { data: nextTopIds, error: topRpcError } = await supabase.rpc(
+          "set_profile_top_recipes",
+          { p_recipe_ids: parsed.data.topRecipeIds },
+        );
+        if (topRpcError) {
+          return mapTopRecipeRpcError(
+            topRpcError,
+            "Unable to update Top 3 recipes.",
           );
-          for (const id of parsed.data.topRecipeIds) {
-            if (!publicIds.has(id)) {
-              return {
-                ok: false,
-                error: {
-                  code: "validation_error",
-                  message: "Top 3 favorites can only include public recipes.",
-                  fieldErrors: {
-                    topRecipeIds: [
-                      "Only public recipes can be pinned to Top 3.",
-                    ],
-                  },
-                },
-              };
-            }
-          }
         }
-
-        const { error: deleteTopError } = await supabase
-          .from("profile_top_recipes")
-          .delete()
-          .eq("profile_id", owned.data.user.id);
-        if (deleteTopError) {
-          return {
-            ok: false,
-            error: {
-              code: "backend_error",
-              message:
-                deleteTopError.message || "Unable to update Top 3 recipes.",
-            },
-          };
-        }
-
-        if (parsed.data.topRecipeIds.length > 0) {
-          const rows = parsed.data.topRecipeIds.map((recipeId, index) => ({
-            profile_id: owned.data.user.id,
-            recipe_id: recipeId,
-            position: index + 1,
-          }));
-          const { error: insertTopError } = await supabase
-            .from("profile_top_recipes")
-            .insert(rows);
-          if (insertTopError) {
-            return {
-              ok: false,
-              error: {
-                code: "backend_error",
-                message:
-                  insertTopError.message || "Unable to save Top 3 recipes.",
-              },
-            };
-          }
-        }
+        resolvedTopRecipeIds = Array.isArray(nextTopIds)
+          ? (nextTopIds as string[])
+          : parsed.data.topRecipeIds;
       }
 
       const patch: Partial<ProfileRow> = {};
@@ -1164,8 +1148,8 @@ export function createSupabaseAppBackend(supabase: SupabaseClient): AppBackend {
         return {
           ok: true,
           data:
-            parsed.data.topRecipeIds !== undefined
-              ? { ...owned.data.profile, topRecipeIds: parsed.data.topRecipeIds }
+            resolvedTopRecipeIds !== undefined
+              ? { ...owned.data.profile, topRecipeIds: resolvedTopRecipeIds }
               : owned.data.profile,
         };
       }
@@ -1202,7 +1186,7 @@ export function createSupabaseAppBackend(supabase: SupabaseClient): AppBackend {
         data: mapProfileRow(
           updated,
           owned.data.user.email ?? "",
-          parsed.data.topRecipeIds,
+          resolvedTopRecipeIds,
         ),
       };
     },
@@ -1301,35 +1285,84 @@ export function createSupabaseAppBackend(supabase: SupabaseClient): AppBackend {
     },
 
     async pinTopRecipe(recipeId: string): Promise<BackendResult<UserProfile>> {
-      const current = await this.getProfile();
-      if (!current.ok) return current;
-      const existingIds = current.data.topRecipeIds ?? [];
-      if (existingIds.includes(recipeId)) {
-        return current;
-      }
-      if (existingIds.length >= 3) {
+      const trimmedId = recipeId.trim();
+      if (!trimmedId) {
         return {
           ok: false,
           error: {
             code: "validation_error",
-            message: "You can pin at most 3 favorite recipes.",
+            message: "Recipe ID is required.",
+            fieldErrors: { topRecipeIds: ["Recipe ID is required."] },
           },
         };
       }
-      return this.updateProfile({
-        topRecipeIds: [...existingIds, recipeId],
-      });
+
+      const owned = await requireOwnedProfile(undefined, "pin a favorite recipe");
+      if (!owned.ok) return owned;
+
+      const { data: nextTopIds, error: rpcError } = await supabase.rpc(
+        "pin_profile_top_recipe",
+        { p_recipe_id: trimmedId },
+      );
+      if (rpcError) {
+        return mapTopRecipeRpcError(
+          rpcError,
+          "Unable to pin favorite recipe.",
+        );
+      }
+
+      return {
+        ok: true,
+        data: {
+          ...owned.data.profile,
+          topRecipeIds: Array.isArray(nextTopIds)
+            ? (nextTopIds as string[])
+            : [],
+        },
+      };
     },
 
     async unpinTopRecipe(
       recipeId: string,
     ): Promise<BackendResult<UserProfile>> {
-      const current = await this.getProfile();
-      if (!current.ok) return current;
-      const nextIds = (current.data.topRecipeIds ?? []).filter(
-        (id) => id !== recipeId,
+      const trimmedId = recipeId.trim();
+      if (!trimmedId) {
+        return {
+          ok: false,
+          error: {
+            code: "validation_error",
+            message: "Recipe ID is required.",
+            fieldErrors: { topRecipeIds: ["Recipe ID is required."] },
+          },
+        };
+      }
+
+      const owned = await requireOwnedProfile(
+        undefined,
+        "unpin a favorite recipe",
       );
-      return this.updateProfile({ topRecipeIds: nextIds });
+      if (!owned.ok) return owned;
+
+      const { data: nextTopIds, error: rpcError } = await supabase.rpc(
+        "unpin_profile_top_recipe",
+        { p_recipe_id: trimmedId },
+      );
+      if (rpcError) {
+        return mapTopRecipeRpcError(
+          rpcError,
+          "Unable to unpin favorite recipe.",
+        );
+      }
+
+      return {
+        ok: true,
+        data: {
+          ...owned.data.profile,
+          topRecipeIds: Array.isArray(nextTopIds)
+            ? (nextTopIds as string[])
+            : [],
+        },
+      };
     },
 
     async listCatalogRecipes(): Promise<Recipe[]> {

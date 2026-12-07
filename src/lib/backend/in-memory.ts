@@ -750,16 +750,31 @@ export function createInMemoryAppBackend(
     },
 
     async pinTopRecipe(recipeId: string): Promise<BackendResult<UserProfile>> {
+      const trimmedId = recipeId.trim();
+      if (!trimmedId) {
+        return {
+          ok: false,
+          error: {
+            code: "validation_error",
+            message: "Recipe ID is required.",
+            fieldErrors: { topRecipeIds: ["Recipe ID is required."] },
+          },
+        };
+      }
+
       const actor = requireAuthenticatedAccount("pin a favorite recipe");
       if (!actor.ok) return actor;
 
-      const recipe = store.recipes.find((r) => r.id === recipeId);
+      const recipe = store.recipes.find((r) => r.id === trimmedId);
       if (!recipe || !recipe.isPublic) {
         return {
           ok: false,
           error: {
             code: "validation_error",
             message: "Only public recipes can be pinned to Top 3.",
+            fieldErrors: {
+              topRecipeIds: ["Only public recipes can be pinned to Top 3."],
+            },
           },
         };
       }
@@ -769,7 +784,7 @@ export function createInMemoryAppBackend(
         store.recipes.some((r) => r.id === id && r.isPublic),
       );
 
-      if (current.includes(recipeId)) {
+      if (current.includes(trimmedId)) {
         profile.topRecipeIds = current;
         return { ok: true, data: structuredClone(profile) };
       }
@@ -780,23 +795,40 @@ export function createInMemoryAppBackend(
           error: {
             code: "validation_error",
             message: "You can pin at most 3 favorite recipes.",
+            fieldErrors: {
+              topRecipeIds: ["You can pin at most 3 favorite recipes."],
+            },
           },
         };
       }
 
-      profile.topRecipeIds = [...current, recipeId];
+      profile.topRecipeIds = [...current, trimmedId];
       return { ok: true, data: structuredClone(profile) };
     },
 
     async unpinTopRecipe(
       recipeId: string,
     ): Promise<BackendResult<UserProfile>> {
+      const trimmedId = recipeId.trim();
+      if (!trimmedId) {
+        return {
+          ok: false,
+          error: {
+            code: "validation_error",
+            message: "Recipe ID is required.",
+            fieldErrors: { topRecipeIds: ["Recipe ID is required."] },
+          },
+        };
+      }
+
       const actor = requireAuthenticatedAccount("unpin a favorite recipe");
       if (!actor.ok) return actor;
 
       const profile = actor.data.profile;
       profile.topRecipeIds = (profile.topRecipeIds ?? []).filter(
-        (id) => id !== recipeId,
+        (id) =>
+          id !== trimmedId &&
+          store.recipes.some((r) => r.id === id && r.isPublic),
       );
       return { ok: true, data: structuredClone(profile) };
     },
