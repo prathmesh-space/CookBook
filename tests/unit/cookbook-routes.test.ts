@@ -4,31 +4,12 @@ import { describe, expect, it } from "vitest";
 import { createCookbookHandlers } from "@/app/api/cookbook/route";
 import { createCookbookItemHandlers } from "@/app/api/cookbook/[id]/route";
 import { createCookBookApp, type CookBookRouteContext } from "@/lib/app";
-import type { RouteBackendContext } from "@/lib/backend";
 import {
-  createInMemoryAppBackend,
+  createInMemoryPersistenceAdapter,
   createInMemoryStore,
-} from "@/lib/backend/in-memory";
-import { createInMemoryPersistenceAdapter } from "@/lib/backend/in-memory-persistence";
+} from "@/lib/backend/in-memory-persistence";
 import { BASELINE_CATALOG_RECIPES } from "@/lib/backend/seed";
 import type { Recipe, UserProfile } from "@/lib/domain/types";
-
-function makeBackendContextForUser(
-  store: ReturnType<typeof createInMemoryStore>,
-  user?: UserProfile,
-): RouteBackendContext {
-  const backend = createInMemoryAppBackend({
-    store,
-    session: user ? { user } : null,
-  });
-  return {
-    backend,
-    applyCookies(response: NextResponse) {
-      response.headers.set("Cache-Control", "private, no-store");
-      return response;
-    },
-  };
-}
 
 function makeContextForUser(
   store: ReturnType<typeof createInMemoryStore>,

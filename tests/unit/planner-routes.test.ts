@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { createPlannerHandlers } from "@/app/api/planner/route";
 import { createPlannerItemHandlers } from "@/app/api/planner/[id]/route";
 import { createCookBookApp, type CookBookRouteContext } from "@/lib/app";
-import { createInMemoryStore } from "@/lib/backend/in-memory";
+import { createInMemoryStore } from "@/lib/backend/in-memory-persistence";
 import { createInMemoryPersistenceAdapter } from "@/lib/backend/in-memory-persistence";
 import { BASELINE_CATALOG_RECIPES } from "@/lib/backend/seed";
 import type { UserProfile } from "@/lib/domain/types";

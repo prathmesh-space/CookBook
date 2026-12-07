@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { describe, expect, it, vi } from "vitest";
 import { createCookbookImportHandlers } from "@/app/api/cookbook/import/route";
 import { createCookBookApp, type CookBookRouteContext } from "@/lib/app";
-import { createInMemoryStore } from "@/lib/backend/in-memory";
+import { createInMemoryStore } from "@/lib/backend/in-memory-persistence";
 import { createInMemoryPersistenceAdapter } from "@/lib/backend/in-memory-persistence";
 import type { UserProfile } from "@/lib/domain/types";
 import type { CulinaryNutritionService } from "@/lib/nutrition/usda";

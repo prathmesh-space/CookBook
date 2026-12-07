@@ -1,12 +1,7 @@
 import { randomBytes, randomUUID, scryptSync, timingSafeEqual } from "node:crypto";
 import { normalizeEmail } from "@/lib/auth/validation";
 import type {
-  InMemoryBackendSeed,
-  InMemoryOAuthUserSeed,
-  InMemoryStore,
-} from "@/lib/backend/in-memory";
-import { createInMemoryStore } from "@/lib/backend/in-memory";
-import type {
+  BackendHealthStatus,
   CreatePlannedMealRecord,
   CreateRecipeRecordInput,
   PersistencePort,
@@ -14,7 +9,7 @@ import type {
   StoreRecipeImageInput,
   UpdateRecipeRecordInput,
 } from "@/lib/backend/persistence-port";
-import type { BackendHealthStatus } from "@/lib/backend/port";
+import type { UsdaFoodProfile } from "@/lib/nutrition/providers";
 import type {
   BackendResult,
   CatalogPageResult,
@@ -54,6 +49,90 @@ import {
   DEFAULT_FEED_PAGE_SIZE,
   MAX_FEED_PAGE_SIZE,
 } from "@/lib/recipes/social";
+
+interface StoredAccount {
+  profile: UserProfile;
+  passwordHash: string | null;
+}
+
+export interface InMemoryOAuthUserSeed {
+  id: string;
+  email: string;
+  displayName: string;
+  avatarUrl?: string | null;
+}
+
+export interface InMemoryOAuthConfig {
+  googleAuthUrl: string;
+  codes: Record<string, InMemoryOAuthUserSeed>;
+}
+
+export interface StoredRecipeImage {
+  ownerId: string;
+  contentType: string;
+  bytes: Uint8Array;
+}
+
+export interface InMemoryStore {
+  accountsById: Map<string, StoredAccount>;
+  userIdByEmail: Map<string, string>;
+  userIdByUsername: Map<string, string>;
+  sessions: Map<string, string>;
+  recipes: Recipe[];
+  plannedMeals: PlannedMeal[];
+  groceryItems: GroceryItem[];
+  recipeNotes: Map<string, RecipeNote>;
+  cookLogs: CookLog[];
+  recipeLikes: Array<{ userId: string; recipeId: string; createdAt: string }>;
+  recipeComments: RecipeComment[];
+  nutritionGoals: Map<string, NutritionGoal>;
+  recipeImages: Map<string, StoredRecipeImage>;
+  usdaFoodCache: Map<number, UsdaFoodProfile>;
+  oauthCodes: Map<string, InMemoryOAuthUserSeed>;
+  googleAuthUrl: string | null;
+}
+
+export interface InMemoryBackendSeed {
+  session?: UserSession | null;
+  recipes?: Recipe[];
+  store?: InMemoryStore;
+  getSessionToken?: () => string | null;
+  setSessionToken?: (token: string | null) => void;
+  oauthConfig?: InMemoryOAuthConfig;
+}
+
+export function createInMemoryStore(
+  initial: {
+    recipes?: Recipe[];
+    oauthConfig?: InMemoryOAuthConfig;
+  } = {},
+): InMemoryStore {
+  const oauthCodes = new Map<string, InMemoryOAuthUserSeed>();
+  if (initial.oauthConfig?.codes) {
+    for (const [code, user] of Object.entries(initial.oauthConfig.codes)) {
+      oauthCodes.set(code, structuredClone(user));
+    }
+  }
+
+  return {
+    accountsById: new Map(),
+    userIdByEmail: new Map(),
+    userIdByUsername: new Map(),
+    sessions: new Map(),
+    recipes: structuredClone(initial.recipes ?? []),
+    plannedMeals: [],
+    groceryItems: [],
+    recipeNotes: new Map(),
+    cookLogs: [],
+    recipeLikes: [],
+    recipeComments: [],
+    nutritionGoals: new Map(),
+    recipeImages: new Map(),
+    usdaFoodCache: new Map(),
+    oauthCodes,
+    googleAuthUrl: initial.oauthConfig?.googleAuthUrl ?? null,
+  };
+}
 
 function hashPassword(password: string): string {
   const salt = randomBytes(16).toString("hex");

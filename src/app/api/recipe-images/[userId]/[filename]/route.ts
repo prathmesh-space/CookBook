@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getInMemoryRecipeImage } from "@/lib/backend";
-import type { StoredRecipeImage } from "@/lib/backend/in-memory";
+import type { StoredRecipeImage } from "@/lib/backend/in-memory-persistence";
 
 function isSafeSegment(segment: string): boolean {
   return Boolean(

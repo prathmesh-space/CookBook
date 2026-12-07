@@ -1,5 +1,6 @@
 import type { AuthError, SupabaseClient, User } from "@supabase/supabase-js";
 import type {
+  BackendHealthStatus,
   CreatePlannedMealRecord,
   CreateRecipeRecordInput,
   PersistencePort,
@@ -7,7 +8,6 @@ import type {
   StoreRecipeImageInput,
   UpdateRecipeRecordInput,
 } from "@/lib/backend/persistence-port";
-import type { BackendHealthStatus } from "@/lib/backend/port";
 import type {
   BackendErrorCode,
   BackendResult,
@@ -1284,6 +1284,19 @@ export class SupabasePersistenceAdapter implements PersistencePort {
       .single<RecipeRow>();
 
     if (error || !data) {
+      if (
+        error?.code === "23505" &&
+        input.source === "saved_copy" &&
+        input.data.sourceRecipeId
+      ) {
+        const existing = await this.findSavedCopyBySource(
+          userId,
+          input.data.sourceRecipeId,
+        );
+        if (existing.ok && existing.data) {
+          return { ok: true, data: existing.data };
+        }
+      }
       return logAndFail("createRecipe", error, "Unable to save recipe.");
     }
     return { ok: true, data: mapRecipeRow(data) };

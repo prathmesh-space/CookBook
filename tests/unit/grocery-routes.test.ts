@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { createGroceryListHandlers } from "@/app/api/grocery-list/route";
 import { createGroceryListItemHandlers } from "@/app/api/grocery-list/[id]/route";
 import { createCookBookApp, type CookBookRouteContext } from "@/lib/app";
-import { createInMemoryStore } from "@/lib/backend/in-memory";
+import { createInMemoryStore } from "@/lib/backend/in-memory-persistence";
 import { createInMemoryPersistenceAdapter } from "@/lib/backend/in-memory-persistence";
 import { BASELINE_CATALOG_RECIPES } from "@/lib/backend/seed";
 import type { GroceryItem, UserProfile } from "@/lib/domain/types";

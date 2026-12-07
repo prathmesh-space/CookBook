@@ -46,22 +46,6 @@ vi.mock("@/lib/app", () => ({
   }),
 }));
 
-vi.mock("@/lib/backend", () => ({
-  getAppBackend: () => ({
-    getSession: getSessionMock,
-    queryCatalogRecipes: queryCatalogMock,
-    queryCookbookRecipes: queryCookbookMock,
-    getCookbookRecipeById: getCookbookRecipeByIdMock,
-    getRecipeNote: vi.fn().mockResolvedValue({ ok: true, data: null }),
-    listCookLogs: vi.fn().mockResolvedValue({ ok: true, data: [] }),
-    getRecipeLikes: vi.fn().mockResolvedValue({
-      ok: true,
-      data: { recipeId: "r-1", likeCount: 0, likedByMe: false, likedBy: [] },
-    }),
-    listRecipeComments: vi.fn().mockResolvedValue({ ok: true, data: [] }),
-  }),
-}));
-
 import CookbookPage from "@/app/cookbook/page";
 import CookbookRecipeDetailPage from "@/app/cookbook/[id]/page";
 import NewCookbookRecipePage from "@/app/cookbook/new/page";

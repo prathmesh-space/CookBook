@@ -14,13 +14,12 @@ import {
   sanitizeBackendError,
 } from "@/lib/auth/http";
 import { createCookBookApp } from "@/lib/app";
-import { createInMemoryPersistenceAdapter } from "@/lib/backend/in-memory-persistence";
 import {
-  createInMemoryAppBackend,
+  createInMemoryPersistenceAdapter,
   createInMemoryStore,
-} from "@/lib/backend/in-memory";
+} from "@/lib/backend/in-memory-persistence";
 import { BASELINE_CATALOG_RECIPES } from "@/lib/backend/seed";
-import { createSupabaseAppBackend } from "@/lib/backend/supabase";
+import { createSupabasePersistenceAdapter } from "@/lib/backend/supabase-persistence";
 import { createGeminiRecipeGenerator } from "@/lib/nutrition/providers";
 import { buildAiChefPrompt } from "@/lib/recipes/ai-chef";
 import { MAX_RECIPE_IMAGE_BYTES } from "@/lib/recipes/authoring";
@@ -377,6 +376,31 @@ describe("Security hardening controls", () => {
         return { data: { addedCount: 1, updatedCount: 0 }, error: null };
       },
       from(table: string) {
+        if (table === "profiles") {
+          const profileRow = {
+            id: "user-ada",
+            display_name: "Chef Ada",
+            username: "chef_ada",
+            bio: null,
+            social_links: {},
+            avatar_url: null,
+            dietary_preferences: [],
+          };
+          const query = {
+            select: () => query,
+            eq: () => query,
+            maybeSingle: async () => ({ data: profileRow, error: null }),
+          };
+          return query;
+        }
+        if (table === "profile_top_recipes") {
+          const query = {
+            select: () => query,
+            eq: () => query,
+            order: async () => ({ data: [], error: null }),
+          };
+          return query;
+        }
         if (table === "recipes") {
           const filters: Record<string, unknown> = {};
           const query = {
@@ -440,14 +464,15 @@ describe("Security hardening controls", () => {
       },
     } as unknown as SupabaseClient;
 
-    const backend = createSupabaseAppBackend(fakeClient);
-    const saved = await backend.saveRecipeToCookbook(sourceCatalogRow.id);
+    const app = createCookBookApp(createSupabasePersistenceAdapter(fakeClient));
+    const saved = await app.saveRecipeToCookbook(sourceCatalogRow.id);
     expect(saved.ok).toBe(true);
     if (saved.ok) {
       expect(saved.data.id).toBe("saved-copy-1");
     }
 
-    const groceryRes = await backend.addManualGroceryItem({
+    const groceryRes = await app.addToGroceryList({
+      mode: "manual",
       name: "Rolled Oats",
       amount: 2,
       unit: "cup",
@@ -476,7 +501,7 @@ describe("Security hardening controls", () => {
     expect(migrationSql).not.toMatch(/to anon/i);
 
     const store = createInMemoryStore({ recipes: BASELINE_CATALOG_RECIPES });
-    const ada = createInMemoryAppBackend({ store });
+    const ada = createCookBookApp(createInMemoryPersistenceAdapter({ store }));
 
     await ada.signUpWithEmail({
       email: "ada-sec-notes@example.com",
@@ -485,7 +510,7 @@ describe("Security hardening controls", () => {
       username: "ada-sec-notes",
     });
 
-    const created = await ada.createCustomRecipe({
+    const created = await ada.createRecipe("custom", {
       title: "Ada Public Tart",
       summary: "Tart with secret crust note.",
       servings: 4,
@@ -504,10 +529,6 @@ describe("Security hardening controls", () => {
     });
     await ada.setRecipePublished(created.data.id, true);
 
-    const { createCookBookApp } = await import("@/lib/app");
-    const { createInMemoryPersistenceAdapter } = await import(
-      "@/lib/backend/in-memory-persistence"
-    );
     const anonApp = createCookBookApp(
       createInMemoryPersistenceAdapter({ store }),
     );

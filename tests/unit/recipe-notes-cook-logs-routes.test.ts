@@ -5,7 +5,7 @@ import { createRecipeCookLogItemHandlers } from "@/app/api/recipes/[id]/cook-log
 import { createRecipeCookLogsHandlers } from "@/app/api/recipes/[id]/cook-logs/route";
 import { createRecipeNotesHandlers } from "@/app/api/recipes/[id]/notes/route";
 import { createCookBookApp, type CookBookApp, type CookBookRouteContext } from "@/lib/app";
-import { createInMemoryStore } from "@/lib/backend/in-memory";
+import { createInMemoryStore } from "@/lib/backend/in-memory-persistence";
 import { createInMemoryPersistenceAdapter } from "@/lib/backend/in-memory-persistence";
 import { BASELINE_CATALOG_RECIPES } from "@/lib/backend/seed";
 

@@ -7,7 +7,7 @@ import { createSignupPostHandler } from "@/app/api/auth/signup/route";
 import { createProfileHandlers } from "@/app/api/profile/route";
 import { createAuthCallbackGetHandler } from "@/app/auth/callback/route";
 import { createCookBookApp, type CookBookRouteContext } from "@/lib/app";
-import { createInMemoryStore } from "@/lib/backend/in-memory";
+import { createInMemoryStore } from "@/lib/backend/in-memory-persistence";
 import { createInMemoryPersistenceAdapter } from "@/lib/backend/in-memory-persistence";
 import { evaluateProxyRequest } from "@/lib/auth/proxy";
 

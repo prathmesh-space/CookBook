@@ -7,7 +7,7 @@ import { createProfileAvatarHandlers } from "@/app/api/profile/avatar/route";
 import { createProfileTopRecipesHandlers } from "@/app/api/profile/top-recipes/route";
 import { createPublicProfileGetHandler } from "@/app/api/u/[username]/route";
 import { createCookBookApp, type CookBookRouteContext } from "@/lib/app";
-import { createInMemoryStore } from "@/lib/backend/in-memory";
+import { createInMemoryStore } from "@/lib/backend/in-memory-persistence";
 import { createInMemoryPersistenceAdapter } from "@/lib/backend/in-memory-persistence";
 import { BASELINE_CATALOG_RECIPES } from "@/lib/backend/seed";
 import type { Recipe } from "@/lib/domain/types";

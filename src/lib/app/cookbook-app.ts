@@ -6,10 +6,10 @@ import {
   usernameSchema,
 } from "@/lib/auth/validation";
 import type {
+  BackendHealthStatus,
   PersistencePort,
   ProfileUpdatePatch,
 } from "@/lib/backend/persistence-port";
-import type { BackendHealthStatus } from "@/lib/backend/port";
 import type {
   BackendResult,
   CatalogPageResult,

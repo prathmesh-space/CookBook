@@ -6,7 +6,7 @@ import {
   getCookBookApp,
 } from "@/lib/app";
 import { SESSION_COOKIE_NAME } from "@/lib/backend";
-import { createInMemoryStore } from "@/lib/backend/in-memory";
+import { createInMemoryStore } from "@/lib/backend/in-memory-persistence";
 import { createInMemoryPersistenceAdapter } from "@/lib/backend/in-memory-persistence";
 import type { Recipe } from "@/lib/domain/types";
 

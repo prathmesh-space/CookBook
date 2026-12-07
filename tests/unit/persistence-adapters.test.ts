@@ -1,7 +1,9 @@
 import type { SupabaseClient, User } from "@supabase/supabase-js";
 import { describe, expect, it, vi } from "vitest";
-import { createInMemoryStore } from "@/lib/backend/in-memory";
-import { createInMemoryPersistenceAdapter } from "@/lib/backend/in-memory-persistence";
+import {
+  createInMemoryPersistenceAdapter,
+  createInMemoryStore,
+} from "@/lib/backend/in-memory-persistence";
 import { createSupabasePersistenceAdapter } from "@/lib/backend/supabase-persistence";
 
 function makeSupabaseUser(overrides: Partial<User> = {}): User {
@@ -1237,6 +1239,160 @@ describe("PersistencePort adapters — Slice 5: Notes, Cook Logs, Feed, Likes & 
     }
 
     consoleErrorSpy.mockRestore();
+  });
+});
+
+describe("PersistencePort adapters — Supabase query, coercion & error-mapping edge cases", () => {
+  it("reports ready vs degraded health status in SupabasePersistenceAdapter", async () => {
+    const healthyClient = {
+      from: vi.fn((table: string) => {
+        if (table === "recipes") {
+          return {
+            select: () => ({
+              eq: vi.fn().mockResolvedValue({ count: 7, error: null }),
+            }),
+          };
+        }
+        return {};
+      }),
+    } as unknown as SupabaseClient;
+
+    expect(await createSupabasePersistenceAdapter(healthyClient).checkHealth()).toEqual({
+      status: "ready",
+      adapter: "supabase",
+      catalogCount: 7,
+    });
+
+    const brokenClient = {
+      from: vi.fn(() => ({
+        select: () => ({
+          eq: vi.fn().mockResolvedValue({
+            count: null,
+            error: { message: "connection refused" },
+          }),
+        }),
+      })),
+    } as unknown as SupabaseClient;
+
+    expect(await createSupabasePersistenceAdapter(brokenClient).checkHealth()).toEqual({
+      status: "degraded",
+      adapter: "supabase",
+      catalogCount: 0,
+    });
+  });
+
+  it("propagates database errors on getProfile, queryCatalogWithFacets, and getRecipeById without fallback", async () => {
+    const consoleErrorSpy = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => {});
+
+    const errResult = {
+      data: null,
+      count: null,
+      error: { message: "relation public.recipes does not exist" },
+    };
+    const errClient = {
+      auth: {
+        getUser: vi.fn().mockResolvedValue({ data: { user: null }, error: null }),
+      },
+      rpc: vi.fn().mockResolvedValue({ data: null, error: { message: "rpc err" } }),
+      from: vi.fn((table: string) => {
+        if (table === "profiles") {
+          return {
+            select: () => ({
+              eq: () => ({
+                maybeSingle: vi.fn().mockResolvedValue({
+                  data: null,
+                  error: { message: "permission denied for table profiles" },
+                }),
+              }),
+            }),
+          };
+        }
+        if (table === "recipes") {
+          const query = {
+            select: () => query,
+            eq: () => query,
+            or: () => query,
+            overlaps: () => query,
+            lte: () => query,
+            order: () => query,
+            range: vi.fn().mockResolvedValue(errResult),
+            maybeSingle: vi.fn().mockResolvedValue(errResult),
+            then: (resolve: (val: typeof errResult) => unknown) =>
+              Promise.resolve(errResult).then(resolve),
+          };
+          return query;
+        }
+        return {};
+      }),
+    } as unknown as SupabaseClient;
+
+    const adapter = createSupabasePersistenceAdapter(errClient);
+
+    const profileRes = await adapter.getProfile("11111111-1111-4111-8111-111111111111");
+    expect(profileRes).toMatchObject({
+      ok: false,
+      error: { code: "backend_error" },
+    });
+
+    const catalogRes = await adapter.queryCatalogWithFacets({ query: "pasta" });
+    expect(catalogRes).toMatchObject({
+      ok: false,
+      error: { code: "backend_error" },
+    });
+
+    const recipeRes = await adapter.getRecipeById("10000000-0000-4000-8000-000000000010");
+    expect(recipeRes).toMatchObject({
+      ok: false,
+      error: { code: "backend_error" },
+    });
+
+    consoleErrorSpy.mockRestore();
+  });
+
+  it("coerces Postgres numeric strings in getNutritionGoal", async () => {
+    const userId = "11111111-1111-4111-8111-111111111111";
+    const client = {
+      from: vi.fn((table: string) => {
+        if (table === "nutrition_goals") {
+          return {
+            select: () => ({
+              eq: () => ({
+                maybeSingle: vi.fn().mockResolvedValue({
+                  data: {
+                    user_id: userId,
+                    calories: "1950.50",
+                    protein_g: "135",
+                    carbs_g: "200.25",
+                    fat_g: "0.00",
+                    sugar_g: "0",
+                    updated_at: "2026-01-01T00:00:00.000Z",
+                  },
+                  error: null,
+                }),
+              }),
+            }),
+          };
+        }
+        return {};
+      }),
+    } as unknown as SupabaseClient;
+
+    const adapter = createSupabasePersistenceAdapter(client);
+    const res = await adapter.getNutritionGoal(userId);
+    expect(res).toEqual({
+      ok: true,
+      data: {
+        userId,
+        calories: 1950.5,
+        proteinG: 135,
+        carbsG: 200.25,
+        fatG: 0,
+        sugarG: 0,
+        updatedAt: "2026-01-01T00:00:00.000Z",
+      },
+    });
   });
 });
 

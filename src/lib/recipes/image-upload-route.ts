@@ -4,12 +4,11 @@ import {
   type CookBookRouteContext,
 } from "@/lib/app";
 import { jsonBackendError } from "@/lib/auth/http";
-import type { RouteBackendContext } from "@/lib/backend";
 import { MAX_RECIPE_IMAGE_BYTES } from "@/lib/recipes/authoring";
 
 const MULTIPART_OVERHEAD_BYTES = 64 * 1024;
 
-export type ImageUploadContext = CookBookRouteContext | RouteBackendContext;
+export type ImageUploadContext = CookBookRouteContext;
 
 export interface ImageUploadRouteOptions {
   resolveContext?: (request: Request) => Promise<ImageUploadContext>;
@@ -42,10 +41,7 @@ export function createImageUploadPostHandler({
 
   return async function POST(request: Request) {
     const context = await resolveContext(request);
-    const session =
-      "app" in context
-        ? await context.app.getSession()
-        : await context.backend.getSession();
+    const session = await context.app.getSession();
     if (!session) {
       return context.applyCookies(
         jsonBackendError({
@@ -110,10 +106,7 @@ export function createImageUploadPostHandler({
       contentType: entry.type || "",
       bytes,
     };
-    const result =
-      "app" in context
-        ? await context.app.uploadRecipeImage(uploadInput)
-        : await context.backend.uploadRecipeImage(uploadInput);
+    const result = await context.app.uploadRecipeImage(uploadInput);
 
     if (!result.ok) {
       return context.applyCookies(jsonBackendError(result.error));

@@ -1,4 +1,3 @@
-import type { BackendHealthStatus } from "@/lib/backend/port";
 import type {
   BackendResult,
   CatalogPageResult,
@@ -32,6 +31,12 @@ import type {
 } from "@/lib/domain/types";
 import type { AggregatedIngredientDraft } from "@/lib/grocery/aggregator";
 import type { ValidatedRecipeAuthorInput } from "@/lib/recipes/authoring";
+
+export interface BackendHealthStatus {
+  status: "ready" | "degraded";
+  adapter: "in-memory" | "supabase";
+  catalogCount: number;
+}
 
 export interface ProfileUpdatePatch {
   displayName?: string;

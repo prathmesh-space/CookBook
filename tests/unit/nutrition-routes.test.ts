@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { createNutritionComputeHandlers } from "@/app/api/nutrition/compute/route";
 import { createNutritionSearchHandlers } from "@/app/api/nutrition/search/route";
 import { createCookBookApp, type CookBookRouteContext } from "@/lib/app";
-import { createInMemoryStore } from "@/lib/backend/in-memory";
+import { createInMemoryStore } from "@/lib/backend/in-memory-persistence";
 import { createInMemoryPersistenceAdapter } from "@/lib/backend/in-memory-persistence";
 import type { UserProfile } from "@/lib/domain/types";
 import { createInMemoryUsdaFoodCache } from "@/lib/nutrition/cache";

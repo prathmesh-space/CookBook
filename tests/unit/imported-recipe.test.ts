@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { createCookbookHandlers } from "@/app/api/cookbook/route";
 import { createCookbookItemHandlers } from "@/app/api/cookbook/[id]/route";
 import { createCookBookApp, type CookBookRouteContext } from "@/lib/app";
-import { createInMemoryStore } from "@/lib/backend/in-memory";
+import { createInMemoryStore } from "@/lib/backend/in-memory-persistence";
 import { createInMemoryPersistenceAdapter } from "@/lib/backend/in-memory-persistence";
 import type { UserProfile } from "@/lib/domain/types";
 import { canPublishRecipeSource, getRecipeSourceLabel } from "@/lib/recipes/cookbook";

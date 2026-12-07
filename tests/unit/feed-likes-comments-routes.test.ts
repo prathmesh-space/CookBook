@@ -9,7 +9,7 @@ import {
   type CookBookApp,
   type CookBookRouteContext,
 } from "@/lib/app";
-import { createInMemoryStore } from "@/lib/backend/in-memory";
+import { createInMemoryStore } from "@/lib/backend/in-memory-persistence";
 import { createInMemoryPersistenceAdapter } from "@/lib/backend/in-memory-persistence";
 
 function createTestApp(store: ReturnType<typeof createInMemoryStore>): CookBookApp {
