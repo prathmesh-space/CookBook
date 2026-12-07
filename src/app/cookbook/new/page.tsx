@@ -3,9 +3,9 @@ import { notFound } from "next/navigation";
 import { RecipeAuthorForm } from "@/components/cookbook/RecipeAuthorForm";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { getCookBookApp } from "@/lib/app";
 import { sanitizeBackendError } from "@/lib/auth/http";
 import { requireServerSession } from "@/lib/auth/session";
-import { getAppBackend } from "@/lib/backend";
 import { readSingleSearchParam } from "@/lib/recipes/catalog";
 
 export const dynamic = "force-dynamic";
@@ -28,7 +28,8 @@ export default async function NewCookbookRecipePage({
   await requireServerSession(
     `/cookbook/new?variationOf=${encodeURIComponent(variationOf)}`,
   );
-  const draftResult = await getAppBackend().getVariationDraft(variationOf);
+  const app = await getCookBookApp();
+  const draftResult = await app.getVariationDraft(variationOf);
 
   if (!draftResult.ok) {
     if (draftResult.error.code === "not_found") {

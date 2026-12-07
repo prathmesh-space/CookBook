@@ -1,9 +1,12 @@
-import { createRouteAppBackend, type RouteBackendContext } from "@/lib/backend";
+import {
+  createCookBookRouteContext,
+  type CookBookRouteContext,
+} from "@/lib/app";
 import { createImageUploadPostHandler } from "@/lib/recipes/image-upload-route";
 
 export function createCookbookImageHandlers(
-  resolveContext: (request: Request) => Promise<RouteBackendContext> =
-    createRouteAppBackend,
+  resolveContext: (request: Request) => Promise<CookBookRouteContext> =
+    createCookBookRouteContext,
 ) {
   const POST = createImageUploadPostHandler({
     resolveContext,

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createHealthGetHandler, GET } from "@/app/api/health/route";
-import type { AppBackend } from "@/lib/backend/port";
+import type { CookBookApp } from "@/lib/app";
 
 describe("GET /api/health", () => {
   afterEach(() => {
@@ -32,7 +32,7 @@ describe("GET /api/health", () => {
     vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", fakeUrl);
     vi.stubEnv("NEXT_PUBLIC_SUPABASE_ANON_KEY", fakeKey);
 
-    const readyBackend: Pick<AppBackend, "checkHealth"> = {
+    const readyApp: Pick<CookBookApp, "checkHealth"> = {
       async checkHealth() {
         return {
           status: "ready",
@@ -42,7 +42,7 @@ describe("GET /api/health", () => {
       },
     };
 
-    const handler = createHealthGetHandler(() => readyBackend);
+    const handler = createHealthGetHandler(async () => readyApp);
     const response = await handler();
     const raw = await response.text();
     const body = JSON.parse(raw);
@@ -69,14 +69,14 @@ describe("GET /api/health", () => {
     expect(body.supabase).toEqual({ configured: false });
   });
 
-  it("returns 503 degraded status when the AppBackend health check fails", async () => {
-    const failingBackend: Pick<AppBackend, "checkHealth"> = {
+  it("returns 503 degraded status when the CookBookApp health check fails", async () => {
+    const failingApp: Pick<CookBookApp, "checkHealth"> = {
       async checkHealth() {
         throw new Error("Database unreachable");
       },
     };
 
-    const handler = createHealthGetHandler(() => failingBackend);
+    const handler = createHealthGetHandler(async () => failingApp);
     const response = await handler();
     const body = await response.json();
 

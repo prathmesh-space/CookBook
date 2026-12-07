@@ -3,9 +3,9 @@ import { notFound } from "next/navigation";
 import { RecipeDetailView } from "@/components/recipes/RecipeDetailView";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { getCookBookApp } from "@/lib/app";
 import { sanitizeBackendError } from "@/lib/auth/http";
 import { requireServerSession } from "@/lib/auth/session";
-import { getAppBackend } from "@/lib/backend";
 import { readSingleSearchParam } from "@/lib/recipes/catalog";
 
 export const dynamic = "force-dynamic";
@@ -26,13 +26,13 @@ export default async function CookbookRecipeDetailPage({
 }: CookbookRecipeDetailPageProps) {
   const { id } = await params;
   const session = await requireServerSession(`/cookbook/${id}`);
-  const backend = getAppBackend();
+  const app = await getCookBookApp();
   const [result, resolvedSearchParams, noteResult, logsResult] =
     await Promise.all([
-      backend.getCookbookRecipeById(id),
+      app.getCookbookRecipeById(id),
       searchParams ? searchParams : Promise.resolve({}),
-      backend.getRecipeNote(id),
-      backend.listCookLogs(id),
+      app.getRecipeNote(id),
+      app.listCookLogs(id),
     ]);
   const noticeKey = readSingleSearchParam(resolvedSearchParams, "notice");
   const initialNotice =
@@ -72,8 +72,8 @@ export default async function CookbookRecipeDetailPage({
 
   const [likesResult, commentsResult] = result.data.isPublic
     ? await Promise.all([
-        backend.getRecipeLikes(id),
-        backend.listRecipeComments(id),
+        app.getRecipeLikes(id),
+        app.listRecipeComments(id),
       ])
     : [null, null];
 

@@ -1,10 +1,12 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import {
+  createCookBookRouteContext,
+  type CookBookRouteContext,
+} from "@/lib/app";
 import { jsonBackendError, readJsonBody } from "@/lib/auth/http";
 import { parseWithValidation } from "@/lib/auth/validation";
-import { createRouteAppBackend, type RouteBackendContext } from "@/lib/backend";
 import type { BackendResult, Recipe } from "@/lib/domain/types";
-import { parseRecipeAuthorInput } from "@/lib/recipes/authoring";
 
 const favoritePatchSchema = z.object({
   isFavorite: z.boolean(),
@@ -15,7 +17,7 @@ const publishPatchSchema = z.object({
 });
 
 async function handleSingleFlagPatch<T extends Record<string, boolean>>(
-  context: RouteBackendContext,
+  context: CookBookRouteContext,
   data: Record<string, unknown>,
   schema: z.ZodType<T>,
   validationMessage: string,
@@ -23,12 +25,12 @@ async function handleSingleFlagPatch<T extends Record<string, boolean>>(
 ) {
   const parsed = parseWithValidation(schema, data, validationMessage);
   if (!parsed.ok) {
-    return jsonBackendError(parsed.error, context);
+    return context.applyCookies(jsonBackendError(parsed.error));
   }
 
   const result = await applyUpdate(parsed.data);
   if (!result.ok) {
-    return jsonBackendError(result.error, context);
+    return context.applyCookies(jsonBackendError(result.error));
   }
 
   return context.applyCookies(
@@ -37,8 +39,8 @@ async function handleSingleFlagPatch<T extends Record<string, boolean>>(
 }
 
 export function createCookbookItemHandlers(
-  resolveContext: (request: Request) => Promise<RouteBackendContext> =
-    createRouteAppBackend,
+  resolveContext: (request: Request) => Promise<CookBookRouteContext> =
+    createCookBookRouteContext,
 ) {
   async function GET(
     request: Request,
@@ -46,10 +48,10 @@ export function createCookbookItemHandlers(
   ) {
     const context = await resolveContext(request);
     const { id } = await routeContext.params;
-    const result = await context.backend.getCookbookRecipeById(id);
+    const result = await context.app.getCookbookRecipeById(id);
 
     if (!result.ok) {
-      return jsonBackendError(result.error, context);
+      return context.applyCookies(jsonBackendError(result.error));
     }
 
     const response = NextResponse.json(
@@ -64,24 +66,15 @@ export function createCookbookItemHandlers(
     routeContext: { params: Promise<{ id: string }> },
   ) {
     const context = await resolveContext(request);
-    const session = await context.backend.getSession();
-    if (!session) {
-      return jsonBackendError(
-        {
-          code: "unauthorized",
-          message: "Sign in to update Cookbook recipes.",
-        },
-        context,
-      );
-    }
-
     const { id } = await routeContext.params;
 
     const body = await readJsonBody(request);
     if (!body.ok) {
-      return jsonBackendError(
-        { code: "validation_error", message: "Invalid update payload." },
-        context,
+      return context.applyCookies(
+        jsonBackendError({
+          code: "validation_error",
+          message: "Invalid update payload.",
+        }),
       );
     }
 
@@ -92,7 +85,7 @@ export function createCookbookItemHandlers(
         body.data,
         favoritePatchSchema,
         "Please provide a valid favorite flag.",
-        (parsed) => context.backend.setRecipeFavorite(id, parsed.isFavorite),
+        (parsed) => context.app.setRecipeFavorite(id, parsed.isFavorite),
       );
     }
 
@@ -102,21 +95,13 @@ export function createCookbookItemHandlers(
         body.data,
         publishPatchSchema,
         "Please provide a valid publish flag.",
-        (parsed) => context.backend.setRecipePublished(id, parsed.isPublic),
+        (parsed) => context.app.setRecipePublished(id, parsed.isPublic),
       );
     }
 
-    const parsedRecipe = parseRecipeAuthorInput(body.data);
-    if (!parsedRecipe.ok) {
-      return jsonBackendError(parsedRecipe.error, context);
-    }
-
-    const result = await context.backend.updateCookbookRecipe(
-      id,
-      parsedRecipe.data,
-    );
+    const result = await context.app.updateCookbookRecipe(id, body.data);
     if (!result.ok) {
-      return jsonBackendError(result.error, context);
+      return context.applyCookies(jsonBackendError(result.error));
     }
 
     return context.applyCookies(
@@ -130,10 +115,10 @@ export function createCookbookItemHandlers(
   ) {
     const context = await resolveContext(request);
     const { id } = await routeContext.params;
-    const result = await context.backend.deleteCookbookRecipe(id);
+    const result = await context.app.deleteCookbookRecipe(id);
 
     if (!result.ok) {
-      return jsonBackendError(result.error, context);
+      return context.applyCookies(jsonBackendError(result.error));
     }
 
     const response = NextResponse.json({ deletedId: id }, { status: 200 });

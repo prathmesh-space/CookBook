@@ -1,4 +1,4 @@
-import type { AppBackend } from "@/lib/backend/port";
+import type { CookBookApp } from "@/lib/app";
 import type {
   BackendError,
   CookbookCounts,
@@ -64,9 +64,9 @@ export function getRecipeSourceLabel(recipe: Recipe): string {
 }
 
 export async function loadSavedCatalogMap(
-  backend: Pick<AppBackend, "queryCookbookRecipes">,
+  app: Pick<CookBookApp, "queryCookbookRecipes">,
 ): Promise<Record<string, string>> {
-  const savedResult = await backend.queryCookbookRecipes({
+  const savedResult = await app.queryCookbookRecipes({
     source: "saved_copy",
   });
   const savedMap: Record<string, string> = {};

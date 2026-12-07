@@ -1,11 +1,14 @@
 import { NextResponse } from "next/server";
+import {
+  createCookBookRouteContext,
+  type CookBookRouteContext,
+} from "@/lib/app";
 import { jsonBackendError, readValidatedJsonBody } from "@/lib/auth/http";
-import { createRouteAppBackend, type RouteBackendContext } from "@/lib/backend";
 import { toggleGroceryItemSchema } from "@/lib/grocery/aggregator";
 
 export function createGroceryListItemHandlers(
-  resolveContext: (request: Request) => Promise<RouteBackendContext> =
-    createRouteAppBackend,
+  resolveContext: (request: Request) => Promise<CookBookRouteContext> =
+    createCookBookRouteContext,
 ) {
   async function PATCH(
     request: Request,
@@ -19,16 +22,15 @@ export function createGroceryListItemHandlers(
       toggleGroceryItemSchema,
       "Invalid Grocery List update payload.",
       "Provide a valid checked status.",
-      context,
     );
-    if (!body.ok) return body.response;
+    if (!body.ok) return context.applyCookies(body.response);
 
-    const result = await context.backend.setGroceryItemChecked(
+    const result = await context.app.setGroceryItemChecked(
       id,
       body.data.checked,
     );
     if (!result.ok) {
-      return jsonBackendError(result.error, context);
+      return context.applyCookies(jsonBackendError(result.error));
     }
 
     return context.applyCookies(
@@ -43,9 +45,9 @@ export function createGroceryListItemHandlers(
     const context = await resolveContext(request);
     const { id } = await routeContext.params;
 
-    const result = await context.backend.deleteGroceryItem(id);
+    const result = await context.app.deleteGroceryItem(id);
     if (!result.ok) {
-      return jsonBackendError(result.error, context);
+      return context.applyCookies(jsonBackendError(result.error));
     }
 
     return context.applyCookies(

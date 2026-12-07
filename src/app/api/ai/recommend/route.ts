@@ -1,7 +1,10 @@
 import { NextResponse } from "next/server";
+import {
+  createCookBookRouteContext,
+  type CookBookRouteContext,
+} from "@/lib/app";
 import { jsonBackendError, readJsonBody } from "@/lib/auth/http";
 import { parseWithValidation } from "@/lib/auth/validation";
-import { createRouteAppBackend, type RouteBackendContext } from "@/lib/backend";
 import {
   getCulinaryNutritionService,
   getCulinaryProviders,
@@ -18,38 +21,36 @@ import {
 } from "@/lib/recipes/ai-chef";
 
 export interface AiRecommendHandlerDeps {
-  resolveContext?: (request: Request) => Promise<RouteBackendContext>;
+  resolveContext?: (request: Request) => Promise<CookBookRouteContext>;
   resolveProviders?: () => CulinaryProviders;
   resolveNutritionService?: () => Promise<CulinaryNutritionService>;
 }
 
 export function createAiRecommendHandlers(deps: AiRecommendHandlerDeps = {}) {
-  const resolveContext = deps.resolveContext ?? createRouteAppBackend;
+  const resolveContext = deps.resolveContext ?? createCookBookRouteContext;
   const resolveProviders = deps.resolveProviders ?? getCulinaryProviders;
   const resolveNutritionService =
     deps.resolveNutritionService ?? getCulinaryNutritionService;
 
   async function POST(request: Request) {
     const context = await resolveContext(request);
-    const session = await context.backend.getSession();
+    const session = await context.app.getSession();
     if (!session) {
-      return jsonBackendError(
-        {
+      return context.applyCookies(
+        jsonBackendError({
           code: "unauthorized",
           message: "Sign in to use AI Chef.",
-        },
-        context,
+        }),
       );
     }
 
     const body = await readJsonBody(request);
     if (!body.ok) {
-      return jsonBackendError(
-        {
+      return context.applyCookies(
+        jsonBackendError({
           code: "validation_error",
           message: "Invalid AI Chef request payload.",
-        },
-        context,
+        }),
       );
     }
 
@@ -59,21 +60,20 @@ export function createAiRecommendHandlers(deps: AiRecommendHandlerDeps = {}) {
       "Please check your AI Chef filters and try again.",
     );
     if (!parsedRequest.ok) {
-      return jsonBackendError(parsedRequest.error, context);
+      return context.applyCookies(jsonBackendError(parsedRequest.error));
     }
 
     const providers = resolveProviders();
     if (!providers.generateAiRecipe) {
-      return jsonBackendError(
-        {
+      return context.applyCookies(
+        jsonBackendError({
           code: "backend_error",
           message: "AI Chef recipe generation is not configured.",
-        },
-        context,
+        }),
       );
     }
 
-    const cookbookResult = await context.backend.queryCookbookRecipes();
+    const cookbookResult = await context.app.queryCookbookRecipes();
     const cookbookInspirations = cookbookResult.ok
       ? extractCookbookInspirations(cookbookResult.data.items)
       : [];
@@ -89,18 +89,17 @@ export function createAiRecommendHandlers(deps: AiRecommendHandlerDeps = {}) {
       rawModelOutput = await providers.generateAiRecipe(prompt);
     } catch (error) {
       console.error("[ai-recommend]", error);
-      return jsonBackendError(
-        {
+      return context.applyCookies(
+        jsonBackendError({
           code: "backend_error",
           message: "Unable to generate a recipe right now.",
-        },
-        context,
+        }),
       );
     }
 
     const parsedModel = parseAiChefModelOutput(rawModelOutput);
     if (!parsedModel.ok) {
-      return jsonBackendError(parsedModel.error, context);
+      return context.applyCookies(jsonBackendError(parsedModel.error));
     }
 
     const generated = parsedModel.data;

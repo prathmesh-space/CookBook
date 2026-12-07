@@ -3,21 +3,21 @@ import { NextResponse } from "next/server";
 import { describe, expect, it } from "vitest";
 import { createCookbookHandlers } from "@/app/api/cookbook/route";
 import { createCookbookItemHandlers } from "@/app/api/cookbook/[id]/route";
-import type { RouteBackendContext } from "@/lib/backend";
-import {
-  createInMemoryAppBackend,
-  createInMemoryStore,
-} from "@/lib/backend/in-memory";
+import { createCookBookApp, type CookBookRouteContext } from "@/lib/app";
+import { createInMemoryStore } from "@/lib/backend/in-memory";
+import { createInMemoryPersistenceAdapter } from "@/lib/backend/in-memory-persistence";
 import type { UserProfile } from "@/lib/domain/types";
 import { canPublishRecipeSource, getRecipeSourceLabel } from "@/lib/recipes/cookbook";
 
 function makeContextForUser(
   store: ReturnType<typeof createInMemoryStore>,
   user: UserProfile,
-): RouteBackendContext {
-  const backend = createInMemoryAppBackend({ store, session: { user } });
+): CookBookRouteContext {
+  const app = createCookBookApp(
+    createInMemoryPersistenceAdapter({ store, session: { user } }),
+  );
   return {
-    backend,
+    app,
     applyCookies(response: NextResponse) {
       return response;
     },

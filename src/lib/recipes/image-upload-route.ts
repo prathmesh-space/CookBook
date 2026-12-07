@@ -1,12 +1,18 @@
 import { NextResponse } from "next/server";
+import {
+  createCookBookRouteContext,
+  type CookBookRouteContext,
+} from "@/lib/app";
 import { jsonBackendError } from "@/lib/auth/http";
-import { createRouteAppBackend, type RouteBackendContext } from "@/lib/backend";
+import type { RouteBackendContext } from "@/lib/backend";
 import { MAX_RECIPE_IMAGE_BYTES } from "@/lib/recipes/authoring";
 
 const MULTIPART_OVERHEAD_BYTES = 64 * 1024;
 
+export type ImageUploadContext = CookBookRouteContext | RouteBackendContext;
+
 export interface ImageUploadRouteOptions {
-  resolveContext?: (request: Request) => Promise<RouteBackendContext>;
+  resolveContext?: (request: Request) => Promise<ImageUploadContext>;
   unauthorizedMessage: string;
   oversizedMessage: string;
   missingFileMessage: string;
@@ -18,33 +24,34 @@ export interface ImageUploadRouteOptions {
  * Shared multipart image upload handler factory for recipe cover photos and profile avatars.
  */
 export function createImageUploadPostHandler({
-  resolveContext = createRouteAppBackend,
+  resolveContext = createCookBookRouteContext,
   unauthorizedMessage,
   oversizedMessage,
   missingFileMessage,
   defaultFileName,
   formatResponse,
 }: ImageUploadRouteOptions) {
-  function oversizedError(context: RouteBackendContext) {
-    return jsonBackendError(
-      {
+  function oversizedError(context: ImageUploadContext) {
+    return context.applyCookies(
+      jsonBackendError({
         code: "validation_error",
         message: oversizedMessage,
-      },
-      context,
+      }),
     );
   }
 
   return async function POST(request: Request) {
     const context = await resolveContext(request);
-    const session = await context.backend.getSession();
+    const session =
+      "app" in context
+        ? await context.app.getSession()
+        : await context.backend.getSession();
     if (!session) {
-      return jsonBackendError(
-        {
+      return context.applyCookies(
+        jsonBackendError({
           code: "unauthorized",
           message: unauthorizedMessage,
-        },
-        context,
+        }),
       );
     }
 
@@ -63,12 +70,11 @@ export function createImageUploadPostHandler({
     try {
       formData = await request.formData();
     } catch {
-      return jsonBackendError(
-        {
+      return context.applyCookies(
+        jsonBackendError({
           code: "validation_error",
           message: "Invalid image upload payload.",
-        },
-        context,
+        }),
       );
     }
 
@@ -78,12 +84,11 @@ export function createImageUploadPostHandler({
       typeof entry === "string" ||
       typeof entry.arrayBuffer !== "function"
     ) {
-      return jsonBackendError(
-        {
+      return context.applyCookies(
+        jsonBackendError({
           code: "validation_error",
           message: missingFileMessage,
-        },
-        context,
+        }),
       );
     }
 
@@ -100,14 +105,18 @@ export function createImageUploadPostHandler({
       "name" in entry && typeof entry.name === "string"
         ? entry.name
         : defaultFileName;
-    const result = await context.backend.uploadRecipeImage({
+    const uploadInput = {
       fileName,
       contentType: entry.type || "",
       bytes,
-    });
+    };
+    const result =
+      "app" in context
+        ? await context.app.uploadRecipeImage(uploadInput)
+        : await context.backend.uploadRecipeImage(uploadInput);
 
     if (!result.ok) {
-      return jsonBackendError(result.error, context);
+      return context.applyCookies(jsonBackendError(result.error));
     }
 
     return context.applyCookies(

@@ -3,24 +3,24 @@ import { NextResponse } from "next/server";
 import { describe, expect, it } from "vitest";
 import { createPlannerHandlers } from "@/app/api/planner/route";
 import { createPlannerItemHandlers } from "@/app/api/planner/[id]/route";
-import type { RouteBackendContext } from "@/lib/backend";
-import {
-  createInMemoryAppBackend,
-  createInMemoryStore,
-} from "@/lib/backend/in-memory";
+import { createCookBookApp, type CookBookRouteContext } from "@/lib/app";
+import { createInMemoryStore } from "@/lib/backend/in-memory";
+import { createInMemoryPersistenceAdapter } from "@/lib/backend/in-memory-persistence";
 import { BASELINE_CATALOG_RECIPES } from "@/lib/backend/seed";
 import type { UserProfile } from "@/lib/domain/types";
 
 function makeContextForUser(
   store: ReturnType<typeof createInMemoryStore>,
   user?: UserProfile,
-): RouteBackendContext {
-  const backend = createInMemoryAppBackend({
-    store,
-    session: user ? { user } : null,
-  });
+): CookBookRouteContext {
+  const app = createCookBookApp(
+    createInMemoryPersistenceAdapter({
+      store,
+      session: user ? { user } : null,
+    }),
+  );
   return {
-    backend,
+    app,
     applyCookies(response: NextResponse) {
       response.headers.set("Cache-Control", "private, no-store");
       return response;
