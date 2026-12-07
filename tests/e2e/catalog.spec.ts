@@ -27,8 +27,8 @@ test.describe("Public Catalog discovery and Recipe detail view", () => {
       page.getByRole("heading", { level: 1, name: "Catalog" }),
     ).toBeVisible();
     await expect(
-      page.getByText(/Showing 6 random picks of 15 Recipes/i),
-    ).toBeVisible();
+      page.getByText(/Showing .* random picks/i),
+    ).toBeHidden();
     await expect(
       page.getByRole("button", { name: /shuffle picks/i }),
     ).toBeVisible();
@@ -54,8 +54,8 @@ test.describe("Public Catalog discovery and Recipe detail view", () => {
     expect(shuffleBody.mode).toBe("random_picks");
     expect(shuffleBody.items).toHaveLength(6);
     await expect(
-      page.getByText(/Showing 6 random picks of 15 Recipes/i),
-    ).toBeVisible();
+      page.getByText(/Showing .* random picks/i),
+    ).toBeHidden();
 
     // Filtering transitions from random picks to paginated search
     await page.getByRole("checkbox", { name: /^dinner$/i }).click();
@@ -71,6 +71,7 @@ test.describe("Public Catalog discovery and Recipe detail view", () => {
     await expect(page).toHaveURL(/\/catalog\?slot=dinner&page=2$/);
 
     // Combine keyword search with diet, intolerance exclusion, cuisine, and Meal Slot filters
+    await page.getByRole("button", { name: /dietary tags/i }).click();
     await page.getByRole("checkbox", { name: /^vegan$/i }).click();
     await page.getByRole("checkbox", { name: /^dairy$/i }).click();
     await page.getByLabel(/^cuisine$/i).selectOption("Indian");
@@ -97,8 +98,8 @@ test.describe("Public Catalog discovery and Recipe detail view", () => {
 
     await page.getByRole("button", { name: /reset filters/i }).click();
     await expect(
-      page.getByText(/Showing 6 random picks of 15 Recipes/i),
-    ).toBeVisible();
+      page.getByText(/Showing .* random picks/i),
+    ).toBeHidden();
     await expect(
       page.getByRole("button", { name: /shuffle picks/i }),
     ).toBeVisible();

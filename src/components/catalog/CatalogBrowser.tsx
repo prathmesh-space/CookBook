@@ -3,6 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import {
+  ChevronDown,
   Clock,
   LayoutGrid,
   List,
@@ -139,10 +140,13 @@ export function CatalogBrowser({
   const [saveFeedback, setSaveFeedback] = React.useState<RecipeFeedback | null>(
     null,
   );
+  const [isDietaryOpen, setIsDietaryOpen] = React.useState(false);
 
   const abortRef = React.useRef<AbortController | null>(null);
   const debounceRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastSubmittedSearchRef = React.useRef(initialQuery.query);
+  const dietaryDropdownRef = React.useRef<HTMLDivElement | null>(null);
+  const dietaryButtonRef = React.useRef<HTMLButtonElement | null>(null);
 
   React.useEffect(() => {
     return () => {
@@ -150,6 +154,33 @@ export function CatalogBrowser({
       if (debounceRef.current) clearTimeout(debounceRef.current);
     };
   }, []);
+
+  React.useEffect(() => {
+    if (!isDietaryOpen) return;
+
+    function handlePointerDown(event: MouseEvent) {
+      if (
+        dietaryDropdownRef.current &&
+        !dietaryDropdownRef.current.contains(event.target as Node)
+      ) {
+        setIsDietaryOpen(false);
+      }
+    }
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setIsDietaryOpen(false);
+        dietaryButtonRef.current?.focus();
+      }
+    }
+
+    document.addEventListener("mousedown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [isDietaryOpen]);
 
   const fetchCatalog = React.useCallback(
     async (nextQuery: NormalizedCatalogQuery) => {
@@ -286,14 +317,11 @@ export function CatalogBrowser({
     });
   }
 
-  function handleDietarySelectChange(
-    event: React.ChangeEvent<HTMLSelectElement>,
-  ) {
-    const selected = event.target.value;
+  function handleClearDiets() {
     void fetchCatalog({
       ...query,
       query: searchInput.trim(),
-      diets: selected ? [selected] : [],
+      diets: [],
       page: 1,
     });
   }
@@ -343,7 +371,12 @@ export function CatalogBrowser({
     result.totalCount === 0 ? 0 : (result.page - 1) * result.pageSize + 1;
   const endItem = Math.min(result.totalCount, result.page * result.pageSize);
   const selectedCuisine = query.cuisines[0] ?? "";
-  const selectedDiet = query.diets[0] ?? "";
+  const dietarySummaryLabel =
+    query.diets.length === 0
+      ? "Dietary: All"
+      : query.diets.length === 1
+        ? `Dietary: ${formatCatalogTagLabel(query.diets[0])}`
+        : `Dietary: ${query.diets.length} selected`;
   const currentCatalogQueryString = buildCatalogSearchParams(query).toString();
   const currentCatalogPath = currentCatalogQueryString
     ? `/catalog?${currentCatalogQueryString}`
@@ -482,23 +515,61 @@ export function CatalogBrowser({
               </select>
             </div>
 
-            <div className="flex items-center">
-              <Label htmlFor="catalog-dietary-select" className="sr-only">
-                Dietary Tags
-              </Label>
-              <select
+            <div ref={dietaryDropdownRef} className="relative flex items-center">
+              <button
+                ref={dietaryButtonRef}
                 id="catalog-dietary-select"
-                value={selectedDiet}
-                onChange={handleDietarySelectChange}
-                className="h-10 rounded-sm border-2 border-bark bg-parchment-hi pl-3 pr-8 font-display text-sm font-semibold text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber"
+                type="button"
+                aria-haspopup="listbox"
+                aria-expanded={isDietaryOpen}
+                aria-label="Dietary Tags"
+                onClick={() => setIsDietaryOpen((open) => !open)}
+                className="inline-flex h-10 items-center gap-2 rounded-sm border-2 border-bark bg-parchment-hi px-3 font-display text-sm font-semibold text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber"
               >
-                <option value="">Dietary: All</option>
-                {result.facets.diets.map((diet) => (
-                  <option key={diet} value={diet}>
-                    {formatCatalogTagLabel(diet)}
-                  </option>
-                ))}
-              </select>
+                <span>{dietarySummaryLabel}</span>
+                <ChevronDown
+                  className={cn(
+                    "h-4 w-4 shrink-0 transition-transform",
+                    isDietaryOpen && "rotate-180",
+                  )}
+                  aria-hidden="true"
+                />
+              </button>
+
+              {isDietaryOpen && (
+                <div
+                  role="group"
+                  aria-label="Dietary options"
+                  className="absolute left-0 top-full z-30 mt-1 min-w-full w-48 rounded-sm border-2 border-bark bg-parchment-hi py-1 shadow-[3px_3px_0_var(--mahogany)]"
+                >
+                  <label className="flex cursor-pointer items-center gap-2 px-3 py-1.5 text-sm font-semibold text-ink hover:bg-parchment">
+                    <input
+                      type="checkbox"
+                      checked={query.diets.length === 0}
+                      onChange={handleClearDiets}
+                      className="h-4 w-4 rounded-xs border-bark accent-amber"
+                    />
+                    <span>Dietary: All</span>
+                  </label>
+                  {result.facets.diets.map((diet) => {
+                    const checked = query.diets.includes(diet);
+                    return (
+                      <label
+                        key={diet}
+                        className="flex cursor-pointer items-center gap-2 px-3 py-1.5 text-sm font-medium text-ink hover:bg-parchment"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => handleToggleDiet(diet)}
+                          className="h-4 w-4 rounded-xs border-bark accent-amber"
+                        />
+                        <span>{formatCatalogTagLabel(diet)}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+              )}
             </div>
 
             <Button type="submit" variant="amber">
@@ -507,15 +578,8 @@ export function CatalogBrowser({
           </div>
         </form>
 
-        {/* Bottom Row: Compact Diets & Intolerances */}
+        {/* Bottom Row: Compact Intolerances */}
         <div className="flex flex-col gap-2 border-t border-bark/20 pt-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-5">
-          <CheckboxChipGroup
-            legend="Diets"
-            options={result.facets.diets}
-            selected={query.diets}
-            formatLabel={formatCatalogTagLabel}
-            onToggle={handleToggleDiet}
-          />
           <CheckboxChipGroup
             legend="Exclude intolerances"
             options={result.facets.intolerances}
@@ -528,15 +592,15 @@ export function CatalogBrowser({
 
       {/* Results & View Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-ink-muted">
-        <p className="font-medium">
-          {result.totalCount === 0
-            ? "Showing 0 Recipes"
-            : result.mode === "random_picks"
-              ? `Showing ${result.items.length} random picks of ${result.totalCount} Recipes`
-              : `Showing ${startItem}\u2013${endItem} of ${result.totalCount} Recipes`}
-        </p>
+        {result.totalCount === 0 ? (
+          <p className="font-medium">Showing 0 Recipes</p>
+        ) : result.mode !== "random_picks" ? (
+          <p className="font-medium">
+            {`Showing ${startItem}\u2013${endItem} of ${result.totalCount} Recipes`}
+          </p>
+        ) : null}
 
-        <div className="flex items-center gap-2">
+        <div className="ml-auto flex items-center gap-2">
           {isLoading && (
             <div
               role="status"

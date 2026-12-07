@@ -52,8 +52,8 @@ describe("CatalogBrowser", () => {
       screen.getByRole("heading", { level: 1, name: "Catalog" }),
     ).toBeInTheDocument();
     expect(
-      screen.getByText(/Showing 6 random picks of 15 Recipes/i),
-    ).toBeInTheDocument();
+      screen.queryByText(/Showing .* random picks/i),
+    ).not.toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: /shuffle picks/i }),
     ).toBeEnabled();
@@ -119,12 +119,12 @@ describe("CatalogBrowser", () => {
 
     await waitFor(() => {
       expect(
-        screen.getByText(/Showing 6 random picks of 15 Recipes/i),
+        screen.getByRole("button", { name: /shuffle picks/i }),
       ).toBeInTheDocument();
     });
     expect(
-      screen.getByRole("button", { name: /shuffle picks/i }),
-    ).toBeInTheDocument();
+      screen.queryByText(/Showing .* random picks/i),
+    ).not.toBeInTheDocument();
     expect(
       screen.queryByRole("navigation", { name: /catalog pagination/i }),
     ).not.toBeInTheDocument();
@@ -186,6 +186,10 @@ describe("CatalogBrowser", () => {
       expect(screen.queryByText(/loading catalog/i)).not.toBeInTheDocument();
     });
 
+    await user.click(screen.getByRole("button", { name: /dietary tags/i }));
+    expect(
+      screen.getByRole("checkbox", { name: /dietary: all/i }),
+    ).toBeChecked();
     await user.click(screen.getByRole("checkbox", { name: /^vegan$/i }));
     await user.click(screen.getByRole("checkbox", { name: /^dairy$/i }));
     await user.selectOptions(screen.getByLabelText(/^cuisine$/i), "Indian");
