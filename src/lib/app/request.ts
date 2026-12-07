@@ -54,46 +54,69 @@ function buildSessionCookieMutation(
   };
 }
 
-async function resolveRenderCookBookApp(): Promise<CookBookApp> {
-  const cookieStore = await safeReadCookiesStore();
-  let persistence: PersistencePort;
+interface ResolvePersistencePortOptions {
+  getAll: () => Array<{ name: string; value: string }>;
+  setSupabaseCookies: (
+    mutations: CookieMutation[],
+    headers?: Record<string, string>,
+  ) => void;
+  setInMemoryCookie: (mutation: CookieMutation) => void;
+  secure: boolean;
+}
 
+function resolvePersistencePort({
+  getAll,
+  setSupabaseCookies,
+  setInMemoryCookie,
+  secure,
+}: ResolvePersistencePortOptions): PersistencePort {
   if (getSupabaseConfigStatus().configured) {
     const supabase = createSupabaseServerClientFromBridge({
-      getAll() {
-        return cookieStore ? cookieStore.getAll() : [];
-      },
-      setAll(mutations) {
-        if (!cookieStore) return;
-        for (const mutation of mutations) {
-          try {
-            cookieStore.set(mutation.name, mutation.value, mutation.options);
-          } catch {
-            // Server Components cannot mutate response cookies during render.
-          }
-        }
-      },
+      getAll,
+      setAll: setSupabaseCookies,
     });
-    persistence = createSupabasePersistenceAdapter(supabase);
-  } else {
-    let currentToken = cookieStore?.get(SESSION_COOKIE_NAME)?.value ?? null;
-    const secure = process.env.VERCEL === "1";
-
-    persistence = createInMemoryPersistenceAdapter({
-      store: getSharedInMemoryStore(),
-      getSessionToken: () => currentToken,
-      setSessionToken: (token) => {
-        currentToken = token;
-        if (!cookieStore) return;
-        try {
-          const mutation = buildSessionCookieMutation(token, secure);
-          cookieStore.set(mutation.name, mutation.value, mutation.options);
-        } catch {
-          // Server Components cannot mutate response cookies during render.
-        }
-      },
-    });
+    return createSupabasePersistenceAdapter(supabase);
   }
+
+  let currentToken =
+    getAll().find((c) => c.name === SESSION_COOKIE_NAME)?.value ?? null;
+
+  return createInMemoryPersistenceAdapter({
+    store: getSharedInMemoryStore(),
+    getSessionToken: () => currentToken,
+    setSessionToken: (token) => {
+      currentToken = token;
+      setInMemoryCookie(buildSessionCookieMutation(token, secure));
+    },
+  });
+}
+
+function applyRenderCookieMutation(
+  cookieStore: Awaited<ReturnType<typeof safeReadCookiesStore>>,
+  mutation: CookieMutation,
+) {
+  if (!cookieStore) return;
+  try {
+    cookieStore.set(mutation.name, mutation.value, mutation.options);
+  } catch {
+    // Server Components cannot mutate response cookies during render.
+  }
+}
+
+async function resolveRenderCookBookApp(): Promise<CookBookApp> {
+  const cookieStore = await safeReadCookiesStore();
+  const persistence = resolvePersistencePort({
+    getAll: () => (cookieStore ? cookieStore.getAll() : []),
+    setSupabaseCookies: (mutations) => {
+      for (const mutation of mutations) {
+        applyRenderCookieMutation(cookieStore, mutation);
+      }
+    },
+    setInMemoryCookie: (mutation) => {
+      applyRenderCookieMutation(cookieStore, mutation);
+    },
+    secure: process.env.VERCEL === "1",
+  });
 
   return createCookBookApp(persistence);
 }
@@ -119,7 +142,6 @@ export interface CookBookRouteContext {
 export async function createCookBookRouteContext(
   request: NextRequest | Request,
 ): Promise<CookBookRouteContext> {
-  const secure = isTrustedHttpsRequest(request);
   const pendingMutations = new Map<string, CookieMutation>();
   const pendingHeaders: Record<string, string> = {};
   const cookieStore = await safeReadCookiesStore();
@@ -131,35 +153,21 @@ export async function createCookBookRouteContext(
         ? cookieStore.getAll()
         : [];
 
-  let persistence: PersistencePort;
-
-  if (getSupabaseConfigStatus().configured) {
-    const supabase = createSupabaseServerClientFromBridge({
-      getAll: () => requestCookies,
-      setAll(mutations, headers) {
-        for (const mutation of mutations) {
-          pendingMutations.set(mutation.name, mutation);
-        }
-        if (headers) {
-          Object.assign(pendingHeaders, headers);
-        }
-      },
-    });
-    persistence = createSupabasePersistenceAdapter(supabase);
-  } else {
-    let currentToken =
-      requestCookies.find((c) => c.name === SESSION_COOKIE_NAME)?.value ?? null;
-
-    persistence = createInMemoryPersistenceAdapter({
-      store: getSharedInMemoryStore(),
-      getSessionToken: () => currentToken,
-      setSessionToken: (token) => {
-        currentToken = token;
-        const mutation = buildSessionCookieMutation(token, secure);
+  const persistence = resolvePersistencePort({
+    getAll: () => requestCookies,
+    setSupabaseCookies: (mutations, headers) => {
+      for (const mutation of mutations) {
         pendingMutations.set(mutation.name, mutation);
-      },
-    });
-  }
+      }
+      if (headers) {
+        Object.assign(pendingHeaders, headers);
+      }
+    },
+    setInMemoryCookie: (mutation) => {
+      pendingMutations.set(mutation.name, mutation);
+    },
+    secure: isTrustedHttpsRequest(request),
+  });
 
   const app = createCookBookApp(persistence);
 

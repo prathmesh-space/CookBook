@@ -316,6 +316,7 @@ function mapRecipeRow(row: RecipeRow): Recipe {
 function mapTopRecipeRpcError(
   error: { code?: string; message?: string },
   fallbackMessage: string,
+  operation = "setTopRecipes",
 ): BackendResult<never> {
   if (error.code === "42501") {
     return backendFailure("unauthorized", "Sign in to update Top 3 recipes.");
@@ -330,12 +331,14 @@ function mapTopRecipeRpcError(
         ? "Top 3 favorites can only include valid public recipes."
         : /at most 3/i.test(error.message ?? "")
           ? "You can pin at most 3 favorite recipes."
-          : "Top 3 favorites can only include public recipes.";
+          : /only public recipes/i.test(error.message ?? "")
+            ? "Only public recipes can be pinned to Top 3."
+            : "Top 3 favorites can only include public recipes.";
     return backendFailure("validation_error", safeMsg, {
       topRecipeIds: [safeMsg],
     });
   }
-  return logAndFail("setTopRecipes", error, fallbackMessage);
+  return logAndFail(operation, error, fallbackMessage);
 }
 
 function backendFailure(
@@ -905,6 +908,52 @@ export class SupabasePersistenceAdapter implements PersistencePort {
     return {
       ok: true,
       data: Array.isArray(data) ? (data as string[]) : [...recipeIds],
+    };
+  }
+
+  async pinTopRecipe(
+    _userId: string,
+    recipeId: string,
+  ): Promise<BackendResult<string[]>> {
+    const { data, error } = await this.supabase.rpc(
+      "pin_profile_top_recipe",
+      { p_recipe_id: recipeId },
+    );
+
+    if (error) {
+      return mapTopRecipeRpcError(
+        error,
+        "Unable to pin recipe to Top 3.",
+        "pinTopRecipe",
+      );
+    }
+
+    return {
+      ok: true,
+      data: Array.isArray(data) ? (data as string[]) : [],
+    };
+  }
+
+  async unpinTopRecipe(
+    _userId: string,
+    recipeId: string,
+  ): Promise<BackendResult<string[]>> {
+    const { data, error } = await this.supabase.rpc(
+      "unpin_profile_top_recipe",
+      { p_recipe_id: recipeId },
+    );
+
+    if (error) {
+      return mapTopRecipeRpcError(
+        error,
+        "Unable to unpin recipe from Top 3.",
+        "unpinTopRecipe",
+      );
+    }
+
+    return {
+      ok: true,
+      data: Array.isArray(data) ? (data as string[]) : [],
     };
   }
 

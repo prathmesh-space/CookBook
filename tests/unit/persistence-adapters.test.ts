@@ -359,6 +359,21 @@ describe("PersistencePort adapters — Slice 2: Profile, Top 3 & Public Profile"
         "https://private-note.example/pasta",
       );
     }
+
+    // Atomic pinTopRecipe & unpinTopRecipe in InMemoryPersistenceAdapter
+    const badPin = await adapter.pinTopRecipe(userId, "rec-priv-1");
+    expect(badPin.ok).toBe(false);
+    if (!badPin.ok) expect(badPin.error.code).toBe("validation_error");
+
+    const unpinRes = await adapter.unpinTopRecipe(userId, "rec-pub-1");
+    expect(unpinRes).toEqual({ ok: true, data: [] });
+
+    const pinRes = await adapter.pinTopRecipe(userId, "rec-pub-1");
+    expect(pinRes).toEqual({ ok: true, data: ["rec-pub-1"] });
+
+    // Idempotent re-pin
+    const rePinRes = await adapter.pinTopRecipe(userId, "rec-pub-1");
+    expect(rePinRes).toEqual({ ok: true, data: ["rec-pub-1"] });
   });
 
   it("calls set_profile_top_recipes RPC, maps errors, and returns unredacted public profile in SupabasePersistenceAdapter", async () => {
@@ -369,13 +384,27 @@ describe("PersistencePort adapters — Slice 2: Profile, Top 3 & Public Profile"
     const rpcMock = vi.fn(
       async (
         fn: string,
+        args?: Record<string, unknown>,
       ): Promise<{
         data: unknown;
         error: { code: string; message: string } | null;
       }> => {
+      void args;
       if (fn === "set_profile_top_recipes") {
         return {
           data: ["22222222-2222-4222-8222-222222222222"],
+          error: null,
+        };
+      }
+      if (fn === "pin_profile_top_recipe") {
+        return {
+          data: ["22222222-2222-4222-8222-222222222222"],
+          error: null,
+        };
+      }
+      if (fn === "unpin_profile_top_recipe") {
+        return {
+          data: [],
           error: null,
         };
       }
@@ -423,13 +452,13 @@ describe("PersistencePort adapters — Slice 2: Profile, Top 3 & Public Profile"
     };
 
     const fakeSupabase = {
-      rpc: (fn: string) => {
+      rpc: (fn: string, args?: Record<string, unknown>) => {
         if (fn === "get_public_profile") {
           return {
-            maybeSingle: () => rpcMock(fn),
+            maybeSingle: () => rpcMock(fn, args),
           };
         }
-        return rpcMock(fn);
+        return rpcMock(fn, args);
       },
       from: vi.fn((table: string) => {
         if (table === "profiles") {
@@ -493,7 +522,30 @@ describe("PersistencePort adapters — Slice 2: Profile, Top 3 & Public Profile"
       ok: true,
       data: ["22222222-2222-4222-8222-222222222222"],
     });
-    expect(rpcMock).toHaveBeenCalledWith("set_profile_top_recipes");
+    expect(rpcMock).toHaveBeenCalledWith("set_profile_top_recipes", {
+      p_recipe_ids: ["22222222-2222-4222-8222-222222222222"],
+    });
+
+    const pinRes = await adapter.pinTopRecipe(
+      "user-1",
+      "22222222-2222-4222-8222-222222222222",
+    );
+    expect(pinRes).toEqual({
+      ok: true,
+      data: ["22222222-2222-4222-8222-222222222222"],
+    });
+    expect(rpcMock).toHaveBeenCalledWith("pin_profile_top_recipe", {
+      p_recipe_id: "22222222-2222-4222-8222-222222222222",
+    });
+
+    const unpinRes = await adapter.unpinTopRecipe(
+      "user-1",
+      "22222222-2222-4222-8222-222222222222",
+    );
+    expect(unpinRes).toEqual({ ok: true, data: [] });
+    expect(rpcMock).toHaveBeenCalledWith("unpin_profile_top_recipe", {
+      p_recipe_id: "22222222-2222-4222-8222-222222222222",
+    });
 
     const dupRes = await adapter.updateProfile("user-1", {
       username: "taken_name",
@@ -537,6 +589,25 @@ describe("PersistencePort adapters — Slice 2: Profile, Top 3 & Public Profile"
     if (!internalTop.ok) {
       expect(internalTop.error.code).toBe("backend_error");
       expect(internalTop.error.message).not.toContain("pg_internal_stack_trace");
+    }
+
+    rpcMock.mockResolvedValueOnce({
+      data: null,
+      error: {
+        code: "22023",
+        message: "You can pin at most 3 favorite recipes.",
+      },
+    });
+    const maxPin = await adapter.pinTopRecipe(
+      "user-1",
+      "22222222-2222-4222-8222-222222222222",
+    );
+    expect(maxPin.ok).toBe(false);
+    if (!maxPin.ok) {
+      expect(maxPin.error.code).toBe("validation_error");
+      expect(maxPin.error.fieldErrors?.topRecipeIds).toEqual([
+        "You can pin at most 3 favorite recipes.",
+      ]);
     }
 
     consoleErrorSpy.mockRestore();
@@ -792,6 +863,25 @@ describe("PersistencePort adapters — Slice 3: Catalog, Cookbook & Recipes", ()
       },
     });
 
+    rpcMock.mockResolvedValueOnce({
+      data: null,
+      error: {
+        code: "22023",
+        message: "You can pin at most 3 favorite recipes.",
+      },
+    });
+    const maxPin = await adapter.pinTopRecipe(
+      "user-1",
+      "22222222-2222-4222-8222-222222222222",
+    );
+    expect(maxPin.ok).toBe(false);
+    if (!maxPin.ok) {
+      expect(maxPin.error.code).toBe("validation_error");
+      expect(maxPin.error.fieldErrors?.topRecipeIds).toEqual([
+        "You can pin at most 3 favorite recipes.",
+      ]);
+    }
+
     consoleErrorSpy.mockRestore();
   });
 });
@@ -992,6 +1082,25 @@ describe("PersistencePort adapters — Slice 4: Planner, Nutrition & Grocery", (
     if (!errRes.ok) {
       expect(errRes.error.code).toBe("backend_error");
       expect(errRes.error.message).not.toContain("grocery_items_pkey");
+    }
+
+    rpcMock.mockResolvedValueOnce({
+      data: null,
+      error: {
+        code: "22023",
+        message: "You can pin at most 3 favorite recipes.",
+      },
+    });
+    const maxPin = await adapter.pinTopRecipe(
+      "user-1",
+      "22222222-2222-4222-8222-222222222222",
+    );
+    expect(maxPin.ok).toBe(false);
+    if (!maxPin.ok) {
+      expect(maxPin.error.code).toBe("validation_error");
+      expect(maxPin.error.fieldErrors?.topRecipeIds).toEqual([
+        "You can pin at most 3 favorite recipes.",
+      ]);
     }
 
     consoleErrorSpy.mockRestore();
@@ -1236,6 +1345,25 @@ describe("PersistencePort adapters — Slice 5: Notes, Cook Logs, Feed, Likes & 
     if (!likeErr.ok) {
       expect(likeErr.error.code).toBe("backend_error");
       expect(likeErr.error.message).not.toContain("recipe_likes");
+    }
+
+    rpcMock.mockResolvedValueOnce({
+      data: null,
+      error: {
+        code: "22023",
+        message: "You can pin at most 3 favorite recipes.",
+      },
+    });
+    const maxPin = await adapter.pinTopRecipe(
+      "user-1",
+      "22222222-2222-4222-8222-222222222222",
+    );
+    expect(maxPin.ok).toBe(false);
+    if (!maxPin.ok) {
+      expect(maxPin.error.code).toBe("validation_error");
+      expect(maxPin.error.fieldErrors?.topRecipeIds).toEqual([
+        "You can pin at most 3 favorite recipes.",
+      ]);
     }
 
     consoleErrorSpy.mockRestore();

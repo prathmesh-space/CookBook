@@ -509,6 +509,98 @@ export class InMemoryPersistenceAdapter implements PersistencePort {
     return { ok: true, data: [...deduped] };
   }
 
+  async pinTopRecipe(
+    userId: string,
+    recipeId: string,
+  ): Promise<BackendResult<string[]>> {
+    const account = this.store.accountsById.get(userId);
+    if (!account) {
+      return {
+        ok: false,
+        error: { code: "not_found", message: "Profile not found." },
+      };
+    }
+
+    const trimmedId = recipeId.trim();
+    if (!trimmedId) {
+      return {
+        ok: false,
+        error: {
+          code: "validation_error",
+          message: "Recipe ID is required.",
+          fieldErrors: { topRecipeIds: ["Recipe ID is required."] },
+        },
+      };
+    }
+
+    const target = this.store.recipes.find((r) => r.id === trimmedId);
+    if (!target || !target.isPublic) {
+      return {
+        ok: false,
+        error: {
+          code: "validation_error",
+          message: "Only public recipes can be pinned to Top 3.",
+          fieldErrors: {
+            topRecipeIds: ["Only public recipes can be pinned to Top 3."],
+          },
+        },
+      };
+    }
+
+    const current = account.profile.topRecipeIds ?? [];
+    if (current.includes(trimmedId)) {
+      return { ok: true, data: [...current] };
+    }
+
+    if (current.length >= 3) {
+      return {
+        ok: false,
+        error: {
+          code: "validation_error",
+          message: "You can pin at most 3 favorite recipes.",
+          fieldErrors: {
+            topRecipeIds: ["You can pin at most 3 favorite recipes."],
+          },
+        },
+      };
+    }
+
+    const next = [...current, trimmedId];
+    account.profile.topRecipeIds = next;
+    return { ok: true, data: [...next] };
+  }
+
+  async unpinTopRecipe(
+    userId: string,
+    recipeId: string,
+  ): Promise<BackendResult<string[]>> {
+    const account = this.store.accountsById.get(userId);
+    if (!account) {
+      return {
+        ok: false,
+        error: { code: "not_found", message: "Profile not found." },
+      };
+    }
+
+    const trimmedId = recipeId.trim();
+    if (!trimmedId) {
+      return {
+        ok: false,
+        error: {
+          code: "validation_error",
+          message: "Recipe ID is required.",
+          fieldErrors: { topRecipeIds: ["Recipe ID is required."] },
+        },
+      };
+    }
+
+    const next = (account.profile.topRecipeIds ?? []).filter(
+      (id) => id !== trimmedId,
+    );
+    account.profile.topRecipeIds = next;
+    return { ok: true, data: [...next] };
+  }
+
   async getPublicProfileRecord(
     username: string,
   ): Promise<BackendResult<PublicProfile>> {

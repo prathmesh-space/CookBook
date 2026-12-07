@@ -1,17 +1,11 @@
 import { NextResponse } from "next/server";
-import { z } from "zod";
 import {
   createCookBookRouteContext,
   type CookBookRouteContext,
   type CreateRecipeSource,
 } from "@/lib/app";
 import { jsonBackendError, readJsonBody } from "@/lib/auth/http";
-import { parseWithValidation } from "@/lib/auth/validation";
 import { parseCookbookSearchParams } from "@/lib/recipes/cookbook";
-
-const saveRecipeRequestSchema = z.object({
-  sourceRecipeId: z.string().trim().min(1, "Source recipe ID is required."),
-});
 
 export function createCookbookHandlers(
   resolveContext: (request: Request) => Promise<CookBookRouteContext> =
@@ -49,18 +43,7 @@ export function createCookbookHandlers(
       !Object.hasOwn(body.data, "instructions");
 
     if (isSaveCopyPayload) {
-      const parsedSave = parseWithValidation(
-        saveRecipeRequestSchema,
-        body.data,
-        "Please specify a valid Recipe to save.",
-      );
-      if (!parsedSave.ok) {
-        return context.applyCookies(jsonBackendError(parsedSave.error));
-      }
-
-      const saved = await context.app.saveRecipeToCookbook(
-        parsedSave.data.sourceRecipeId,
-      );
+      const saved = await context.app.saveRecipeToCookbook(body.data);
       if (!saved.ok) {
         return context.applyCookies(jsonBackendError(saved.error));
       }

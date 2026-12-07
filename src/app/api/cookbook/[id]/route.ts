@@ -1,42 +1,9 @@
 import { NextResponse } from "next/server";
-import { z } from "zod";
 import {
   createCookBookRouteContext,
   type CookBookRouteContext,
 } from "@/lib/app";
 import { jsonBackendError, readJsonBody } from "@/lib/auth/http";
-import { parseWithValidation } from "@/lib/auth/validation";
-import type { BackendResult, Recipe } from "@/lib/domain/types";
-
-const favoritePatchSchema = z.object({
-  isFavorite: z.boolean(),
-});
-
-const publishPatchSchema = z.object({
-  isPublic: z.boolean(),
-});
-
-async function handleSingleFlagPatch<T extends Record<string, boolean>>(
-  context: CookBookRouteContext,
-  data: Record<string, unknown>,
-  schema: z.ZodType<T>,
-  validationMessage: string,
-  applyUpdate: (parsed: T) => Promise<BackendResult<Recipe>>,
-) {
-  const parsed = parseWithValidation(schema, data, validationMessage);
-  if (!parsed.ok) {
-    return context.applyCookies(jsonBackendError(parsed.error));
-  }
-
-  const result = await applyUpdate(parsed.data);
-  if (!result.ok) {
-    return context.applyCookies(jsonBackendError(result.error));
-  }
-
-  return context.applyCookies(
-    NextResponse.json({ recipe: result.data }, { status: 200 }),
-  );
-}
 
 export function createCookbookItemHandlers(
   resolveContext: (request: Request) => Promise<CookBookRouteContext> =
@@ -79,27 +46,13 @@ export function createCookbookItemHandlers(
     }
 
     const keys = Object.keys(body.data);
-    if (keys.length === 1 && Object.hasOwn(body.data, "isFavorite")) {
-      return handleSingleFlagPatch(
-        context,
-        body.data,
-        favoritePatchSchema,
-        "Please provide a valid favorite flag.",
-        (parsed) => context.app.setRecipeFavorite(id, parsed.isFavorite),
-      );
-    }
+    const result =
+      keys.length === 1 && Object.hasOwn(body.data, "isFavorite")
+        ? await context.app.setRecipeFavorite(id, body.data)
+        : keys.length === 1 && Object.hasOwn(body.data, "isPublic")
+          ? await context.app.setRecipePublished(id, body.data)
+          : await context.app.updateCookbookRecipe(id, body.data);
 
-    if (keys.length === 1 && Object.hasOwn(body.data, "isPublic")) {
-      return handleSingleFlagPatch(
-        context,
-        body.data,
-        publishPatchSchema,
-        "Please provide a valid publish flag.",
-        (parsed) => context.app.setRecipePublished(id, parsed.isPublic),
-      );
-    }
-
-    const result = await context.app.updateCookbookRecipe(id, body.data);
     if (!result.ok) {
       return context.applyCookies(jsonBackendError(result.error));
     }

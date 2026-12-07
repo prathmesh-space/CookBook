@@ -12,7 +12,6 @@ import { toLocalDateString } from "@/lib/planner/meal-plan";
 import {
   MEAL_SLOTS,
   MEAL_SLOT_LABELS,
-  redactPublicCatalogPage,
 } from "@/lib/recipes/catalog";
 import { computeTotalMinutes } from "@/lib/recipes/timing";
 
@@ -43,9 +42,7 @@ export default async function HomePage() {
       session ? app.getNutritionGoal() : Promise.resolve(null),
     ]);
 
-  const catalogItems = catalogResult.ok
-    ? redactPublicCatalogPage(catalogResult.data).items
-    : [];
+  const catalogItems = catalogResult.ok ? catalogResult.data.items : [];
   const feedItems = feedResult.ok ? feedResult.data.items : [];
   const todayMeals =
     plannedResult && plannedResult.ok ? plannedResult.data : [];

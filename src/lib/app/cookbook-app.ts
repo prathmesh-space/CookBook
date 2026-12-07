@@ -1,3 +1,4 @@
+import { z } from "zod";
 import {
   parseWithValidation,
   profilePatchRequestSchema,
@@ -62,6 +63,18 @@ import {
 } from "@/lib/recipes/kitchen-log";
 import { recipeCommentBodySchema } from "@/lib/recipes/social";
 
+const saveRecipeRequestSchema = z.object({
+  sourceRecipeId: z.string().trim().min(1, "Source recipe ID is required."),
+});
+
+const favoritePatchSchema = z.object({
+  isFavorite: z.boolean(),
+});
+
+const publishPatchSchema = z.object({
+  isPublic: z.boolean(),
+});
+
 export type CreateRecipeSource = "custom" | "ai" | "imported";
 
 export interface CatalogRecipeDetail {
@@ -113,7 +126,7 @@ export interface CookBookApp {
   ): Promise<BackendResult<CookbookResult>>;
   getCookbookRecipeById(recipeId: string): Promise<BackendResult<Recipe>>;
   getVariationDraft(sourceRecipeId: string): Promise<BackendResult<Recipe>>;
-  saveRecipeToCookbook(sourceRecipeId: string): Promise<BackendResult<Recipe>>;
+  saveRecipeToCookbook(input: unknown): Promise<BackendResult<Recipe>>;
   createRecipe(
     source: CreateRecipeSource,
     input: unknown,
@@ -127,11 +140,11 @@ export interface CookBookApp {
   ): Promise<BackendResult<{ imageUrl: string }>>;
   setRecipeFavorite(
     recipeId: string,
-    isFavorite: boolean,
+    input: unknown,
   ): Promise<BackendResult<Recipe>>;
   setRecipePublished(
     recipeId: string,
-    isPublic: boolean,
+    input: unknown,
   ): Promise<BackendResult<Recipe>>;
   deleteCookbookRecipe(recipeId: string): Promise<BackendResult<void>>;
 
@@ -259,30 +272,19 @@ export function createCookBookApp(persistence: PersistencePort): CookBookApp {
     const sessionRes = await requireSession(actionDescription);
     if (!sessionRes.ok) return sessionRes;
 
-    const trimmedId = recipeId.trim();
-    const recipeRes = trimmedId
-      ? await persistence.getRecipeById(trimmedId)
-      : null;
+    const visibleRes = await requireVisibleRecipe(
+      recipeId,
+      sessionRes.data.user.id,
+    );
+    if (!visibleRes.ok) return visibleRes;
 
-    if (
-      !recipeRes ||
-      !recipeRes.ok ||
-      (!recipeRes.data.isPublic &&
-        recipeRes.data.ownerId !== sessionRes.data.user.id)
-    ) {
-      return {
-        ok: false,
-        error: { code: "not_found", message: "Recipe not found." },
-      };
-    }
-
-    if (recipeRes.data.ownerId !== sessionRes.data.user.id) {
+    if (visibleRes.data.ownerId !== sessionRes.data.user.id) {
       return forbidden("You can only modify recipes in your own Cookbook.");
     }
 
     return {
       ok: true,
-      data: { session: sessionRes.data, recipe: recipeRes.data },
+      data: { session: sessionRes.data, recipe: visibleRes.data },
     };
   }
 
@@ -555,67 +557,19 @@ export function createCookBookApp(persistence: PersistencePort): CookBookApp {
       if (!sessionRes.ok) return sessionRes;
 
       const userId = sessionRes.data.user.id;
+      const topRes = pinned
+        ? await persistence.pinTopRecipe(userId, trimmedId)
+        : await persistence.unpinTopRecipe(userId, trimmedId);
+      if (!topRes.ok) return topRes;
+
       const profileRes = await persistence.getProfile(userId);
       if (!profileRes.ok) return profileRes;
-
-      const current = profileRes.data.topRecipeIds ?? [];
-
-      if (pinned) {
-        const recipeRes = await persistence.getRecipeById(trimmedId);
-        if (!recipeRes.ok || !recipeRes.data.isPublic) {
-          return {
-            ok: false,
-            error: {
-              code: "validation_error",
-              message: "Only public recipes can be pinned to Top 3.",
-              fieldErrors: {
-                topRecipeIds: ["Only public recipes can be pinned to Top 3."],
-              },
-            },
-          };
-        }
-
-        if (current.includes(trimmedId)) {
-          return { ok: true, data: profileRes.data };
-        }
-
-        if (current.length >= 3) {
-          return {
-            ok: false,
-            error: {
-              code: "validation_error",
-              message: "You can pin at most 3 favorite recipes.",
-              fieldErrors: {
-                topRecipeIds: ["You can pin at most 3 favorite recipes."],
-              },
-            },
-          };
-        }
-
-        const setRes = await persistence.setTopRecipes(userId, [
-          ...current,
-          trimmedId,
-        ]);
-        if (!setRes.ok) return setRes;
-
-        return {
-          ok: true,
-          data: {
-            ...profileRes.data,
-            topRecipeIds: setRes.data,
-          },
-        };
-      }
-
-      const nextIds = current.filter((id) => id !== trimmedId);
-      const setRes = await persistence.setTopRecipes(userId, nextIds);
-      if (!setRes.ok) return setRes;
 
       return {
         ok: true,
         data: {
           ...profileRes.data,
-          topRecipeIds: setRes.data,
+          topRecipeIds: topRes.data,
         },
       };
     },
@@ -765,18 +719,26 @@ export function createCookBookApp(persistence: PersistencePort): CookBookApp {
       };
     },
 
-    async saveRecipeToCookbook(sourceRecipeId: string) {
+    async saveRecipeToCookbook(input: unknown) {
+      const normalized =
+        typeof input === "string" ? { sourceRecipeId: input } : input;
+      const parsed = parseWithValidation(
+        saveRecipeRequestSchema,
+        normalized,
+        "Please specify a valid Recipe to save.",
+      );
+      if (!parsed.ok) return parsed;
+
       const sessionRes = await requireSession(
         "save recipes to your Cookbook",
       );
       if (!sessionRes.ok) return sessionRes;
 
-      const trimmedId = sourceRecipeId.trim();
-      const sourceRes = trimmedId
-        ? await persistence.getRecipeById(trimmedId)
-        : null;
+      const sourceRes = await persistence.getRecipeById(
+        parsed.data.sourceRecipeId,
+      );
 
-      if (!sourceRes || !sourceRes.ok || !sourceRes.data.isPublic) {
+      if (!sourceRes.ok || !sourceRes.data.isPublic) {
         return {
           ok: false,
           error: { code: "not_found", message: "Recipe not found." },
@@ -911,7 +873,16 @@ export function createCookBookApp(persistence: PersistencePort): CookBookApp {
       );
     },
 
-    async setRecipeFavorite(recipeId: string, isFavorite: boolean) {
+    async setRecipeFavorite(recipeId: string, input: unknown) {
+      const normalized =
+        typeof input === "boolean" ? { isFavorite: input } : input;
+      const parsed = parseWithValidation(
+        favoritePatchSchema,
+        normalized,
+        "Please provide a valid favorite flag.",
+      );
+      if (!parsed.ok) return parsed;
+
       const owned = await requireOwnedRecipe(
         recipeId,
         "update favorite recipes",
@@ -921,11 +892,20 @@ export function createCookBookApp(persistence: PersistencePort): CookBookApp {
       return persistence.setRecipeFavorite(
         owned.data.session.user.id,
         owned.data.recipe.id,
-        Boolean(isFavorite),
+        parsed.data.isFavorite,
       );
     },
 
-    async setRecipePublished(recipeId: string, isPublic: boolean) {
+    async setRecipePublished(recipeId: string, input: unknown) {
+      const normalized =
+        typeof input === "boolean" ? { isPublic: input } : input;
+      const parsed = parseWithValidation(
+        publishPatchSchema,
+        normalized,
+        "Please provide a valid publish flag.",
+      );
+      if (!parsed.ok) return parsed;
+
       const owned = await requireOwnedRecipe(
         recipeId,
         "publish recipes to the Catalog",
@@ -938,7 +918,7 @@ export function createCookBookApp(persistence: PersistencePort): CookBookApp {
         return { ok: false, error: forbiddenError };
       }
 
-      const nextPublic = Boolean(isPublic);
+      const nextPublic = parsed.data.isPublic;
       if (nextPublic) {
         const profileRes = await persistence.getProfile(session.user.id);
         const username = profileRes.ok

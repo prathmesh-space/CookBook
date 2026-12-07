@@ -209,6 +209,27 @@ describe("CookBookApp contract suite — Slice 1: Auth, Profile & Top 3", () => 
     if (unpin.ok) {
       expect(unpin.data.topRecipeIds).toEqual(["pub-1", "pub-3"]);
     }
+
+    // Concurrent Promise.all pin/unpin calls preserve all atomic updates
+    await app.setTopRecipePinned("pub-1", false);
+    await app.setTopRecipePinned("pub-3", false);
+    const concurrentPins = await Promise.all([
+      app.setTopRecipePinned("pub-1", true),
+      app.setTopRecipePinned("pub-2", true),
+      app.setTopRecipePinned("pub-3", true),
+    ]);
+    for (const res of concurrentPins) {
+      expect(res.ok).toBe(true);
+    }
+    const afterConcurrent = await app.getProfile();
+    expect(afterConcurrent.ok).toBe(true);
+    if (afterConcurrent.ok) {
+      expect(afterConcurrent.data.topRecipeIds).toEqual([
+        "pub-1",
+        "pub-2",
+        "pub-3",
+      ]);
+    }
   });
 });
 

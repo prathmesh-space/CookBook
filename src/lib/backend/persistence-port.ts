@@ -96,6 +96,14 @@ export interface PersistencePort {
     userId: string,
     recipeIds: string[],
   ): Promise<BackendResult<string[]>>;
+  pinTopRecipe(
+    userId: string,
+    recipeId: string,
+  ): Promise<BackendResult<string[]>>;
+  unpinTopRecipe(
+    userId: string,
+    recipeId: string,
+  ): Promise<BackendResult<string[]>>;
   getPublicProfileRecord(
     username: string,
   ): Promise<BackendResult<PublicProfile>>;
