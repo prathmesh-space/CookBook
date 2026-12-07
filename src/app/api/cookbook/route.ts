@@ -1,26 +1,23 @@
 import { NextResponse } from "next/server";
-import { z } from "zod";
+import {
+  createCookBookRouteContext,
+  type CookBookRouteContext,
+  type CreateRecipeSource,
+} from "@/lib/app";
 import { jsonBackendError, readJsonBody } from "@/lib/auth/http";
-import { parseWithValidation } from "@/lib/auth/validation";
-import { createRouteAppBackend, type RouteBackendContext } from "@/lib/backend";
-import { parseRecipeAuthorInput } from "@/lib/recipes/authoring";
 import { parseCookbookSearchParams } from "@/lib/recipes/cookbook";
 
-const saveRecipeRequestSchema = z.object({
-  sourceRecipeId: z.string().trim().min(1, "Source recipe ID is required."),
-});
-
 export function createCookbookHandlers(
-  resolveContext: (request: Request) => Promise<RouteBackendContext> =
-    createRouteAppBackend,
+  resolveContext: (request: Request) => Promise<CookBookRouteContext> =
+    createCookBookRouteContext,
 ) {
   async function GET(request: Request) {
     const context = await resolveContext(request);
     const query = parseCookbookSearchParams(new URL(request.url).searchParams);
-    const result = await context.backend.queryCookbookRecipes(query);
+    const result = await context.app.queryCookbookRecipes(query);
 
     if (!result.ok) {
-      return jsonBackendError(result.error, context);
+      return context.applyCookies(jsonBackendError(result.error));
     }
 
     const response = NextResponse.json(result.data, { status: 200 });
@@ -29,22 +26,13 @@ export function createCookbookHandlers(
 
   async function POST(request: Request) {
     const context = await resolveContext(request);
-    const session = await context.backend.getSession();
-    if (!session) {
-      return jsonBackendError(
-        {
-          code: "unauthorized",
-          message: "Sign in to add recipes to your Cookbook.",
-        },
-        context,
-      );
-    }
-
     const body = await readJsonBody(request);
     if (!body.ok) {
-      return jsonBackendError(
-        { code: "validation_error", message: "Invalid recipe payload." },
-        context,
+      return context.applyCookies(
+        jsonBackendError({
+          code: "validation_error",
+          message: "Invalid recipe payload.",
+        }),
       );
     }
 
@@ -55,20 +43,9 @@ export function createCookbookHandlers(
       !Object.hasOwn(body.data, "instructions");
 
     if (isSaveCopyPayload) {
-      const parsedSave = parseWithValidation(
-        saveRecipeRequestSchema,
-        body.data,
-        "Please specify a valid Recipe to save.",
-      );
-      if (!parsedSave.ok) {
-        return jsonBackendError(parsedSave.error, context);
-      }
-
-      const saved = await context.backend.saveRecipeToCookbook(
-        parsedSave.data.sourceRecipeId,
-      );
+      const saved = await context.app.saveRecipeToCookbook(body.data);
       if (!saved.ok) {
-        return jsonBackendError(saved.error, context);
+        return context.applyCookies(jsonBackendError(saved.error));
       }
 
       return context.applyCookies(
@@ -76,25 +53,15 @@ export function createCookbookHandlers(
       );
     }
 
-    const parsedRecipe = parseRecipeAuthorInput(body.data);
-    if (!parsedRecipe.ok) {
-      return jsonBackendError(parsedRecipe.error, context);
-    }
-
-    const requestedSource =
+    const requestedSource: CreateRecipeSource =
       body.data.source === "ai"
         ? "ai"
         : body.data.source === "imported"
           ? "imported"
           : "custom";
-    const created =
-      requestedSource === "ai"
-        ? await context.backend.createAiRecipe(parsedRecipe.data)
-        : requestedSource === "imported"
-          ? await context.backend.createImportedRecipe(parsedRecipe.data)
-          : await context.backend.createCustomRecipe(parsedRecipe.data);
+    const created = await context.app.createRecipe(requestedSource, body.data);
     if (!created.ok) {
-      return jsonBackendError(created.error, context);
+      return context.applyCookies(jsonBackendError(created.error));
     }
 
     return context.applyCookies(

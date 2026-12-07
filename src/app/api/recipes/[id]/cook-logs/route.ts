@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
+import {
+  createCookBookRouteContext,
+  type CookBookRouteContext,
+} from "@/lib/app";
 import { jsonBackendError } from "@/lib/auth/http";
-import { parseWithValidation } from "@/lib/auth/validation";
-import { createRouteAppBackend, type RouteBackendContext } from "@/lib/backend";
-import { createCookLogSchema } from "@/lib/recipes/kitchen-log";
 
 async function readOptionalCookLogBody(
   request: Request,
@@ -23,8 +24,8 @@ async function readOptionalCookLogBody(
 }
 
 export function createRecipeCookLogsHandlers(
-  resolveContext: (request: Request) => Promise<RouteBackendContext> =
-    createRouteAppBackend,
+  resolveContext: (request: Request) => Promise<CookBookRouteContext> =
+    createCookBookRouteContext,
 ) {
   async function GET(
     request: Request,
@@ -32,10 +33,10 @@ export function createRecipeCookLogsHandlers(
   ) {
     const context = await resolveContext(request);
     const { id } = await routeContext.params;
-    const result = await context.backend.listCookLogs(id);
+    const result = await context.app.listCookLogs(id);
 
     if (!result.ok) {
-      return jsonBackendError(result.error, context);
+      return context.applyCookies(jsonBackendError(result.error));
     }
 
     return context.applyCookies(
@@ -51,35 +52,20 @@ export function createRecipeCookLogsHandlers(
     routeContext: { params: Promise<{ id: string }> },
   ) {
     const context = await resolveContext(request);
-    const session = await context.backend.getSession();
-    if (!session) {
-      return jsonBackendError(
-        { code: "unauthorized", message: "Sign in to log cooking." },
-        context,
-      );
-    }
-
     const { id } = await routeContext.params;
     const raw = await readOptionalCookLogBody(request);
     if (!raw.ok) {
-      return jsonBackendError(
-        { code: "validation_error", message: "Invalid Cook Log payload." },
-        context,
+      return context.applyCookies(
+        jsonBackendError({
+          code: "validation_error",
+          message: "Invalid Cook Log payload.",
+        }),
       );
     }
 
-    const parsed = parseWithValidation(
-      createCookLogSchema,
-      raw.data,
-      "Please provide valid Cook Log details.",
-    );
-    if (!parsed.ok) {
-      return jsonBackendError(parsed.error, context);
-    }
-
-    const result = await context.backend.createCookLog(id, parsed.data);
+    const result = await context.app.createCookLog(id, raw.data);
     if (!result.ok) {
-      return jsonBackendError(result.error, context);
+      return context.applyCookies(jsonBackendError(result.error));
     }
 
     return context.applyCookies(

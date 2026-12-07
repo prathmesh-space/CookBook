@@ -1,8 +1,11 @@
 import { NextResponse } from "next/server";
 import type { z } from "zod";
 import { parseWithValidation } from "@/lib/auth/validation";
-import type { RouteBackendContext } from "@/lib/backend";
 import type { BackendError, BackendErrorCode } from "@/lib/domain/types";
+
+export interface CookieApplyingContext {
+  applyCookies(response: NextResponse): NextResponse;
+}
 
 const ERROR_STATUS_MAP: Record<BackendErrorCode, number> = {
   validation_error: 400,
@@ -20,6 +23,8 @@ const ERROR_STATUS_MAP: Record<BackendErrorCode, number> = {
 const VALID_HOST_PATTERN = /^[a-zA-Z0-9.-]+(:\d{1,5})?$/;
 const SAFE_BACKEND_ERROR_MESSAGE =
   "Something went wrong. Please try again.";
+const SAFE_OAUTH_ERROR_MESSAGE =
+  "Unable to start Google sign-in right now.";
 
 function parseConfiguredOrigin(raw: string | undefined): URL | null {
   if (!raw) return null;
@@ -117,6 +122,15 @@ export function isTrustedHttpsRequest(
 }
 
 export function sanitizeBackendError(error: BackendError): BackendError {
+  if (error.code === "oauth_failed") {
+    if (error.message) {
+      console.error("[oauth_failed]", error.message);
+    }
+    return {
+      code: "oauth_failed",
+      message: SAFE_OAUTH_ERROR_MESSAGE,
+    };
+  }
   if (error.code !== "backend_error") {
     return error;
   }
@@ -135,7 +149,7 @@ export function statusForBackendError(code: BackendErrorCode): number {
 
 export function jsonBackendError(
   error: BackendError,
-  context?: RouteBackendContext,
+  context?: CookieApplyingContext,
 ): NextResponse {
   const safeError = sanitizeBackendError(error);
   const response = NextResponse.json(
@@ -236,7 +250,7 @@ export async function readValidatedJsonBody<TOutput>(
   schema: z.ZodType<TOutput>,
   invalidJsonMessage: string,
   validationMessage: string,
-  context?: RouteBackendContext,
+  context?: CookieApplyingContext,
 ): Promise<{ ok: true; data: TOutput } | { ok: false; response: NextResponse }> {
   const body = await readJsonBody(request);
   if (!body.ok) {

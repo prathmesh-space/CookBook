@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server";
+import {
+  createCookBookRouteContext,
+  type CookBookRouteContext,
+} from "@/lib/app";
 import { jsonBackendError } from "@/lib/auth/http";
-import { createRouteAppBackend, type RouteBackendContext } from "@/lib/backend";
 import {
   getCulinaryNutritionService,
   withAuthenticatedNutritionService,
@@ -8,10 +11,10 @@ import {
 import type { CulinaryNutritionService } from "@/lib/nutrition/usda";
 
 export function createNutritionSearchHandlers(deps?: {
-  resolveContext?: (request: Request) => Promise<RouteBackendContext>;
+  resolveContext?: (request: Request) => Promise<CookBookRouteContext>;
   resolveService?: () => Promise<CulinaryNutritionService>;
 }) {
-  const resolveContext = deps?.resolveContext ?? createRouteAppBackend;
+  const resolveContext = deps?.resolveContext ?? createCookBookRouteContext;
   const resolveService = deps?.resolveService ?? getCulinaryNutritionService;
 
   async function GET(request: Request) {
@@ -24,13 +27,12 @@ export function createNutritionSearchHandlers(deps?: {
         const { searchParams } = new URL(request.url);
         const q = searchParams.get("q")?.trim() ?? "";
         if (!q) {
-          return jsonBackendError(
-            {
+          return context.applyCookies(
+            jsonBackendError({
               code: "validation_error",
               message: "Enter an ingredient query to search.",
               fieldErrors: { q: ["Ingredient query is required."] },
-            },
-            context,
+            }),
           );
         }
 

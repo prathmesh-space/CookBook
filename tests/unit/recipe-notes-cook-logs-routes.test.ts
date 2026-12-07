@@ -4,28 +4,25 @@ import { describe, expect, it } from "vitest";
 import { createRecipeCookLogItemHandlers } from "@/app/api/recipes/[id]/cook-logs/[logId]/route";
 import { createRecipeCookLogsHandlers } from "@/app/api/recipes/[id]/cook-logs/route";
 import { createRecipeNotesHandlers } from "@/app/api/recipes/[id]/notes/route";
-import type { RouteBackendContext } from "@/lib/backend";
-import {
-  createInMemoryAppBackend,
-  createInMemoryStore,
-} from "@/lib/backend/in-memory";
+import { createCookBookApp, type CookBookApp, type CookBookRouteContext } from "@/lib/app";
+import { createInMemoryStore } from "@/lib/backend/in-memory-persistence";
+import { createInMemoryPersistenceAdapter } from "@/lib/backend/in-memory-persistence";
 import { BASELINE_CATALOG_RECIPES } from "@/lib/backend/seed";
 
-function makeContext(
-  backend: ReturnType<typeof createInMemoryAppBackend>,
-): () => Promise<RouteBackendContext> {
+function makeContext(app: CookBookApp): () => Promise<CookBookRouteContext> {
   return async () => ({
-    backend,
+    app,
     applyCookies: (response: NextResponse) => response,
   });
 }
 
 describe("Recipe Notes & Cook Logs API routes", () => {
   it("returns 401 for unauthenticated requests to notes and cook-logs endpoints", async () => {
-    const backend = createInMemoryAppBackend({
+    const store = createInMemoryStore({
       recipes: BASELINE_CATALOG_RECIPES,
     });
-    const ctx = makeContext(backend);
+    const app = createCookBookApp(createInMemoryPersistenceAdapter({ store }));
+    const ctx = makeContext(app);
     const notesHandlers = createRecipeNotesHandlers(ctx);
     const logsHandlers = createRecipeCookLogsHandlers(ctx);
     const logItemHandlers = createRecipeCookLogItemHandlers(ctx);
@@ -76,8 +73,8 @@ describe("Recipe Notes & Cook Logs API routes", () => {
 
   it("supports full note and cook-log CRUD for visible recipes and blocks cross-user leakage even after publishing", async () => {
     const store = createInMemoryStore({ recipes: BASELINE_CATALOG_RECIPES });
-    const ada = createInMemoryAppBackend({ store });
-    const bob = createInMemoryAppBackend({ store });
+    const ada = createCookBookApp(createInMemoryPersistenceAdapter({ store }));
+    const bob = createCookBookApp(createInMemoryPersistenceAdapter({ store }));
 
     await ada.signUpWithEmail({
       email: "ada-route@example.com",
@@ -100,7 +97,7 @@ describe("Recipe Notes & Cook Logs API routes", () => {
     const bobLogs = createRecipeCookLogsHandlers(makeContext(bob));
     const bobLogItem = createRecipeCookLogItemHandlers(makeContext(bob));
 
-    const custom = await ada.createCustomRecipe({
+    const custom = await ada.createRecipe("custom", {
       title: "Ada Lemon Soup",
       summary: "Bright broth.",
       servings: 2,

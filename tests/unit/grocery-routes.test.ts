@@ -3,24 +3,24 @@ import { NextResponse } from "next/server";
 import { describe, expect, it } from "vitest";
 import { createGroceryListHandlers } from "@/app/api/grocery-list/route";
 import { createGroceryListItemHandlers } from "@/app/api/grocery-list/[id]/route";
-import type { RouteBackendContext } from "@/lib/backend";
-import {
-  createInMemoryAppBackend,
-  createInMemoryStore,
-} from "@/lib/backend/in-memory";
+import { createCookBookApp, type CookBookRouteContext } from "@/lib/app";
+import { createInMemoryStore } from "@/lib/backend/in-memory-persistence";
+import { createInMemoryPersistenceAdapter } from "@/lib/backend/in-memory-persistence";
 import { BASELINE_CATALOG_RECIPES } from "@/lib/backend/seed";
 import type { GroceryItem, UserProfile } from "@/lib/domain/types";
 
 function makeContextForUser(
   store: ReturnType<typeof createInMemoryStore>,
   user?: UserProfile,
-): RouteBackendContext {
-  const backend = createInMemoryAppBackend({
-    store,
-    session: user ? { user } : null,
-  });
+): CookBookRouteContext {
+  const app = createCookBookApp(
+    createInMemoryPersistenceAdapter({
+      store,
+      session: user ? { user } : null,
+    }),
+  );
   return {
-    backend,
+    app,
     applyCookies(response: NextResponse) {
       response.headers.set("Cache-Control", "private, no-store");
       return response;
@@ -139,8 +139,8 @@ describe("Grocery List API Route Handlers", () => {
     expect(oatsEntry?.amount).toBe(2);
 
     // Schedule a meal for Ada and push Meal Plan range
-    const adaBackend = makeContextForUser(store, ada).backend;
-    await adaBackend.scheduleMeal({
+    const adaApp = makeContextForUser(store, ada).app;
+    await adaApp.scheduleMeal({
       planDates: ["2026-12-01"],
       mealSlot: "breakfast",
       recipeId: oats.id,

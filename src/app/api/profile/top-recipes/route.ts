@@ -1,28 +1,27 @@
 import { NextResponse } from "next/server";
-import { z } from "zod";
-import { jsonBackendError, readValidatedJsonBody } from "@/lib/auth/http";
-import { createRouteAppBackend, type RouteBackendContext } from "@/lib/backend";
-
-const topRecipeBodySchema = z.object({
-  recipeId: z.string().trim().min(1, "Recipe ID is required."),
-});
+import {
+  createCookBookRouteContext,
+  type CookBookRouteContext,
+} from "@/lib/app";
+import { jsonBackendError, readJsonBody } from "@/lib/auth/http";
 
 export function createProfileTopRecipesHandlers(
-  resolveContext: (request: Request) => Promise<RouteBackendContext> =
-    createRouteAppBackend,
+  resolveContext: (request: Request) => Promise<CookBookRouteContext> =
+    createCookBookRouteContext,
 ) {
   async function POST(request: Request) {
     const context = await resolveContext(request);
-    const body = await readValidatedJsonBody(
-      request,
-      topRecipeBodySchema,
-      "Invalid Top 3 recipe payload.",
-      "Please provide a valid recipe ID.",
-      context,
-    );
-    if (!body.ok) return body.response;
+    const body = await readJsonBody(request);
+    if (!body.ok) {
+      return jsonBackendError(
+        { code: "validation_error", message: "Invalid Top 3 recipe payload." },
+        context,
+      );
+    }
 
-    const result = await context.backend.pinTopRecipe(body.data.recipeId);
+    const recipeId =
+      typeof body.data.recipeId === "string" ? body.data.recipeId : "";
+    const result = await context.app.setTopRecipePinned(recipeId, true);
     if (!result.ok) {
       return jsonBackendError(result.error, context);
     }
@@ -36,16 +35,17 @@ export function createProfileTopRecipesHandlers(
 
   async function DELETE(request: Request) {
     const context = await resolveContext(request);
-    const body = await readValidatedJsonBody(
-      request,
-      topRecipeBodySchema,
-      "Invalid Top 3 recipe payload.",
-      "Please provide a valid recipe ID.",
-      context,
-    );
-    if (!body.ok) return body.response;
+    const body = await readJsonBody(request);
+    if (!body.ok) {
+      return jsonBackendError(
+        { code: "validation_error", message: "Invalid Top 3 recipe payload." },
+        context,
+      );
+    }
 
-    const result = await context.backend.unpinTopRecipe(body.data.recipeId);
+    const recipeId =
+      typeof body.data.recipeId === "string" ? body.data.recipeId : "";
+    const result = await context.app.setTopRecipePinned(recipeId, false);
     if (!result.ok) {
       return jsonBackendError(result.error, context);
     }

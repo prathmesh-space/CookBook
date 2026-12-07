@@ -6,14 +6,12 @@ import { TodaysMealsCommandCenter } from "@/components/home/TodaysMealsCommandCe
 import { buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { MealSlotPixelIcon } from "@/components/ui/MealSlotPixelIcon";
-import { getServerSession } from "@/lib/auth/session";
-import { getAppBackend } from "@/lib/backend";
+import { getCookBookApp } from "@/lib/app";
 import type { Recipe } from "@/lib/domain/types";
 import { toLocalDateString } from "@/lib/planner/meal-plan";
 import {
   MEAL_SLOTS,
   MEAL_SLOT_LABELS,
-  redactPublicCatalogPage,
 } from "@/lib/recipes/catalog";
 import { computeTotalMinutes } from "@/lib/recipes/timing";
 
@@ -30,23 +28,21 @@ function selectCatalogShelf(
 }
 
 export default async function HomePage() {
-  const backend = getAppBackend();
-  const session = await getServerSession();
+  const app = await getCookBookApp();
+  const session = await app.getSession();
   const today = toLocalDateString(new Date());
 
   const [catalogResult, feedResult, plannedResult, goalResult] =
     await Promise.all([
-      backend.queryCatalogRecipes({ mode: "search", page: 1, pageSize: 12 }),
-      backend.queryFeedRecipes({ sort: "newest", page: 1, pageSize: 3 }),
+      app.queryCatalogRecipes({ mode: "search", page: 1, pageSize: 12 }),
+      app.queryFeedRecipes({ sort: "newest", page: 1, pageSize: 3 }),
       session
-        ? backend.listPlannedMeals({ startDate: today, endDate: today })
+        ? app.listPlannedMeals({ startDate: today, endDate: today })
         : Promise.resolve(null),
-      session ? backend.getNutritionGoal() : Promise.resolve(null),
+      session ? app.getNutritionGoal() : Promise.resolve(null),
     ]);
 
-  const catalogItems = catalogResult.ok
-    ? redactPublicCatalogPage(catalogResult.data).items
-    : [];
+  const catalogItems = catalogResult.ok ? catalogResult.data.items : [];
   const feedItems = feedResult.ok ? feedResult.data.items : [];
   const todayMeals =
     plannedResult && plannedResult.ok ? plannedResult.data : [];

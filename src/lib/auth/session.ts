@@ -1,11 +1,14 @@
 import { cache } from "react";
 import { redirect } from "next/navigation";
+import { getCookBookApp } from "@/lib/app";
 import { buildLoginRedirectUrl } from "@/lib/auth/routes";
-import { getAppBackend } from "@/lib/backend";
 import type { UserSession } from "@/lib/domain/types";
 
 export const getServerSession = cache(
-  async (): Promise<UserSession | null> => getAppBackend().getSession(),
+  async (): Promise<UserSession | null> => {
+    const app = await getCookBookApp();
+    return app.getSession();
+  },
 );
 
 /**

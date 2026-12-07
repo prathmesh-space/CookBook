@@ -6,19 +6,17 @@ import { createOAuthPostHandler } from "@/app/api/auth/oauth/route";
 import { createSignupPostHandler } from "@/app/api/auth/signup/route";
 import { createProfileHandlers } from "@/app/api/profile/route";
 import { createAuthCallbackGetHandler } from "@/app/auth/callback/route";
-import {
-  createInMemoryAppBackend,
-  createInMemoryStore,
-} from "@/lib/backend/in-memory";
-import type { RouteBackendContext } from "@/lib/backend";
+import { createCookBookApp, type CookBookRouteContext } from "@/lib/app";
+import { createInMemoryStore } from "@/lib/backend/in-memory-persistence";
+import { createInMemoryPersistenceAdapter } from "@/lib/backend/in-memory-persistence";
 import { evaluateProxyRequest } from "@/lib/auth/proxy";
 
 function createTestRouteContext(
-  backend = createInMemoryAppBackend(),
+  app = createCookBookApp(createInMemoryPersistenceAdapter()),
   cookieTracker?: { setCount: number; cleared: boolean },
-): RouteBackendContext {
+): CookBookRouteContext {
   return {
-    backend,
+    app,
     applyCookies(response: NextResponse) {
       if (cookieTracker) {
         response.headers.set("x-test-cookies-applied", "1");
@@ -33,15 +31,17 @@ describe("Auth and Profile Route Handlers", () => {
   it("signs up, creates session, rejects duplicate email, and logs in/out", async () => {
     const store = createInMemoryStore();
     let token: string | null = null;
-    const resolveContext = async (): Promise<RouteBackendContext> =>
+    const resolveContext = async (): Promise<CookBookRouteContext> =>
       createTestRouteContext(
-        createInMemoryAppBackend({
-          store,
-          getSessionToken: () => token,
-          setSessionToken: (next) => {
-            token = next;
-          },
-        }),
+        createCookBookApp(
+          createInMemoryPersistenceAdapter({
+            store,
+            getSessionToken: () => token,
+            setSessionToken: (next) => {
+              token = next;
+            },
+          }),
+        ),
       );
 
     const signup = createSignupPostHandler(resolveContext);
@@ -136,15 +136,17 @@ describe("Auth and Profile Route Handlers", () => {
       },
     });
     let token: string | null = null;
-    const resolveContext = async (): Promise<RouteBackendContext> =>
+    const resolveContext = async (): Promise<CookBookRouteContext> =>
       createTestRouteContext(
-        createInMemoryAppBackend({
-          store,
-          getSessionToken: () => token,
-          setSessionToken: (next) => {
-            token = next;
-          },
-        }),
+        createCookBookApp(
+          createInMemoryPersistenceAdapter({
+            store,
+            getSessionToken: () => token,
+            setSessionToken: (next) => {
+              token = next;
+            },
+          }),
+        ),
       );
 
     const oauthStart = createOAuthPostHandler(resolveContext);
@@ -205,15 +207,17 @@ describe("Auth and Profile Route Handlers", () => {
   it("enforces auth and owner isolation on /api/profile", async () => {
     const store = createInMemoryStore();
     let activeToken: string | null = null;
-    const resolveContext = async (): Promise<RouteBackendContext> =>
+    const resolveContext = async (): Promise<CookBookRouteContext> =>
       createTestRouteContext(
-        createInMemoryAppBackend({
-          store,
-          getSessionToken: () => activeToken,
-          setSessionToken: (next) => {
-            activeToken = next;
-          },
-        }),
+        createCookBookApp(
+          createInMemoryPersistenceAdapter({
+            store,
+            getSessionToken: () => activeToken,
+            setSessionToken: (next) => {
+              activeToken = next;
+            },
+          }),
+        ),
       );
 
     const { GET, PATCH } = createProfileHandlers(resolveContext);

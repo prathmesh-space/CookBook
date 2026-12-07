@@ -6,25 +6,25 @@ import { createProfileHandlers } from "@/app/api/profile/route";
 import { createProfileAvatarHandlers } from "@/app/api/profile/avatar/route";
 import { createProfileTopRecipesHandlers } from "@/app/api/profile/top-recipes/route";
 import { createPublicProfileGetHandler } from "@/app/api/u/[username]/route";
-import type { RouteBackendContext } from "@/lib/backend";
-import {
-  createInMemoryAppBackend,
-  createInMemoryStore,
-} from "@/lib/backend/in-memory";
+import { createCookBookApp, type CookBookRouteContext } from "@/lib/app";
+import { createInMemoryStore } from "@/lib/backend/in-memory-persistence";
+import { createInMemoryPersistenceAdapter } from "@/lib/backend/in-memory-persistence";
 import { BASELINE_CATALOG_RECIPES } from "@/lib/backend/seed";
 import type { Recipe } from "@/lib/domain/types";
 
 function createContextHarness() {
   const store = createInMemoryStore({ recipes: BASELINE_CATALOG_RECIPES });
   let token: string | null = null;
-  const resolveContext = async (): Promise<RouteBackendContext> => ({
-    backend: createInMemoryAppBackend({
-      store,
-      getSessionToken: () => token,
-      setSessionToken: (next) => {
-        token = next;
-      },
-    }),
+  const resolveContext = async (): Promise<CookBookRouteContext> => ({
+    app: createCookBookApp(
+      createInMemoryPersistenceAdapter({
+        store,
+        getSessionToken: () => token,
+        setSessionToken: (next) => {
+          token = next;
+        },
+      }),
+    ),
     applyCookies(response: NextResponse) {
       response.headers.set("Cache-Control", "private, no-store");
       return response;
@@ -129,18 +129,19 @@ describe("Public Profile, Username & Top 3 API Routes", () => {
     });
 
     const ctx = await resolveContext();
-    const exchanged = await ctx.backend.exchangeOAuthCode("google-code-1");
+    const exchanged = await ctx.app.exchangeOAuthCode("google-code-1");
     expect(exchanged.ok).toBe(true);
     if (!exchanged.ok) return;
     expect(exchanged.data.user.username).toBeNull();
 
-    const created = await ctx.backend.createCustomRecipe(
+    const created = await ctx.app.createRecipe(
+      "custom",
       makeCustomInput("OAuth Pasta"),
     );
     expect(created.ok).toBe(true);
     if (!created.ok) return;
 
-    const blockedPublish = await ctx.backend.setRecipePublished(
+    const blockedPublish = await ctx.app.setRecipePublished(
       created.data.id,
       true,
     );
@@ -170,7 +171,7 @@ describe("Public Profile, Username & Top 3 API Routes", () => {
     expect(patchBody.profile.username).toBe("oauth_chef");
     expect(patchBody.profile.bio).toBe("Cooking simple weeknight meals.");
 
-    const allowedPublish = await ctx.backend.setRecipePublished(
+    const allowedPublish = await ctx.app.setRecipePublished(
       created.data.id,
       true,
     );
@@ -181,21 +182,23 @@ describe("Public Profile, Username & Top 3 API Routes", () => {
     const { store, resolveContext, setToken } = createContextHarness();
 
     // Create another user with a public recipe and a private recipe
-    const otherBackend = (await resolveContext()).backend;
-    await otherBackend.signUpWithEmail({
+    const otherApp = (await resolveContext()).app;
+    await otherApp.signUpWithEmail({
       displayName: "Chef Bob",
       username: "chef_bob",
       email: "bob@example.com",
       password: "password-123",
     });
-    const bobPub = await otherBackend.createCustomRecipe(
+    const bobPub = await otherApp.createRecipe(
+      "custom",
       makeCustomInput("Bob Public Soup"),
     );
     expect(bobPub.ok).toBe(true);
     if (!bobPub.ok) return;
-    await otherBackend.setRecipePublished(bobPub.data.id, true);
+    await otherApp.setRecipePublished(bobPub.data.id, true);
 
-    const bobPriv = await otherBackend.createCustomRecipe(
+    const bobPriv = await otherApp.createRecipe(
+      "custom",
       makeCustomInput("Bob Secret Stew"),
     );
     expect(bobPriv.ok).toBe(true);
@@ -203,28 +206,31 @@ describe("Public Profile, Username & Top 3 API Routes", () => {
 
     // Sign up Ada in a fresh session
     setToken(null);
-    const adaBackend = (await resolveContext()).backend;
-    await adaBackend.signUpWithEmail({
+    const adaApp = (await resolveContext()).app;
+    await adaApp.signUpWithEmail({
       displayName: "Chef Ada",
       username: "chef_ada",
       email: "ada@example.com",
       password: "password-123",
     });
 
-    const adaPub1 = await adaBackend.createCustomRecipe(
+    const adaPub1 = await adaApp.createRecipe(
+      "custom",
       makeCustomInput("Ada Tart"),
     );
-    const adaPub2 = await adaBackend.createCustomRecipe(
+    const adaPub2 = await adaApp.createRecipe(
+      "custom",
       makeCustomInput("Ada Salad"),
     );
-    const adaPriv = await adaBackend.createCustomRecipe(
+    const adaPriv = await adaApp.createRecipe(
+      "custom",
       makeCustomInput("Ada Secret Draft"),
     );
     expect(adaPub1.ok && adaPub2.ok && adaPriv.ok).toBe(true);
     if (!adaPub1.ok || !adaPub2.ok || !adaPriv.ok) return;
 
-    await adaBackend.setRecipePublished(adaPub1.data.id, true);
-    await adaBackend.setRecipePublished(adaPub2.data.id, true);
+    await adaApp.setRecipePublished(adaPub1.data.id, true);
+    await adaApp.setRecipePublished(adaPub2.data.id, true);
 
     const profileHandlers = createProfileHandlers(resolveContext);
     const topHandlers = createProfileTopRecipesHandlers(resolveContext);
@@ -291,10 +297,10 @@ describe("Public Profile, Username & Top 3 API Routes", () => {
     expect(pin4.status).toBe(400);
 
     // Unpublish Ada's Salad -> gracefully dropped from public profile topRecipes
-    await adaBackend.setRecipePublished(adaPub2.data.id, false);
+    await adaApp.setRecipePublished(adaPub2.data.id, false);
 
     // Delete Ada's Tart -> gracefully dropped too
-    await adaBackend.deleteCookbookRecipe(adaPub1.data.id);
+    await adaApp.deleteCookbookRecipe(adaPub1.data.id);
 
     const res = await publicGet(
       new Request("http://localhost/api/u/CHEF_ADA"),
@@ -310,7 +316,7 @@ describe("Public Profile, Username & Top 3 API Routes", () => {
   it("GET /api/u/[username] returns public profile & stats and never leaks email, dietaryPreferences, private recipes, recipe_notes, or cook_logs", async () => {
     const { store, resolveContext } = createContextHarness();
     const ctx = await resolveContext();
-    const signup = await ctx.backend.signUpWithEmail({
+    const signup = await ctx.app.signUpWithEmail({
       displayName: "Chef Ada",
       username: "ada_public",
       email: "ada-secret@example.com",
@@ -318,7 +324,7 @@ describe("Public Profile, Username & Top 3 API Routes", () => {
     });
     expect(signup.ok).toBe(true);
 
-    await ctx.backend.updateProfile({
+    await ctx.app.updateProfile({
       bio: "Home baker & pasta nerd.",
       dietaryPreferences: ["vegan", "peanut-free"],
       socialLinks: {
@@ -327,17 +333,19 @@ describe("Public Profile, Username & Top 3 API Routes", () => {
       },
     });
 
-    const pubRecipe = await ctx.backend.createCustomRecipe(
+    const pubRecipe = await ctx.app.createRecipe(
+      "custom",
       makeCustomInput("Public Focaccia"),
     );
-    const privRecipe = await ctx.backend.createCustomRecipe(
+    const privRecipe = await ctx.app.createRecipe(
+      "custom",
       makeCustomInput("Private Secret Sauce"),
     );
     expect(pubRecipe.ok && privRecipe.ok).toBe(true);
     if (!pubRecipe.ok || !privRecipe.ok) return;
 
-    await ctx.backend.setRecipePublished(pubRecipe.data.id, true);
-    await ctx.backend.setRecipeFavorite(pubRecipe.data.id, true);
+    await ctx.app.setRecipePublished(pubRecipe.data.id, true);
+    await ctx.app.setRecipeFavorite(pubRecipe.data.id, true);
 
     // Simulate any private notes/cook logs fields if attached to store records
     const storedPub = store.recipes.find((r) => r.id === pubRecipe.data.id) as
@@ -449,14 +457,15 @@ describe("Public Profile, Username & Top 3 API Routes", () => {
     expect(patchBody.profile.avatarUrl).toBe(uploadBody.avatarUrl);
 
     const ctx = await resolveContext();
-    const created = await ctx.backend.createCustomRecipe(
+    const created = await ctx.app.createRecipe(
+      "custom",
       makeCustomInput("Avatar Focaccia"),
     );
     expect(created.ok).toBe(true);
     if (!created.ok) return;
-    await ctx.backend.setRecipePublished(created.data.id, true);
+    await ctx.app.setRecipePublished(created.data.id, true);
 
-    const feedRes = await ctx.backend.queryFeedRecipes();
+    const feedRes = await ctx.app.queryFeedRecipes();
     expect(feedRes.ok).toBe(true);
     if (feedRes.ok) {
       expect(feedRes.data.items[0].creator.avatarUrl).toBe(
@@ -465,11 +474,11 @@ describe("Public Profile, Username & Top 3 API Routes", () => {
       expect(feedRes.data.items[0].creator.username).toBe("chef_avatar");
     }
 
-    const detailRes = await ctx.backend.getCatalogRecipeById(created.data.id);
+    const detailRes = await ctx.app.getCatalogRecipeDetail(created.data.id);
     expect(detailRes.ok).toBe(true);
     if (detailRes.ok) {
-      expect(detailRes.data.authorAvatarUrl).toBe(uploadBody.avatarUrl);
-      expect(detailRes.data.authorUsername).toBe("chef_avatar");
+      expect(detailRes.data.recipe.authorAvatarUrl).toBe(uploadBody.avatarUrl);
+      expect(detailRes.data.recipe.authorUsername).toBe("chef_avatar");
     }
   });
 });

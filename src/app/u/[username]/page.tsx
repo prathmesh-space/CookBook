@@ -1,7 +1,6 @@
 import { notFound } from "next/navigation";
 import { PublicProfileView } from "@/components/profile/PublicProfileView";
-import { getServerSession } from "@/lib/auth/session";
-import { getAppBackend } from "@/lib/backend";
+import { getCookBookApp } from "@/lib/app";
 
 export default async function PublicProfilePage({
   params,
@@ -9,10 +8,10 @@ export default async function PublicProfilePage({
   params: Promise<{ username: string }>;
 }) {
   const { username } = await params;
-  const backend = getAppBackend();
+  const app = await getCookBookApp();
   const [profileResult, session] = await Promise.all([
-    backend.getPublicProfileByUsername(username),
-    getServerSession(),
+    app.getPublicProfileByUsername(username),
+    app.getSession(),
   ]);
 
   if (!profileResult.ok) {

@@ -3,9 +3,9 @@ import { notFound } from "next/navigation";
 import { RecipeAuthorForm } from "@/components/cookbook/RecipeAuthorForm";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { getCookBookApp } from "@/lib/app";
 import { sanitizeBackendError } from "@/lib/auth/http";
 import { requireServerSession } from "@/lib/auth/session";
-import { getAppBackend } from "@/lib/backend";
 
 export const dynamic = "force-dynamic";
 
@@ -18,7 +18,8 @@ export default async function EditCookbookRecipePage({
 }: EditCookbookRecipePageProps) {
   const { id } = await params;
   await requireServerSession(`/cookbook/${id}/edit`);
-  const result = await getAppBackend().getCookbookRecipeById(id);
+  const app = await getCookBookApp();
+  const result = await app.getCookbookRecipeById(id);
 
   if (!result.ok) {
     if (result.error.code === "not_found") {

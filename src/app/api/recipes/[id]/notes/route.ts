@@ -1,11 +1,13 @@
 import { NextResponse } from "next/server";
-import { jsonBackendError, readValidatedJsonBody } from "@/lib/auth/http";
-import { createRouteAppBackend, type RouteBackendContext } from "@/lib/backend";
-import { upsertRecipeNoteSchema } from "@/lib/recipes/kitchen-log";
+import {
+  createCookBookRouteContext,
+  type CookBookRouteContext,
+} from "@/lib/app";
+import { jsonBackendError, readJsonBody } from "@/lib/auth/http";
 
 export function createRecipeNotesHandlers(
-  resolveContext: (request: Request) => Promise<RouteBackendContext> =
-    createRouteAppBackend,
+  resolveContext: (request: Request) => Promise<CookBookRouteContext> =
+    createCookBookRouteContext,
 ) {
   async function GET(
     request: Request,
@@ -13,10 +15,10 @@ export function createRecipeNotesHandlers(
   ) {
     const context = await resolveContext(request);
     const { id } = await routeContext.params;
-    const result = await context.backend.getRecipeNote(id);
+    const result = await context.app.getRecipeNote(id);
 
     if (!result.ok) {
-      return jsonBackendError(result.error, context);
+      return context.applyCookies(jsonBackendError(result.error));
     }
 
     return context.applyCookies(
@@ -29,27 +31,20 @@ export function createRecipeNotesHandlers(
     routeContext: { params: Promise<{ id: string }> },
   ) {
     const context = await resolveContext(request);
-    const session = await context.backend.getSession();
-    if (!session) {
-      return jsonBackendError(
-        { code: "unauthorized", message: "Sign in to save Private Notes." },
-        context,
+    const { id } = await routeContext.params;
+    const body = await readJsonBody(request);
+    if (!body.ok) {
+      return context.applyCookies(
+        jsonBackendError({
+          code: "validation_error",
+          message: "Invalid Private Note payload.",
+        }),
       );
     }
 
-    const { id } = await routeContext.params;
-    const body = await readValidatedJsonBody(
-      request,
-      upsertRecipeNoteSchema,
-      "Invalid Private Note payload.",
-      "Please provide a valid Private Note.",
-      context,
-    );
-    if (!body.ok) return body.response;
-
-    const result = await context.backend.upsertRecipeNote(id, body.data);
+    const result = await context.app.upsertRecipeNote(id, body.data);
     if (!result.ok) {
-      return jsonBackendError(result.error, context);
+      return context.applyCookies(jsonBackendError(result.error));
     }
 
     return context.applyCookies(
@@ -63,10 +58,10 @@ export function createRecipeNotesHandlers(
   ) {
     const context = await resolveContext(request);
     const { id } = await routeContext.params;
-    const result = await context.backend.deleteRecipeNote(id);
+    const result = await context.app.deleteRecipeNote(id);
 
     if (!result.ok) {
-      return jsonBackendError(result.error, context);
+      return context.applyCookies(jsonBackendError(result.error));
     }
 
     return context.applyCookies(

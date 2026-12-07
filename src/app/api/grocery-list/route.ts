@@ -1,17 +1,19 @@
 import { NextResponse } from "next/server";
-import { jsonBackendError, readValidatedJsonBody } from "@/lib/auth/http";
-import { createRouteAppBackend, type RouteBackendContext } from "@/lib/backend";
-import { postGroceryListSchema } from "@/lib/grocery/aggregator";
+import {
+  createCookBookRouteContext,
+  type CookBookRouteContext,
+} from "@/lib/app";
+import { jsonBackendError, readJsonBody } from "@/lib/auth/http";
 
 export function createGroceryListHandlers(
-  resolveContext: (request: Request) => Promise<RouteBackendContext> =
-    createRouteAppBackend,
+  resolveContext: (request: Request) => Promise<CookBookRouteContext> =
+    createCookBookRouteContext,
 ) {
   async function GET(request: Request) {
     const context = await resolveContext(request);
-    const result = await context.backend.listGroceryItems();
+    const result = await context.app.listGroceryItems();
     if (!result.ok) {
-      return jsonBackendError(result.error, context);
+      return context.applyCookies(jsonBackendError(result.error));
     }
 
     return context.applyCookies(
@@ -21,36 +23,19 @@ export function createGroceryListHandlers(
 
   async function POST(request: Request) {
     const context = await resolveContext(request);
-    const session = await context.backend.getSession();
-    if (!session) {
-      return jsonBackendError(
-        {
-          code: "unauthorized",
-          message: "Sign in to update your Grocery List.",
-        },
-        context,
+    const body = await readJsonBody(request);
+    if (!body.ok) {
+      return context.applyCookies(
+        jsonBackendError({
+          code: "validation_error",
+          message: "Invalid Grocery List payload.",
+        }),
       );
     }
 
-    const body = await readValidatedJsonBody(
-      request,
-      postGroceryListSchema,
-      "Invalid Grocery List payload.",
-      "Please check your Grocery List input.",
-      context,
-    );
-    if (!body.ok) return body.response;
-
-    const payload = body.data;
-    const result =
-      payload.mode === "manual"
-        ? await context.backend.addManualGroceryItem(payload)
-        : payload.mode === "recipe"
-          ? await context.backend.addRecipeToGroceryList(payload)
-          : await context.backend.addMealPlanToGroceryList(payload);
-
+    const result = await context.app.addToGroceryList(body.data);
     if (!result.ok) {
-      return jsonBackendError(result.error, context);
+      return context.applyCookies(jsonBackendError(result.error));
     }
 
     return context.applyCookies(
@@ -60,9 +45,9 @@ export function createGroceryListHandlers(
 
   async function DELETE(request: Request) {
     const context = await resolveContext(request);
-    const result = await context.backend.clearCheckedGroceryItems();
+    const result = await context.app.clearCheckedGroceryItems();
     if (!result.ok) {
-      return jsonBackendError(result.error, context);
+      return context.applyCookies(jsonBackendError(result.error));
     }
 
     return context.applyCookies(

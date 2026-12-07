@@ -3,11 +3,8 @@ import { notFound } from "next/navigation";
 import { RecipeDetailView } from "@/components/recipes/RecipeDetailView";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { getCookBookApp } from "@/lib/app";
 import { sanitizeBackendError } from "@/lib/auth/http";
-import { getServerSession } from "@/lib/auth/session";
-import { getAppBackend } from "@/lib/backend";
-import { redactPublicCatalogRecipe } from "@/lib/recipes/catalog";
-import { loadSavedCatalogMap } from "@/lib/recipes/cookbook";
 
 export const dynamic = "force-dynamic";
 
@@ -19,11 +16,8 @@ export default async function CatalogRecipeDetailPage({
   params,
 }: CatalogRecipeDetailPageProps) {
   const { id } = await params;
-  const backend = getAppBackend();
-  const [session, result] = await Promise.all([
-    getServerSession(),
-    backend.getCatalogRecipeById(id),
-  ]);
+  const app = await getCookBookApp();
+  const result = await app.getCatalogRecipeDetail(id);
 
   if (!result.ok) {
     if (result.error.code === "not_found") {
@@ -55,36 +49,30 @@ export default async function CatalogRecipeDetailPage({
     );
   }
 
-  const isRecipeOwner = Boolean(
-    session &&
-      result.data.ownerId &&
-      result.data.ownerId === session.user.id,
-  );
-
-  const [initialSavedRecipeId, noteResult, logsResult, likesResult, commentsResult] =
-    await Promise.all([
-      session
-        ? loadSavedCatalogMap(backend).then((map) => map[result.data.id] ?? null)
-        : Promise.resolve(null),
-      session ? backend.getRecipeNote(result.data.id) : Promise.resolve(null),
-      session ? backend.listCookLogs(result.data.id) : Promise.resolve(null),
-      backend.getRecipeLikes(result.data.id),
-      backend.listRecipeComments(result.data.id),
-    ]);
+  const {
+    recipe,
+    isOwner,
+    savedRecipeId,
+    privateNote,
+    cookLogs,
+    likesSummary,
+    comments,
+    viewer,
+  } = result.data;
 
   return (
     <RecipeDetailView
-      recipe={redactPublicCatalogRecipe(result.data)}
+      recipe={recipe}
       mode="catalog"
-      isAuthenticated={Boolean(session)}
-      initialSavedRecipeId={initialSavedRecipeId}
-      initialPrivateNote={noteResult?.ok ? noteResult.data : null}
-      initialCookLogs={logsResult?.ok ? logsResult.data : []}
-      initialLikesSummary={likesResult.ok ? likesResult.data : null}
-      initialComments={commentsResult.ok ? commentsResult.data : []}
-      currentUserId={session?.user.id ?? null}
-      currentUsername={session?.user.username ?? null}
-      isRecipeOwner={isRecipeOwner}
+      isAuthenticated={Boolean(viewer)}
+      initialSavedRecipeId={savedRecipeId}
+      initialPrivateNote={privateNote}
+      initialCookLogs={cookLogs}
+      initialLikesSummary={likesSummary}
+      initialComments={comments}
+      currentUserId={viewer?.userId ?? null}
+      currentUsername={viewer?.username ?? null}
+      isRecipeOwner={isOwner}
     />
   );
 }

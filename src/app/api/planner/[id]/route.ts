@@ -1,11 +1,13 @@
 import { NextResponse } from "next/server";
-import { jsonBackendError, readValidatedJsonBody } from "@/lib/auth/http";
-import { createRouteAppBackend, type RouteBackendContext } from "@/lib/backend";
-import { updatePlannedMealSchema } from "@/lib/planner/meal-plan";
+import {
+  createCookBookRouteContext,
+  type CookBookRouteContext,
+} from "@/lib/app";
+import { jsonBackendError, readJsonBody } from "@/lib/auth/http";
 
 export function createPlannerItemHandlers(
-  resolveContext: (request: Request) => Promise<RouteBackendContext> =
-    createRouteAppBackend,
+  resolveContext: (request: Request) => Promise<CookBookRouteContext> =
+    createCookBookRouteContext,
 ) {
   async function PATCH(
     request: Request,
@@ -14,18 +16,19 @@ export function createPlannerItemHandlers(
     const context = await resolveContext(request);
     const { id } = await routeContext.params;
 
-    const body = await readValidatedJsonBody(
-      request,
-      updatePlannedMealSchema,
-      "Invalid meal update payload.",
-      "Please check your meal update inputs.",
-      context,
-    );
-    if (!body.ok) return body.response;
+    const body = await readJsonBody(request);
+    if (!body.ok) {
+      return context.applyCookies(
+        jsonBackendError({
+          code: "validation_error",
+          message: "Invalid meal update payload.",
+        }),
+      );
+    }
 
-    const result = await context.backend.updatePlannedMeal(id, body.data);
+    const result = await context.app.updatePlannedMeal(id, body.data);
     if (!result.ok) {
-      return jsonBackendError(result.error, context);
+      return context.applyCookies(jsonBackendError(result.error));
     }
 
     return context.applyCookies(
@@ -40,9 +43,9 @@ export function createPlannerItemHandlers(
     const context = await resolveContext(request);
     const { id } = await routeContext.params;
 
-    const result = await context.backend.removePlannedMeal(id);
+    const result = await context.app.removePlannedMeal(id);
     if (!result.ok) {
-      return jsonBackendError(result.error, context);
+      return context.applyCookies(jsonBackendError(result.error));
     }
 
     return context.applyCookies(

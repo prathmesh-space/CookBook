@@ -12,6 +12,10 @@ _Avoid_: Meal (when referring to the dish itself), GPT response
 A user's private library of recipes they saved (as independent snapshot copies), authored, imported, or generated.
 _Avoid_: SavedMeals, UserData, Collection
 
+**CookBookApp**:
+The unified application module that enforces CookBook's rules—session access, Recipe publishing and Variation attribution, Public Profile Top 3 pinning, and Grocery List aggregation—above the persistence seam.
+_Avoid_: Cookbook (when referring to the application module rather than a user's private Recipe library), AppBackend service
+
 **Imported Recipe**:
 A private Cookbook Recipe clipped from an external URL or pasted text with source attribution, kept non-publishable unless adapted into a Variation.
 _Avoid_: Scraped post, public repost

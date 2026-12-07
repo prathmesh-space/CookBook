@@ -2,24 +2,24 @@
 import { NextResponse } from "next/server";
 import { describe, expect, it, vi } from "vitest";
 import { createCookbookImportHandlers } from "@/app/api/cookbook/import/route";
-import type { RouteBackendContext } from "@/lib/backend";
-import {
-  createInMemoryAppBackend,
-  createInMemoryStore,
-} from "@/lib/backend/in-memory";
+import { createCookBookApp, type CookBookRouteContext } from "@/lib/app";
+import { createInMemoryStore } from "@/lib/backend/in-memory-persistence";
+import { createInMemoryPersistenceAdapter } from "@/lib/backend/in-memory-persistence";
 import type { UserProfile } from "@/lib/domain/types";
 import type { CulinaryNutritionService } from "@/lib/nutrition/usda";
 
 function makeContext(
   store: ReturnType<typeof createInMemoryStore>,
   user?: UserProfile,
-): RouteBackendContext {
-  const backend = createInMemoryAppBackend({
-    store,
-    session: user ? { user } : null,
-  });
+): CookBookRouteContext {
+  const app = createCookBookApp(
+    createInMemoryPersistenceAdapter({
+      store,
+      session: user ? { user } : null,
+    }),
+  );
   return {
-    backend,
+    app,
     applyCookies(response: NextResponse) {
       return response;
     },

@@ -1,15 +1,18 @@
 import { NextResponse } from "next/server";
 import {
+  createCookBookRouteContext,
+  type CookBookRouteContext,
+} from "@/lib/app";
+import {
   jsonBackendError,
   readJsonBody,
   resolveRequestOrigin,
 } from "@/lib/auth/http";
 import { sanitizeNextPath } from "@/lib/auth/routes";
-import { createRouteAppBackend, type RouteBackendContext } from "@/lib/backend";
 
 export function createOAuthPostHandler(
-  resolveContext: (request: Request) => Promise<RouteBackendContext> =
-    createRouteAppBackend,
+  resolveContext: (request: Request) => Promise<CookBookRouteContext> =
+    createCookBookRouteContext,
 ) {
   return async function POST(request: Request) {
     const body = await readJsonBody(request);
@@ -32,7 +35,7 @@ export function createOAuthPostHandler(
     }
 
     const context = await resolveContext(request);
-    const result = await context.backend.startGoogleOAuth({
+    const result = await context.app.startGoogleOAuth({
       redirectTo: callbackUrl.toString(),
     });
 

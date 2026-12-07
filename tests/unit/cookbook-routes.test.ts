@@ -3,24 +3,26 @@ import { NextResponse } from "next/server";
 import { describe, expect, it } from "vitest";
 import { createCookbookHandlers } from "@/app/api/cookbook/route";
 import { createCookbookItemHandlers } from "@/app/api/cookbook/[id]/route";
-import type { RouteBackendContext } from "@/lib/backend";
+import { createCookBookApp, type CookBookRouteContext } from "@/lib/app";
 import {
-  createInMemoryAppBackend,
+  createInMemoryPersistenceAdapter,
   createInMemoryStore,
-} from "@/lib/backend/in-memory";
+} from "@/lib/backend/in-memory-persistence";
 import { BASELINE_CATALOG_RECIPES } from "@/lib/backend/seed";
 import type { Recipe, UserProfile } from "@/lib/domain/types";
 
 function makeContextForUser(
   store: ReturnType<typeof createInMemoryStore>,
   user?: UserProfile,
-): RouteBackendContext {
-  const backend = createInMemoryAppBackend({
-    store,
-    session: user ? { user } : null,
-  });
+): CookBookRouteContext {
+  const app = createCookBookApp(
+    createInMemoryPersistenceAdapter({
+      store,
+      session: user ? { user } : null,
+    }),
+  );
   return {
-    backend,
+    app,
     applyCookies(response: NextResponse) {
       response.headers.set("Cache-Control", "private, no-store");
       return response;
@@ -33,6 +35,7 @@ describe("Cookbook API Route Handlers", () => {
     id: "user-ada",
     email: "ada@example.com",
     displayName: "Chef Ada",
+    username: "chef-ada",
     avatarUrl: null,
     dietaryPreferences: [],
   };

@@ -13,13 +13,13 @@ import {
   resolveRequestOrigin,
   sanitizeBackendError,
 } from "@/lib/auth/http";
-import type { RouteBackendContext } from "@/lib/backend";
+import { createCookBookApp } from "@/lib/app";
 import {
-  createInMemoryAppBackend,
+  createInMemoryPersistenceAdapter,
   createInMemoryStore,
-} from "@/lib/backend/in-memory";
+} from "@/lib/backend/in-memory-persistence";
 import { BASELINE_CATALOG_RECIPES } from "@/lib/backend/seed";
-import { createSupabaseAppBackend } from "@/lib/backend/supabase";
+import { createSupabasePersistenceAdapter } from "@/lib/backend/supabase-persistence";
 import { createGeminiRecipeGenerator } from "@/lib/nutrition/providers";
 import { buildAiChefPrompt } from "@/lib/recipes/ai-chef";
 import { MAX_RECIPE_IMAGE_BYTES } from "@/lib/recipes/authoring";
@@ -148,6 +148,38 @@ describe("Security hardening controls", () => {
     }
   });
 
+  it("logs provider details and sanitizes oauth_failed messages at the HTTP boundary", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const sanitized = sanitizeBackendError({
+        code: "oauth_failed",
+        message: "OAuth client_secret=super-secret failed for tenant-123",
+      });
+      expect(sanitized).toEqual({
+        code: "oauth_failed",
+        message: "Unable to start Google sign-in right now.",
+      });
+      expect(spy).toHaveBeenCalledWith(
+        "[oauth_failed]",
+        "OAuth client_secret=super-secret failed for tenant-123",
+      );
+
+      const response = jsonBackendError({
+        code: "oauth_failed",
+        message: "supabase provider error: redirect_uri_mismatch",
+      });
+      expect(response.status).toBe(400);
+      const body = await response.json();
+      expect(body.error).toEqual({
+        code: "oauth_failed",
+        message: "Unable to start Google sign-in right now.",
+      });
+      expect(JSON.stringify(body)).not.toContain("redirect_uri_mismatch");
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
   it("strips ownerId from public catalog detail responses", async () => {
     const publicUserRecipe = {
       ...BASELINE_CATALOG_RECIPES[0],
@@ -156,13 +188,17 @@ describe("Security hardening controls", () => {
       source: "custom" as const,
       isPublic: true,
     };
-    const backend = createInMemoryAppBackend({ recipes: [publicUserRecipe] });
-    const handler = createCatalogRecipeGetHandler(
-      async (): Promise<RouteBackendContext> => ({
-        backend,
-        applyCookies: (res: NextResponse) => res,
-      }),
+    const { createCookBookApp } = await import("@/lib/app");
+    const { createInMemoryPersistenceAdapter } = await import(
+      "@/lib/backend/in-memory-persistence"
     );
+    const app = createCookBookApp(
+      createInMemoryPersistenceAdapter({ recipes: [publicUserRecipe] }),
+    );
+    const handler = createCatalogRecipeGetHandler(async () => ({
+      app,
+      applyCookies: (res: NextResponse) => res,
+    }));
 
     const res = await handler(
       new Request("http://localhost/api/catalog/public-user-recipe"),
@@ -175,20 +211,22 @@ describe("Security hardening controls", () => {
 
   it("rejects oversized image uploads before buffering bytes", async () => {
     const store = createInMemoryStore();
-    const backend = createInMemoryAppBackend({
-      store,
-      session: {
-        user: {
-          id: "user-ada",
-          email: "ada@example.com",
-          displayName: "Chef Ada",
-          avatarUrl: null,
-          dietaryPreferences: [],
+    const app = createCookBookApp(
+      createInMemoryPersistenceAdapter({
+        store,
+        session: {
+          user: {
+            id: "user-ada",
+            email: "ada@example.com",
+            displayName: "Chef Ada",
+            avatarUrl: null,
+            dietaryPreferences: [],
+          },
         },
-      },
-    });
+      }),
+    );
     const { POST } = createCookbookImageHandlers(async () => ({
-      backend,
+      app,
       applyCookies: (res: NextResponse) => res,
     }));
 
@@ -247,23 +285,25 @@ describe("Security hardening controls", () => {
     );
 
     const store = createInMemoryStore();
-    const backend = createInMemoryAppBackend({
-      store,
-      session: {
-        user: {
-          id: "user-ada",
-          email: "ada@example.com",
-          displayName: "Chef Ada",
-          avatarUrl: null,
-          dietaryPreferences: [],
+    const app = createCookBookApp(
+      createInMemoryPersistenceAdapter({
+        store,
+        session: {
+          user: {
+            id: "user-ada",
+            email: "ada@example.com",
+            displayName: "Chef Ada",
+            avatarUrl: null,
+            dietaryPreferences: [],
+          },
         },
-      },
-    });
+      }),
+    );
     const spy = vi.spyOn(console, "error").mockImplementation(() => {});
     try {
       const { POST } = createAiRecommendHandlers({
         resolveContext: async () => ({
-          backend,
+          app,
           applyCookies: (res: NextResponse) => res,
         }),
         resolveProviders: () => ({
@@ -336,6 +376,31 @@ describe("Security hardening controls", () => {
         return { data: { addedCount: 1, updatedCount: 0 }, error: null };
       },
       from(table: string) {
+        if (table === "profiles") {
+          const profileRow = {
+            id: "user-ada",
+            display_name: "Chef Ada",
+            username: "chef_ada",
+            bio: null,
+            social_links: {},
+            avatar_url: null,
+            dietary_preferences: [],
+          };
+          const query = {
+            select: () => query,
+            eq: () => query,
+            maybeSingle: async () => ({ data: profileRow, error: null }),
+          };
+          return query;
+        }
+        if (table === "profile_top_recipes") {
+          const query = {
+            select: () => query,
+            eq: () => query,
+            order: async () => ({ data: [], error: null }),
+          };
+          return query;
+        }
         if (table === "recipes") {
           const filters: Record<string, unknown> = {};
           const query = {
@@ -399,14 +464,15 @@ describe("Security hardening controls", () => {
       },
     } as unknown as SupabaseClient;
 
-    const backend = createSupabaseAppBackend(fakeClient);
-    const saved = await backend.saveRecipeToCookbook(sourceCatalogRow.id);
+    const app = createCookBookApp(createSupabasePersistenceAdapter(fakeClient));
+    const saved = await app.saveRecipeToCookbook(sourceCatalogRow.id);
     expect(saved.ok).toBe(true);
     if (saved.ok) {
       expect(saved.data.id).toBe("saved-copy-1");
     }
 
-    const groceryRes = await backend.addManualGroceryItem({
+    const groceryRes = await app.addToGroceryList({
+      mode: "manual",
       name: "Rolled Oats",
       amount: 2,
       unit: "cup",
@@ -435,8 +501,7 @@ describe("Security hardening controls", () => {
     expect(migrationSql).not.toMatch(/to anon/i);
 
     const store = createInMemoryStore({ recipes: BASELINE_CATALOG_RECIPES });
-    const ada = createInMemoryAppBackend({ store });
-    const anon = createInMemoryAppBackend({ store });
+    const ada = createCookBookApp(createInMemoryPersistenceAdapter({ store }));
 
     await ada.signUpWithEmail({
       email: "ada-sec-notes@example.com",
@@ -445,7 +510,7 @@ describe("Security hardening controls", () => {
       username: "ada-sec-notes",
     });
 
-    const created = await ada.createCustomRecipe({
+    const created = await ada.createRecipe("custom", {
       title: "Ada Public Tart",
       summary: "Tart with secret crust note.",
       servings: 4,
@@ -464,8 +529,11 @@ describe("Security hardening controls", () => {
     });
     await ada.setRecipePublished(created.data.id, true);
 
+    const anonApp = createCookBookApp(
+      createInMemoryPersistenceAdapter({ store }),
+    );
     const catalogGet = createCatalogRecipeGetHandler(async () => ({
-      backend: anon,
+      app: anonApp,
       applyCookies: (response: NextResponse) => response,
     }));
     const publicRes = await catalogGet(

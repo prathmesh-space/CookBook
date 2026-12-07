@@ -2,15 +2,15 @@ import { NextResponse } from "next/server";
 import { describe, expect, it } from "vitest";
 import { createCatalogGetHandler } from "@/app/api/catalog/route";
 import { createCatalogRecipeGetHandler } from "@/app/api/catalog/[id]/route";
-import type { RouteBackendContext } from "@/lib/backend";
-import { createInMemoryAppBackend } from "@/lib/backend/in-memory";
+import { createCookBookApp, type CookBookRouteContext } from "@/lib/app";
+import { createInMemoryPersistenceAdapter } from "@/lib/backend/in-memory-persistence";
 import { BASELINE_CATALOG_RECIPES } from "@/lib/backend/seed";
 import type { Recipe } from "@/lib/domain/types";
 
-function makeRouteContext(recipes: Recipe[]): RouteBackendContext {
-  const backend = createInMemoryAppBackend({ recipes });
+function makeRouteContext(recipes: Recipe[]): CookBookRouteContext {
+  const app = createCookBookApp(createInMemoryPersistenceAdapter({ recipes }));
   return {
-    backend,
+    app,
     applyCookies(response: NextResponse) {
       response.headers.set("Cache-Control", "private, no-store");
       return response;

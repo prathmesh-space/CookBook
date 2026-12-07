@@ -3,11 +3,9 @@ import { NextResponse } from "next/server";
 import { describe, expect, it } from "vitest";
 import { createAiRecommendHandlers } from "@/app/api/ai/recommend/route";
 import { createCookbookHandlers } from "@/app/api/cookbook/route";
-import type { RouteBackendContext } from "@/lib/backend";
-import {
-  createInMemoryAppBackend,
-  createInMemoryStore,
-} from "@/lib/backend/in-memory";
+import { createCookBookApp, type CookBookRouteContext } from "@/lib/app";
+import { createInMemoryStore } from "@/lib/backend/in-memory-persistence";
+import { createInMemoryPersistenceAdapter } from "@/lib/backend/in-memory-persistence";
 import { BASELINE_CATALOG_RECIPES } from "@/lib/backend/seed";
 import type { UserProfile } from "@/lib/domain/types";
 import { createInMemoryUsdaFoodCache } from "@/lib/nutrition/cache";
@@ -17,13 +15,15 @@ import { createCulinaryNutritionService } from "@/lib/nutrition/usda";
 function makeContextForUser(
   store: ReturnType<typeof createInMemoryStore>,
   user?: UserProfile,
-): RouteBackendContext {
-  const backend = createInMemoryAppBackend({
-    store,
-    session: user ? { user } : null,
-  });
+): CookBookRouteContext {
+  const app = createCookBookApp(
+    createInMemoryPersistenceAdapter({
+      store,
+      session: user ? { user } : null,
+    }),
+  );
   return {
-    backend,
+    app,
     applyCookies(response: NextResponse) {
       response.headers.set("Cache-Control", "private, no-store");
       return response;
@@ -92,11 +92,13 @@ describe("POST /api/ai/recommend and AI Recipe saving", () => {
       },
     };
 
-    const userBackend = createInMemoryAppBackend({
-      store,
-      session: { user: ada },
-    });
-    await userBackend.saveRecipeToCookbook(BASELINE_CATALOG_RECIPES[0].id);
+    const userApp = createCookBookApp(
+      createInMemoryPersistenceAdapter({
+        store,
+        session: { user: ada },
+      }),
+    );
+    await userApp.saveRecipeToCookbook(BASELINE_CATALOG_RECIPES[0].id);
 
     const handlers = createAiRecommendHandlers({
       resolveContext: () => Promise.resolve(makeContextForUser(store, ada)),

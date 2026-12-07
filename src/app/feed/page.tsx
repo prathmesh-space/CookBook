@@ -1,15 +1,14 @@
 import { FeedBrowser } from "@/components/feed/FeedBrowser";
-import { getServerSession } from "@/lib/auth/session";
-import { getAppBackend } from "@/lib/backend";
+import { getCookBookApp } from "@/lib/app";
 import type { FeedPageResult } from "@/lib/domain/types";
 
 export const dynamic = "force-dynamic";
 
 export default async function FeedPage() {
-  const backend = getAppBackend();
+  const app = await getCookBookApp();
   const [session, feedResult] = await Promise.all([
-    getServerSession(),
-    backend.queryFeedRecipes({ sort: "newest" }),
+    app.getSession(),
+    app.queryFeedRecipes({ sort: "newest" }),
   ]);
 
   const initialFeed: FeedPageResult = feedResult.ok

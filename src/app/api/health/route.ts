@@ -1,17 +1,17 @@
 import { NextResponse } from "next/server";
-import { getAppBackend } from "@/lib/backend";
-import type { AppBackend } from "@/lib/backend/port";
+import { getCookBookApp, type CookBookApp } from "@/lib/app";
 import { getSupabaseConfigStatus } from "@/lib/env";
 
 export function createHealthGetHandler(
-  resolveBackend: () => Pick<AppBackend, "checkHealth"> = getAppBackend,
+  resolveApp: () => Promise<Pick<CookBookApp, "checkHealth">> = getCookBookApp,
 ) {
   return async function GET() {
     const supabase = getSupabaseConfigStatus();
     const timestamp = new Date().toISOString();
 
     try {
-      const backend = await resolveBackend().checkHealth();
+      const app = await resolveApp();
+      const backend = await app.checkHealth();
       const isReady = backend.status === "ready";
 
       return NextResponse.json(
