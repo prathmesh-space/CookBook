@@ -148,15 +148,41 @@ export function AppShell({ session, children }: AppShellProps) {
                   >
                     <svg
                       aria-hidden="true"
-                      className="h-4 w-5 shrink-0"
+                      className="h-6 w-6 shrink-0"
                       shapeRendering="crispEdges"
-                      viewBox="0 0 20 17"
+                      viewBox="0 0 32 32"
                       xmlns="http://www.w3.org/2000/svg"
                     >
-                      <path
-                        d="M13 0h2v1h-2z M15 1h1v2h-1z M13 2h2v1h-2z M14 3h1v1h-1z M17 1h2v1h-2z M19 2h1v2h-1z M17 3h2v1h-2z M18 4h1v1h-1z M8 1h2v1h-2z M7 2h1v1h-1z M10 2h1v1h-1z M5 3h8v1h-8z M3 4h2v1h-2z M13 4h2v1h-2z M2 5h14v1h-14z M3 7h12v1h-12z M1 8h2v1h-2z M0 9h1v1h-1z M1 10h2v1h-2z M15 8h2v1h-2z M17 9h1v1h-1z M15 10h2v1h-2z M3 8h1v7h-1z M14 8h1v7h-1z M4 15h1v1h-1z M13 15h1v1h-1z M5 16h8v1h-8z M5 9h1v4h-1z M6 14h1v1h-1z"
-                        fill="#4A1F0A"
-                      />
+                      <rect x="1" y="1" width="30" height="30" fill="#4A1F0A" />
+                      <rect x="3" y="3" width="26" height="26" fill="#FFF4D4" />
+                      <rect x="3" y="27" width="26" height="2" fill="#E2B572" />
+                      <rect x="27" y="3" width="2" height="26" fill="#F6D79A" />
+
+                      <rect x="18" y="5" width="2" height="2" fill="#DC9142" />
+                      <rect x="20" y="7" width="2" height="2" fill="#DC9142" />
+                      <rect x="18" y="9" width="2" height="2" fill="#F4A925" />
+
+                      <rect x="23" y="6" width="2" height="2" fill="#DC9142" />
+                      <rect x="25" y="8" width="2" height="2" fill="#F4A925" />
+
+                      <rect x="13" y="7" width="4" height="2" fill="#4A1F0A" />
+                      <rect x="14" y="8" width="2" height="1" fill="#F4A925" />
+                      <rect x="9" y="9" width="12" height="2" fill="#4A1F0A" />
+                      <rect x="10" y="10" width="10" height="1" fill="#B86624" />
+                      <rect x="7" y="11" width="16" height="2" fill="#4A1F0A" />
+                      <rect x="8" y="11" width="14" height="1" fill="#DC9142" />
+
+                      <rect x="4" y="15" width="3" height="2" fill="#4A1F0A" />
+                      <rect x="5" y="16" width="2" height="2" fill="#B86624" />
+                      <rect x="25" y="15" width="3" height="2" fill="#4A1F0A" />
+                      <rect x="25" y="16" width="2" height="2" fill="#B86624" />
+
+                      <rect x="7" y="13" width="18" height="11" fill="#4A1F0A" />
+                      <rect x="9" y="14" width="14" height="9" fill="#A82419" />
+                      <rect x="9" y="14" width="14" height="2" fill="#DC9142" />
+                      <rect x="11" y="17" width="2" height="4" fill="#FFD046" />
+                      <rect x="9" y="23" width="14" height="2" fill="#4A1F0A" />
+                      <rect x="10" y="24" width="12" height="1" fill="#6F2E0E" />
                     </svg>
                     <span>CookBook</span>
                   </Link>
