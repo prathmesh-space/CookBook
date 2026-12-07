@@ -20,6 +20,8 @@ const ERROR_STATUS_MAP: Record<BackendErrorCode, number> = {
 const VALID_HOST_PATTERN = /^[a-zA-Z0-9.-]+(:\d{1,5})?$/;
 const SAFE_BACKEND_ERROR_MESSAGE =
   "Something went wrong. Please try again.";
+const SAFE_OAUTH_ERROR_MESSAGE =
+  "Unable to start Google sign-in right now.";
 
 function parseConfiguredOrigin(raw: string | undefined): URL | null {
   if (!raw) return null;
@@ -117,6 +119,15 @@ export function isTrustedHttpsRequest(
 }
 
 export function sanitizeBackendError(error: BackendError): BackendError {
+  if (error.code === "oauth_failed") {
+    if (error.message) {
+      console.error("[oauth_failed]", error.message);
+    }
+    return {
+      code: "oauth_failed",
+      message: SAFE_OAUTH_ERROR_MESSAGE,
+    };
+  }
   if (error.code !== "backend_error") {
     return error;
   }

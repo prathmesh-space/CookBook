@@ -2023,4 +2023,254 @@ describe("SupabaseAppBackend", () => {
       });
     }
   });
+
+  it("logs provider details server-side and returns static safe message on oauth_failed", async () => {
+    const { client } = createFakeSupabaseClient({});
+    client.auth.signInWithOAuth = vi.fn(async () => ({
+      data: { provider: "google" as const, url: null },
+      error: { message: "Provider secret mismatch: client_secret=xyz" } as never,
+    }));
+    client.auth.exchangeCodeForSession = vi.fn(async () => ({
+      data: { user: null, session: null },
+      error: { message: "PKCE verifier mismatch: raw_token=abc" } as never,
+    }));
+
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const backend = createSupabaseAppBackend(client);
+
+      const startResult = await backend.startGoogleOAuth({
+        redirectTo: "http://localhost:3000/auth/callback",
+      });
+      expect(startResult).toEqual({
+        ok: false,
+        error: {
+          code: "oauth_failed",
+          message: "Unable to start Google sign-in right now.",
+        },
+      });
+      expect(errorSpy).toHaveBeenCalledWith(
+        "[oauth_failed]",
+        "Provider secret mismatch: client_secret=xyz",
+      );
+
+      const exchangeResult = await backend.exchangeOAuthCode("bad-code");
+      expect(exchangeResult).toEqual({
+        ok: false,
+        error: {
+          code: "oauth_failed",
+          message: "Unable to start Google sign-in right now.",
+        },
+      });
+      expect(errorSpy).toHaveBeenCalledWith(
+        "[oauth_failed]",
+        "PKCE verifier mismatch: raw_token=abc",
+      );
+    } finally {
+      errorSpy.mockRestore();
+    }
+  });
+
+  it("routes Top 3 mutations through atomic Postgres RPCs and handles concurrency and invalid inputs", async () => {
+    const userId = "20000000-0000-4000-8000-000000000010";
+    const r1 = "10000000-0000-4000-8000-000000000011";
+    const r2 = "10000000-0000-4000-8000-000000000012";
+    const r3 = "10000000-0000-4000-8000-000000000013";
+    const r4 = "10000000-0000-4000-8000-000000000014";
+    const privateId = "10000000-0000-4000-8000-000000000015";
+
+    const publicIds = new Set([r1, r2, r3, r4]);
+    let topRecipeIds: string[] = [];
+    const rpcCalls: Array<{ fn: string; params: Record<string, unknown> }> = [];
+    const directTableWrites: string[] = [];
+
+    const { client } = createFakeSupabaseClient({
+      user: { id: userId, email: "ada@example.com" } as User,
+      profiles: [
+        {
+          id: userId,
+          display_name: "Chef Ada",
+          avatar_url: null,
+          dietary_preferences: [],
+        },
+      ],
+    });
+
+    const baseFrom = client.from.bind(client);
+    (client as unknown as { from: (table: string) => unknown }).from = (
+      table: string,
+    ) => {
+      if (table === "profile_top_recipes") {
+        return {
+          select() {
+            const query = {
+              eq() {
+                return query;
+              },
+              order: async () => ({
+                data: topRecipeIds.map((recipe_id, idx) => ({
+                  recipe_id,
+                  position: idx + 1,
+                })),
+                error: null,
+              }),
+            };
+            return query;
+          },
+          delete() {
+            directTableWrites.push("delete");
+            throw new Error("Non-atomic direct delete should not be called");
+          },
+          insert() {
+            directTableWrites.push("insert");
+            throw new Error("Non-atomic direct insert should not be called");
+          },
+        };
+      }
+      return baseFrom(table);
+    };
+
+    const rpcSpy = vi.fn(
+      async (fn: string, params: Record<string, unknown>) => {
+        rpcCalls.push({ fn, params });
+        if (fn === "set_profile_top_recipes") {
+          const ids = (params.p_recipe_ids as string[]) ?? [];
+          if (ids.length > 3) {
+            return {
+              data: null,
+              error: {
+                code: "22023",
+                message: "You can pin at most 3 favorite recipes.",
+              },
+            };
+          }
+          if (ids.some((id) => !publicIds.has(id))) {
+            return {
+              data: null,
+              error: {
+                code: "22023",
+                message: "Top 3 favorites can only include public recipes.",
+              },
+            };
+          }
+          topRecipeIds = [...ids];
+          return { data: [...topRecipeIds], error: null };
+        }
+        if (fn === "pin_profile_top_recipe") {
+          const recipeId = params.p_recipe_id as string;
+          if (!publicIds.has(recipeId)) {
+            return {
+              data: null,
+              error: {
+                code: "22023",
+                message: "Only public recipes can be pinned to Top 3.",
+              },
+            };
+          }
+          if (!topRecipeIds.includes(recipeId)) {
+            if (topRecipeIds.length >= 3) {
+              return {
+                data: null,
+                error: {
+                  code: "22023",
+                  message: "You can pin at most 3 favorite recipes.",
+                },
+              };
+            }
+            topRecipeIds = [...topRecipeIds, recipeId];
+          }
+          return { data: [...topRecipeIds], error: null };
+        }
+        if (fn === "unpin_profile_top_recipe") {
+          const recipeId = params.p_recipe_id as string;
+          topRecipeIds = topRecipeIds.filter((id) => id !== recipeId);
+          return { data: [...topRecipeIds], error: null };
+        }
+        return { data: null, error: null };
+      },
+    );
+    (client as unknown as { rpc: typeof rpcSpy }).rpc = rpcSpy;
+
+    const backend = createSupabaseAppBackend(client);
+
+    // Concurrent pins execute atomically via RPC without dropping either pin
+    const [pinRes1, pinRes2] = await Promise.all([
+      backend.pinTopRecipe(r1),
+      backend.pinTopRecipe(r2),
+    ]);
+    expect(pinRes1.ok && pinRes2.ok).toBe(true);
+    expect(topRecipeIds).toEqual([r1, r2]);
+
+    // Sequential pin of 3rd recipe
+    const pinRes3 = await backend.pinTopRecipe(r3);
+    expect(pinRes3.ok).toBe(true);
+    if (pinRes3.ok) {
+      expect(pinRes3.data.topRecipeIds).toEqual([r1, r2, r3]);
+    }
+
+    // Reject 4th pin
+    const pinRes4 = await backend.pinTopRecipe(r4);
+    expect(pinRes4).toMatchObject({
+      ok: false,
+      error: { code: "validation_error" },
+    });
+
+    // Reject non-public/unowned recipe pin
+    const pinPrivate = await backend.pinTopRecipe(privateId);
+    expect(pinPrivate).toMatchObject({
+      ok: false,
+      error: { code: "validation_error" },
+    });
+
+    // Reject empty recipeId
+    const pinEmpty = await backend.pinTopRecipe("   ");
+    expect(pinEmpty).toMatchObject({
+      ok: false,
+      error: { code: "validation_error" },
+    });
+
+    // Unpin via RPC
+    const unpinRes = await backend.unpinTopRecipe(r2);
+    expect(unpinRes.ok).toBe(true);
+    if (unpinRes.ok) {
+      expect(unpinRes.data.topRecipeIds).toEqual([r1, r3]);
+    }
+
+    // updateProfile with topRecipeIds routes through set_profile_top_recipes RPC
+    const updateRes = await backend.updateProfile({ topRecipeIds: [r3, r1] });
+    expect(updateRes.ok).toBe(true);
+    if (updateRes.ok) {
+      expect(updateRes.data.topRecipeIds).toEqual([r3, r1]);
+    }
+
+    // Reject >3 IDs in updateProfile
+    const tooManyRes = await backend.updateProfile({
+      topRecipeIds: [r1, r2, r3, r4],
+    });
+    expect(tooManyRes).toMatchObject({
+      ok: false,
+      error: { code: "validation_error" },
+    });
+
+    // Reject non-public/unowned ID in updateProfile
+    const invalidUpdateRes = await backend.updateProfile({
+      topRecipeIds: [privateId],
+    });
+    expect(invalidUpdateRes).toMatchObject({
+      ok: false,
+      error: { code: "validation_error" },
+    });
+
+    expect(directTableWrites).toEqual([]);
+    expect(rpcCalls.map((c) => c.fn)).toEqual([
+      "pin_profile_top_recipe",
+      "pin_profile_top_recipe",
+      "pin_profile_top_recipe",
+      "pin_profile_top_recipe",
+      "pin_profile_top_recipe",
+      "unpin_profile_top_recipe",
+      "set_profile_top_recipes",
+      "set_profile_top_recipes",
+    ]);
+  });
 });

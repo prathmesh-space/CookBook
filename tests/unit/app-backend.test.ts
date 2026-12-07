@@ -1206,4 +1206,84 @@ describe("AppBackend (in-memory adapter)", () => {
     if (!afterUnpublish.ok) return;
     expect(afterUnpublish.data.adaptedFrom).toBeNull();
   });
+
+  it("handles concurrent Top 3 pins atomically and rejects invalid Top 3 inputs in InMemoryAppBackend", async () => {
+    const store = createInMemoryStore({
+      recipes: [
+        makeRecipe({ id: "pub-1", title: "Public One" }),
+        makeRecipe({ id: "pub-2", title: "Public Two" }),
+        makeRecipe({ id: "pub-3", title: "Public Three" }),
+        makeRecipe({ id: "pub-4", title: "Public Four" }),
+      ],
+    });
+    let token: string | null = null;
+    const backend = createInMemoryAppBackend({
+      store,
+      getSessionToken: () => token,
+      setSessionToken: (next) => {
+        token = next;
+      },
+    });
+
+    await backend.signUpWithEmail({
+      displayName: "Chef Ada",
+      username: "chef_ada_top3",
+      email: "ada-top3@example.com",
+      password: "password-123",
+    });
+
+    const priv = await backend.createCustomRecipe({
+      title: "Private Draft",
+      summary: "Private",
+      servings: 2,
+      ingredients: [{ name: "Salt", amount: 1, unit: "tsp" }],
+      instructions: [{ text: "Mix" }],
+    });
+    expect(priv.ok).toBe(true);
+    if (!priv.ok) return;
+
+    // Concurrent pins must not drop either pin
+    const [p1, p2] = await Promise.all([
+      backend.pinTopRecipe("pub-1"),
+      backend.pinTopRecipe("pub-2"),
+    ]);
+    expect(p1.ok && p2.ok).toBe(true);
+    const profileAfterConcurrent = await backend.getProfile();
+    expect(profileAfterConcurrent.ok).toBe(true);
+    if (profileAfterConcurrent.ok) {
+      expect(profileAfterConcurrent.data.topRecipeIds).toEqual([
+        "pub-1",
+        "pub-2",
+      ]);
+    }
+
+    // Reject empty/whitespace recipeId on pin/unpin
+    expect(await backend.pinTopRecipe("   ")).toMatchObject({
+      ok: false,
+      error: { code: "validation_error", message: "Recipe ID is required." },
+    });
+    expect(await backend.unpinTopRecipe("   ")).toMatchObject({
+      ok: false,
+      error: { code: "validation_error", message: "Recipe ID is required." },
+    });
+
+    // Reject private recipe and >3 pins
+    expect(await backend.pinTopRecipe(priv.data.id)).toMatchObject({
+      ok: false,
+      error: { code: "validation_error" },
+    });
+    expect(await backend.pinTopRecipe("pub-3")).toMatchObject({ ok: true });
+    expect(await backend.pinTopRecipe("pub-4")).toMatchObject({
+      ok: false,
+      error: { code: "validation_error" },
+    });
+    expect(
+      await backend.updateProfile({
+        topRecipeIds: ["pub-1", "pub-2", "pub-3", "pub-4"],
+      }),
+    ).toMatchObject({
+      ok: false,
+      error: { code: "validation_error" },
+    });
+  });
 });

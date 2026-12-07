@@ -148,6 +148,38 @@ describe("Security hardening controls", () => {
     }
   });
 
+  it("logs provider details and sanitizes oauth_failed messages at the HTTP boundary", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const sanitized = sanitizeBackendError({
+        code: "oauth_failed",
+        message: "OAuth client_secret=super-secret failed for tenant-123",
+      });
+      expect(sanitized).toEqual({
+        code: "oauth_failed",
+        message: "Unable to start Google sign-in right now.",
+      });
+      expect(spy).toHaveBeenCalledWith(
+        "[oauth_failed]",
+        "OAuth client_secret=super-secret failed for tenant-123",
+      );
+
+      const response = jsonBackendError({
+        code: "oauth_failed",
+        message: "supabase provider error: redirect_uri_mismatch",
+      });
+      expect(response.status).toBe(400);
+      const body = await response.json();
+      expect(body.error).toEqual({
+        code: "oauth_failed",
+        message: "Unable to start Google sign-in right now.",
+      });
+      expect(JSON.stringify(body)).not.toContain("redirect_uri_mismatch");
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
   it("strips ownerId from public catalog detail responses", async () => {
     const publicUserRecipe = {
       ...BASELINE_CATALOG_RECIPES[0],
