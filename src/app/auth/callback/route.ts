@@ -1,10 +1,13 @@
 import { NextResponse, type NextRequest } from "next/server";
+import {
+  createCookBookRouteContext,
+  type CookBookRouteContext,
+} from "@/lib/app";
 import { resolveRequestOrigin } from "@/lib/auth/http";
 import {
   type AuthCallbackErrorCode,
   sanitizeNextPath,
 } from "@/lib/auth/routes";
-import { createRouteAppBackend, type RouteBackendContext } from "@/lib/backend";
 
 function buildLoginErrorRedirect(
   origin: string,
@@ -20,8 +23,8 @@ function buildLoginErrorRedirect(
 }
 
 export function createAuthCallbackGetHandler(
-  resolveContext: (request: NextRequest) => Promise<RouteBackendContext> =
-    createRouteAppBackend,
+  resolveContext: (request: NextRequest) => Promise<CookBookRouteContext> =
+    createCookBookRouteContext,
 ) {
   return async function GET(request: NextRequest) {
     const origin = resolveRequestOrigin(request);
@@ -51,7 +54,7 @@ export function createAuthCallbackGetHandler(
     }
 
     const context = await resolveContext(request);
-    const result = await context.backend.exchangeOAuthCode(code);
+    const result = await context.app.exchangeOAuthCode(code);
 
     if (!result.ok) {
       const response = buildLoginErrorRedirect(

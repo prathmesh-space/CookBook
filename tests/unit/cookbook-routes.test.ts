@@ -341,13 +341,22 @@ describe("Cookbook API Route Handlers", () => {
     const adaCtx = () => Promise.resolve(makeContextForUser(store, ada));
     const bobCtx = () => Promise.resolve(makeContextForUser(store, bob));
 
+    const { createCookBookApp } = await import("@/lib/app");
+    const { createInMemoryPersistenceAdapter } = await import(
+      "@/lib/backend/in-memory-persistence"
+    );
     const { createCatalogGetHandler } = await import("@/app/api/catalog/route");
     const { createCatalogRecipeGetHandler } = await import(
       "@/app/api/catalog/[id]/route"
     );
 
-    const catalogGet = createCatalogGetHandler(guestCtx);
-    const catalogDetailGet = createCatalogRecipeGetHandler(guestCtx);
+    const guestAppCtx = async () => ({
+      app: createCookBookApp(createInMemoryPersistenceAdapter({ store })),
+      applyCookies: (response: NextResponse) => response,
+    });
+
+    const catalogGet = createCatalogGetHandler(guestAppCtx);
+    const catalogDetailGet = createCatalogRecipeGetHandler(guestAppCtx);
     const guestItem = createCookbookItemHandlers(guestCtx);
     const adaItem = createCookbookItemHandlers(adaCtx);
     const bobCookbook = createCookbookHandlers(bobCtx);

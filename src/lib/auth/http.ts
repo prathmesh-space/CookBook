@@ -1,8 +1,11 @@
 import { NextResponse } from "next/server";
 import type { z } from "zod";
 import { parseWithValidation } from "@/lib/auth/validation";
-import type { RouteBackendContext } from "@/lib/backend";
 import type { BackendError, BackendErrorCode } from "@/lib/domain/types";
+
+export interface CookieApplyingContext {
+  applyCookies(response: NextResponse): NextResponse;
+}
 
 const ERROR_STATUS_MAP: Record<BackendErrorCode, number> = {
   validation_error: 400,
@@ -146,7 +149,7 @@ export function statusForBackendError(code: BackendErrorCode): number {
 
 export function jsonBackendError(
   error: BackendError,
-  context?: RouteBackendContext,
+  context?: CookieApplyingContext,
 ): NextResponse {
   const safeError = sanitizeBackendError(error);
   const response = NextResponse.json(
@@ -247,7 +250,7 @@ export async function readValidatedJsonBody<TOutput>(
   schema: z.ZodType<TOutput>,
   invalidJsonMessage: string,
   validationMessage: string,
-  context?: RouteBackendContext,
+  context?: CookieApplyingContext,
 ): Promise<{ ok: true; data: TOutput } | { ok: false; response: NextResponse }> {
   const body = await readJsonBody(request);
   if (!body.ok) {

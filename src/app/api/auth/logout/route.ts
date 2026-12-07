@@ -1,14 +1,17 @@
 import { NextResponse } from "next/server";
+import {
+  createCookBookRouteContext,
+  type CookBookRouteContext,
+} from "@/lib/app";
 import { jsonBackendError } from "@/lib/auth/http";
-import { createRouteAppBackend, type RouteBackendContext } from "@/lib/backend";
 
 export function createLogoutPostHandler(
-  resolveContext: (request: Request) => Promise<RouteBackendContext> =
-    createRouteAppBackend,
+  resolveContext: (request: Request) => Promise<CookBookRouteContext> =
+    createCookBookRouteContext,
 ) {
   return async function POST(request: Request) {
     const context = await resolveContext(request);
-    const result = await context.backend.signOut();
+    const result = await context.app.signOut();
 
     if (!result.ok) {
       return jsonBackendError(result.error, context);

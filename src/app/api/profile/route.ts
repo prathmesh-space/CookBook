@@ -1,20 +1,19 @@
 import { NextResponse } from "next/server";
-import { jsonBackendError, readJsonBody } from "@/lib/auth/http";
 import {
-  parseWithValidation,
-  profilePatchRequestSchema,
-} from "@/lib/auth/validation";
-import { createRouteAppBackend, type RouteBackendContext } from "@/lib/backend";
+  createCookBookRouteContext,
+  type CookBookRouteContext,
+} from "@/lib/app";
+import { jsonBackendError, readJsonBody } from "@/lib/auth/http";
 
 export function createProfileHandlers(
-  resolveContext: (request: Request) => Promise<RouteBackendContext> =
-    createRouteAppBackend,
+  resolveContext: (request: Request) => Promise<CookBookRouteContext> =
+    createCookBookRouteContext,
 ) {
   async function GET(request: Request) {
     const context = await resolveContext(request);
     const requestedId =
       new URL(request.url).searchParams.get("profileId") ?? undefined;
-    const result = await context.backend.getProfile(requestedId);
+    const result = await context.app.getProfile(requestedId);
 
     if (!result.ok) {
       return jsonBackendError(result.error, context);
@@ -36,17 +35,8 @@ export function createProfileHandlers(
       });
     }
 
-    const parsed = parseWithValidation(
-      profilePatchRequestSchema,
-      body.data,
-      "Please check your profile details.",
-    );
-    if (!parsed.ok) {
-      return jsonBackendError(parsed.error);
-    }
-
     const context = await resolveContext(request);
-    const result = await context.backend.updateProfile(parsed.data);
+    const result = await context.app.updateProfile(body.data);
 
     if (!result.ok) {
       return jsonBackendError(result.error, context);

@@ -1,36 +1,29 @@
 import { NextResponse } from "next/server";
-import { jsonBackendError, readValidatedJsonBody } from "@/lib/auth/http";
-import { createRouteAppBackend, type RouteBackendContext } from "@/lib/backend";
-import { recipeCommentBodySchema } from "@/lib/recipes/social";
+import {
+  createCookBookRouteContext,
+  type CookBookRouteContext,
+} from "@/lib/app";
+import { jsonBackendError, readJsonBody } from "@/lib/auth/http";
 
 export function createRecipeCommentItemHandlers(
-  resolveContext: (request: Request) => Promise<RouteBackendContext> =
-    createRouteAppBackend,
+  resolveContext: (request: Request) => Promise<CookBookRouteContext> =
+    createCookBookRouteContext,
 ) {
   async function PATCH(
     request: Request,
     routeContext: { params: Promise<{ id: string; commentId: string }> },
   ) {
     const context = await resolveContext(request);
-    const session = await context.backend.getSession();
-    if (!session) {
+    const { id, commentId } = await routeContext.params;
+    const body = await readJsonBody(request);
+    if (!body.ok) {
       return jsonBackendError(
-        { code: "unauthorized", message: "Sign in to edit comments." },
+        { code: "validation_error", message: "Invalid comment payload." },
         context,
       );
     }
 
-    const { id, commentId } = await routeContext.params;
-    const body = await readValidatedJsonBody(
-      request,
-      recipeCommentBodySchema,
-      "Invalid comment payload.",
-      "Please enter a comment between 1 and 500 characters.",
-      context,
-    );
-    if (!body.ok) return body.response;
-
-    const result = await context.backend.updateRecipeComment(
+    const result = await context.app.updateRecipeComment(
       id,
       commentId,
       body.data,
@@ -50,7 +43,7 @@ export function createRecipeCommentItemHandlers(
   ) {
     const context = await resolveContext(request);
     const { id, commentId } = await routeContext.params;
-    const result = await context.backend.deleteRecipeComment(id, commentId);
+    const result = await context.app.deleteRecipeComment(id, commentId);
 
     if (!result.ok) {
       return jsonBackendError(result.error, context);

@@ -7,7 +7,7 @@ const {
   notFoundMock,
   getSessionMock,
   queryCatalogMock,
-  getCatalogRecipeByIdMock,
+  getCatalogRecipeDetailMock,
   queryCookbookMock,
   getCookbookRecipeByIdMock,
 } = vi.hoisted(() => ({
@@ -19,7 +19,7 @@ const {
   }),
   getSessionMock: vi.fn(),
   queryCatalogMock: vi.fn(),
-  getCatalogRecipeByIdMock: vi.fn(),
+  getCatalogRecipeDetailMock: vi.fn(),
   queryCookbookMock: vi.fn(),
   getCookbookRecipeByIdMock: vi.fn(),
 }));
@@ -29,11 +29,19 @@ vi.mock("next/navigation", () => ({
   notFound: notFoundMock,
 }));
 
+vi.mock("@/lib/app", () => ({
+  getCookBookApp: vi.fn().mockResolvedValue({
+    getSession: getSessionMock,
+    queryCatalogRecipes: queryCatalogMock,
+    getCatalogRecipeDetail: getCatalogRecipeDetailMock,
+    queryCookbookRecipes: queryCookbookMock,
+  }),
+}));
+
 vi.mock("@/lib/backend", () => ({
   getAppBackend: () => ({
     getSession: getSessionMock,
     queryCatalogRecipes: queryCatalogMock,
-    getCatalogRecipeById: getCatalogRecipeByIdMock,
     queryCookbookRecipes: queryCookbookMock,
     getCookbookRecipeById: getCookbookRecipeByIdMock,
     getRecipeNote: vi.fn().mockResolvedValue({ ok: true, data: null }),
@@ -143,9 +151,23 @@ describe("Personal route server-side guards", () => {
     });
     await expect(CatalogPage()).resolves.toBeTruthy();
 
-    getCatalogRecipeByIdMock.mockResolvedValue({
+    getCatalogRecipeDetailMock.mockResolvedValue({
       ok: true,
-      data: BASELINE_CATALOG_RECIPES[0],
+      data: {
+        recipe: BASELINE_CATALOG_RECIPES[0],
+        isOwner: false,
+        savedRecipeId: null,
+        privateNote: null,
+        cookLogs: [],
+        likesSummary: {
+          recipeId: BASELINE_CATALOG_RECIPES[0].id,
+          likeCount: 0,
+          likedByMe: false,
+          likedBy: [],
+        },
+        comments: [],
+        viewer: null,
+      },
     });
     await expect(
       CatalogRecipeDetailPage({
@@ -153,7 +175,7 @@ describe("Personal route server-side guards", () => {
       }),
     ).resolves.toBeTruthy();
 
-    getCatalogRecipeByIdMock.mockResolvedValue({
+    getCatalogRecipeDetailMock.mockResolvedValue({
       ok: false,
       error: { code: "not_found", message: "Recipe not found." },
     });

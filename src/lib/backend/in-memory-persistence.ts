@@ -450,9 +450,8 @@ export class InMemoryPersistenceAdapter implements PersistencePort {
       .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
       .map((r) => structuredClone(r));
 
-    const publishedById = new Map(publishedRecipes.map((r) => [r.id, r]));
     const topRecipes = (account.profile.topRecipeIds ?? [])
-      .map((id) => publishedById.get(id))
+      .map((id) => this.store.recipes.find((r) => r.id === id && r.isPublic))
       .filter((r): r is Recipe => Boolean(r))
       .slice(0, 3)
       .map((r) => structuredClone(r));

@@ -13,7 +13,6 @@ import {
   resolveRequestOrigin,
   sanitizeBackendError,
 } from "@/lib/auth/http";
-import type { RouteBackendContext } from "@/lib/backend";
 import {
   createInMemoryAppBackend,
   createInMemoryStore,
@@ -188,13 +187,17 @@ describe("Security hardening controls", () => {
       source: "custom" as const,
       isPublic: true,
     };
-    const backend = createInMemoryAppBackend({ recipes: [publicUserRecipe] });
-    const handler = createCatalogRecipeGetHandler(
-      async (): Promise<RouteBackendContext> => ({
-        backend,
-        applyCookies: (res: NextResponse) => res,
-      }),
+    const { createCookBookApp } = await import("@/lib/app");
+    const { createInMemoryPersistenceAdapter } = await import(
+      "@/lib/backend/in-memory-persistence"
     );
+    const app = createCookBookApp(
+      createInMemoryPersistenceAdapter({ recipes: [publicUserRecipe] }),
+    );
+    const handler = createCatalogRecipeGetHandler(async () => ({
+      app,
+      applyCookies: (res: NextResponse) => res,
+    }));
 
     const res = await handler(
       new Request("http://localhost/api/catalog/public-user-recipe"),
@@ -468,7 +471,6 @@ describe("Security hardening controls", () => {
 
     const store = createInMemoryStore({ recipes: BASELINE_CATALOG_RECIPES });
     const ada = createInMemoryAppBackend({ store });
-    const anon = createInMemoryAppBackend({ store });
 
     await ada.signUpWithEmail({
       email: "ada-sec-notes@example.com",
@@ -496,8 +498,15 @@ describe("Security hardening controls", () => {
     });
     await ada.setRecipePublished(created.data.id, true);
 
+    const { createCookBookApp } = await import("@/lib/app");
+    const { createInMemoryPersistenceAdapter } = await import(
+      "@/lib/backend/in-memory-persistence"
+    );
+    const anonApp = createCookBookApp(
+      createInMemoryPersistenceAdapter({ store }),
+    );
     const catalogGet = createCatalogRecipeGetHandler(async () => ({
-      backend: anon,
+      app: anonApp,
       applyCookies: (response: NextResponse) => response,
     }));
     const publicRes = await catalogGet(

@@ -1,10 +1,13 @@
 import { NextResponse } from "next/server";
+import {
+  createCookBookRouteContext,
+  type CookBookRouteContext,
+} from "@/lib/app";
 import { jsonBackendError } from "@/lib/auth/http";
-import { createRouteAppBackend, type RouteBackendContext } from "@/lib/backend";
 
 export function createRecipeLikesHandlers(
-  resolveContext: (request: Request) => Promise<RouteBackendContext> =
-    createRouteAppBackend,
+  resolveContext: (request: Request) => Promise<CookBookRouteContext> =
+    createCookBookRouteContext,
 ) {
   async function GET(
     request: Request,
@@ -12,7 +15,7 @@ export function createRecipeLikesHandlers(
   ) {
     const context = await resolveContext(request);
     const { id } = await routeContext.params;
-    const result = await context.backend.getRecipeLikes(id);
+    const result = await context.app.getRecipeLikes(id);
 
     if (!result.ok) {
       return jsonBackendError(result.error, context);
@@ -27,7 +30,7 @@ export function createRecipeLikesHandlers(
   ) {
     const context = await resolveContext(request);
     const { id } = await routeContext.params;
-    const result = await context.backend.likeRecipe(id);
+    const result = await context.app.setRecipeLiked(id, true);
 
     if (!result.ok) {
       return jsonBackendError(result.error, context);
@@ -42,7 +45,7 @@ export function createRecipeLikesHandlers(
   ) {
     const context = await resolveContext(request);
     const { id } = await routeContext.params;
-    const result = await context.backend.unlikeRecipe(id);
+    const result = await context.app.setRecipeLiked(id, false);
 
     if (!result.ok) {
       return jsonBackendError(result.error, context);

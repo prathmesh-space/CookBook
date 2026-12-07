@@ -5,13 +5,20 @@ import { createRecipeLikesHandlers } from "@/app/api/recipes/[id]/likes/route";
 import { createRecipeCommentsHandlers } from "@/app/api/recipes/[id]/comments/route";
 import { createRecipeCommentItemHandlers } from "@/app/api/recipes/[id]/comments/[commentId]/route";
 import {
-  createInMemoryAppBackend,
-  createInMemoryStore,
-} from "@/lib/backend/in-memory";
+  createCookBookApp,
+  type CookBookApp,
+  type CookBookRouteContext,
+} from "@/lib/app";
+import { createInMemoryStore } from "@/lib/backend/in-memory";
+import { createInMemoryPersistenceAdapter } from "@/lib/backend/in-memory-persistence";
 
-function wrapContext(backend: ReturnType<typeof createInMemoryAppBackend>) {
-  return async () => ({
-    backend,
+function createTestApp(store: ReturnType<typeof createInMemoryStore>): CookBookApp {
+  return createCookBookApp(createInMemoryPersistenceAdapter({ store }));
+}
+
+function wrapContext(app: CookBookApp) {
+  return async (): Promise<CookBookRouteContext> => ({
+    app,
     applyCookies: (response: NextResponse) => response,
   });
 }
@@ -19,7 +26,7 @@ function wrapContext(backend: ReturnType<typeof createInMemoryAppBackend>) {
 describe("Feed, likes, and comments API route handlers", () => {
   it("GET /api/feed returns published community recipes with sort support", async () => {
     const store = createInMemoryStore();
-    const alice = createInMemoryAppBackend({ store });
+    const alice = createTestApp(store);
     await alice.signUpWithEmail({
       email: "alice@example.com",
       password: "Password123!",
@@ -27,7 +34,7 @@ describe("Feed, likes, and comments API route handlers", () => {
       username: "chef_alice",
     });
 
-    const pub = await alice.createCustomRecipe({
+    const pub = await alice.createRecipe("custom", {
       title: "Feed Pancakes",
       servings: 2,
       ingredients: [{ name: "Flour", amount: 1, unit: "cup" }],
@@ -36,7 +43,7 @@ describe("Feed, likes, and comments API route handlers", () => {
     if (!pub.ok) throw new Error("Failed to create recipe");
     await alice.setRecipePublished(pub.data.id, true);
 
-    const priv = await alice.createCustomRecipe({
+    const priv = await alice.createRecipe("custom", {
       title: "Private Pancakes",
       servings: 2,
       ingredients: [{ name: "Flour", amount: 1, unit: "cup" }],
@@ -44,7 +51,7 @@ describe("Feed, likes, and comments API route handlers", () => {
     });
     expect(priv.ok).toBe(true);
 
-    const guest = createInMemoryAppBackend({ store });
+    const guest = createTestApp(store);
     const GET = createFeedGetHandler(wrapContext(guest));
     const res = await GET(new Request("http://localhost/api/feed?sort=most_liked"));
     expect(res.status).toBe(200);
@@ -59,9 +66,9 @@ describe("Feed, likes, and comments API route handlers", () => {
 
   it("enforces auth and public-only checks on /api/recipes/[id]/likes", async () => {
     const store = createInMemoryStore();
-    const alice = createInMemoryAppBackend({ store });
-    const bob = createInMemoryAppBackend({ store });
-    const guest = createInMemoryAppBackend({ store });
+    const alice = createTestApp(store);
+    const bob = createTestApp(store);
+    const guest = createTestApp(store);
 
     await alice.signUpWithEmail({
       email: "alice@example.com",
@@ -76,7 +83,7 @@ describe("Feed, likes, and comments API route handlers", () => {
       username: "chef_bob",
     });
 
-    const rec = await alice.createCustomRecipe({
+    const rec = await alice.createRecipe("custom", {
       title: "Berry Bowl",
       servings: 1,
       ingredients: [{ name: "Berries", amount: 1, unit: "cup" }],
@@ -150,9 +157,9 @@ describe("Feed, likes, and comments API route handlers", () => {
 
   it("enforces public-only, validation, and ownership on /api/recipes/[id]/comments", async () => {
     const store = createInMemoryStore();
-    const owner = createInMemoryAppBackend({ store });
-    const commenter = createInMemoryAppBackend({ store });
-    const bystander = createInMemoryAppBackend({ store });
+    const owner = createTestApp(store);
+    const commenter = createTestApp(store);
+    const bystander = createTestApp(store);
 
     await owner.signUpWithEmail({
       email: "owner@example.com",
@@ -173,7 +180,7 @@ describe("Feed, likes, and comments API route handlers", () => {
       username: "bystander_two",
     });
 
-    const rec = await owner.createCustomRecipe({
+    const rec = await owner.createRecipe("custom", {
       title: "Herb Focaccia",
       servings: 6,
       ingredients: [{ name: "Flour", amount: 3, unit: "cups" }],
