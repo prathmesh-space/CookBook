@@ -152,7 +152,7 @@ export function RecipeShareButton({
         <div
           role="dialog"
           aria-label="Share private recipe"
-          className="absolute left-0 top-full z-30 mt-2 w-72 rounded-lg border border-border bg-card p-3 shadow-lg space-y-2"
+          className="space-y-2 rounded-lg border border-border bg-card p-3 shadow-lg max-sm:fixed max-sm:inset-x-4 max-sm:bottom-[calc(4.5rem+env(safe-area-inset-bottom))] max-sm:z-50 max-sm:w-auto sm:absolute sm:left-0 sm:top-full sm:z-30 sm:mt-2 sm:w-72 sm:max-w-[calc(100vw-2rem)]"
         >
           <p className="text-xs font-medium text-muted-foreground">
             This recipe is currently private. How would you like to share it?

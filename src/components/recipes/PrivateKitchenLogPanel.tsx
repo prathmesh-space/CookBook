@@ -325,16 +325,18 @@ export function PrivateKitchenLogPanel({
                               </div>
                             </div>
                           ) : (
-                            <div className="flex items-start justify-between gap-2">
-                              <div className="space-y-0.5">
+                            <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+                              <div className="min-w-0 flex-1 space-y-0.5">
                                 <p className="text-xs font-medium text-muted-foreground">
                                   {formatCookedAtDate(log.cookedAt)}
                                 </p>
                                 {log.note && (
-                                  <p className="text-foreground">{log.note}</p>
+                                  <p className="break-words text-foreground">
+                                    {log.note}
+                                  </p>
                                 )}
                               </div>
-                              <div className="flex shrink-0 items-center gap-1">
+                              <div className="flex shrink-0 flex-wrap items-center gap-1">
                                 <Button
                                   type="button"
                                   size="sm"
