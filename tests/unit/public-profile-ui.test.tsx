@@ -159,6 +159,12 @@ describe("ProfileSettingsForm & PublicProfileView", () => {
       "href",
       "/profile",
     );
+
+    // Mobile ergonomics: 44px touch target on social links, wrappable @username, and visible card affordance
+    const websiteLink = screen.getByRole("link", { name: /website/i });
+    expect(websiteLink.className).toContain("min-h-11");
+    expect(screen.getByText("@chef_ada").className).toContain("break-all");
+    expect(screen.getAllByText(/view recipe/i).length).toBeGreaterThanOrEqual(1);
   });
 
   it("uploads a profile picture in ProfileSettingsForm and renders local uploaded avatars in PublicProfileView", async () => {
@@ -246,5 +252,59 @@ describe("ProfileSettingsForm & PublicProfileView", () => {
     expect(
       screen.getByRole("img", { name: "Chef Ada avatar" }),
     ).toHaveAttribute("src", "/api/recipe-images/user-1/avatar.png");
+  });
+
+  it("applies mobile keyboard hints, 16px bio textarea, wrapping Top 3 pin buttons, and full-width Save button on ProfileSettingsForm", () => {
+    const initialProfile: UserProfile = {
+      id: "user-1",
+      email: "ada@example.com",
+      displayName: "Chef Ada",
+      username: "chef_ada",
+      bio: "Testing bio",
+      socialLinks: {},
+      topRecipeIds: [],
+      avatarUrl: null,
+      dietaryPreferences: [],
+    };
+    const availableRecipes = [
+      makePublicRecipe(
+        "pub-long",
+        "Extra Long Roasted Butternut Squash & Sage Risotto Recipe",
+      ),
+    ];
+
+    render(
+      <ProfileSettingsForm
+        initialProfile={initialProfile}
+        availablePublicRecipes={availableRecipes}
+      />,
+    );
+
+    const emailInput = screen.getByLabelText(/email/i);
+    expect(emailInput).toHaveAttribute("inputmode", "email");
+    expect(emailInput).toHaveAttribute("autocapitalize", "none");
+    expect(emailInput).toHaveAttribute("spellcheck", "false");
+
+    const usernameInput = screen.getByLabelText(/username/i);
+    expect(usernameInput).toHaveAttribute("autocapitalize", "none");
+    expect(usernameInput).toHaveAttribute("spellcheck", "false");
+
+    for (const label of [/or paste image url/i, /website/i, /instagram/i, /youtube/i, /tiktok/i]) {
+      const urlInput = screen.getByLabelText(label);
+      expect(urlInput).toHaveAttribute("inputmode", "url");
+      expect(urlInput).toHaveAttribute("autocapitalize", "none");
+      expect(urlInput).toHaveAttribute("spellcheck", "false");
+    }
+
+    const bioTextarea = screen.getByLabelText(/bio/i);
+    expect(bioTextarea.className).toContain("text-base");
+
+    const pinBtn = screen.getByRole("button", {
+      name: /pin extra long roasted butternut squash/i,
+    });
+    expect(pinBtn.className).toContain("whitespace-normal");
+
+    const saveBtn = screen.getByRole("button", { name: /save profile/i });
+    expect(saveBtn.className).toContain("w-full");
   });
 });

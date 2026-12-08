@@ -349,4 +349,37 @@ describe("Feed, Likes, Comments, and Share UI", () => {
       expect(screen.queryByText("Great crunch!")).not.toBeInTheDocument();
     });
   });
+
+  it("wraps Feed creator bylines and action bars cleanly for narrow mobile viewports", () => {
+    const initialFeed: FeedPageResult = {
+      sort: "newest",
+      page: 1,
+      pageSize: 12,
+      totalCount: 1,
+      totalPages: 1,
+      items: [
+        {
+          recipe: makeRecipe(),
+          creator: {
+            username: "very_long_home_cook_username_example",
+            displayName: "Very Long Home Cook Display Name",
+            avatarUrl: null,
+          },
+          likeCount: 12,
+          likedByMe: false,
+          commentCount: 5,
+        },
+      ],
+    };
+
+    render(<FeedBrowser initialFeed={initialFeed} isAuthenticated={true} />);
+
+    const usernameLink = screen.getByRole("link", {
+      name: "@very_long_home_cook_username_example",
+    });
+    expect(usernameLink.className).toContain("break-all");
+    expect(usernameLink.closest("span")?.parentElement?.className).toContain(
+      "flex-wrap",
+    );
+  });
 });

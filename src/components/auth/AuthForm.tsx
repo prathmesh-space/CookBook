@@ -148,7 +148,7 @@ export function AuthForm({
 
   return (
     <Card className="mx-auto w-full max-w-md">
-      <CardHeader className="space-y-2">
+      <CardHeader className="space-y-2 p-4 sm:p-5">
         <h1 className="text-2xl font-semibold leading-tight tracking-tight">
           {isSignup ? "Create your CookBook account" : "Sign in to CookBook"}
         </h1>
@@ -159,7 +159,7 @@ export function AuthForm({
         </CardDescription>
       </CardHeader>
 
-      <CardContent className="space-y-5">
+      <CardContent className="space-y-5 p-4 pt-0 sm:p-5 sm:pt-0">
         {authPrompt && (
           <div
             role="status"
@@ -226,6 +226,9 @@ export function AuthForm({
                   name="username"
                   type="text"
                   autoComplete="username"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
                   placeholder="chef_ada"
                   value={username}
                   onChange={(event) => setUsername(event.target.value)}
@@ -256,7 +259,11 @@ export function AuthForm({
               id="auth-email"
               name="email"
               type="email"
+              inputMode="email"
               autoComplete="email"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
               placeholder="you@example.com"
               value={email}
               onChange={(event) => setEmail(event.target.value)}

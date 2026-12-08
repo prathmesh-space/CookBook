@@ -93,6 +93,10 @@ describe("TodaysMealsCommandCenter", () => {
     expect(
       screen.getByRole("link", { name: /ai chef/i }),
     ).toHaveAttribute("href", "/ai-chef");
+
+    // Recipe titles should wrap cleanly on mobile instead of truncating
+    expect(breakfastLink.className).not.toContain("truncate");
+    expect(customDinnerLink.className).not.toContain("truncate");
   });
 
   it("syncs Today's Meals to the browser local calendar date when server UTC date differs", async () => {
