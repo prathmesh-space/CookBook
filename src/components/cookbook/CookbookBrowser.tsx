@@ -87,7 +87,7 @@ function CookbookRecipeCard({
 
   return (
     <Card surface="default" className="group relative flex flex-col justify-between">
-      <div className="space-y-3.5 p-4 pb-4">
+      <div className="relative space-y-3.5 p-4 pb-4">
         <div className="aspect-[16/10] overflow-hidden rounded-sm border-2 border-bark bg-sand-slot">
           <RecipeCoverImage
             src={recipe.imageUrl}
@@ -489,7 +489,7 @@ export function CookbookBrowser({
             })}
           </div>
 
-          <label className="inline-flex cursor-pointer items-center gap-2 rounded-sm border-2 border-bark bg-parchment-hi px-3 py-1.5 text-sm font-medium text-ink transition-colors hover:bg-honey">
+          <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-sm border-2 border-bark bg-parchment-hi px-3 py-1.5 text-sm font-medium text-ink transition-colors hover:bg-honey sm:min-h-9">
             <input
               type="checkbox"
               checked={query.favoritesOnly}

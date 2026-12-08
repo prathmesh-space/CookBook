@@ -143,4 +143,20 @@ describe("AuthForm", () => {
       /google sign-in is not configured/i,
     );
   });
+
+  it("includes mobile keyboard hints on email/username inputs and full-width submit buttons", () => {
+    render(<AuthForm mode="signup" nextPath="/" />);
+
+    const emailInput = screen.getByLabelText(/email/i);
+    expect(emailInput).toHaveAttribute("inputmode", "email");
+    expect(emailInput).toHaveAttribute("autocapitalize", "none");
+    expect(emailInput).toHaveAttribute("spellcheck", "false");
+
+    const usernameInput = screen.getByLabelText(/username/i);
+    expect(usernameInput).toHaveAttribute("autocapitalize", "none");
+    expect(usernameInput).toHaveAttribute("spellcheck", "false");
+
+    const submitBtn = screen.getByRole("button", { name: /create account/i });
+    expect(submitBtn.className).toContain("w-full");
+  });
 });

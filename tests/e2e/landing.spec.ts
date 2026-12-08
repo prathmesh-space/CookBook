@@ -136,4 +136,60 @@ test.describe("Landing route and shell smoke checks", () => {
     expect(spaMarker).toBe("alive");
     expect(errors).toEqual([]);
   });
+
+  test("mobile shell renders bottom navigation, 44px touch targets, 16px inputs, and zero horizontal overflow at 390x844 and 320x568", async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(!isMobile, "Mobile-only shell and viewport smoke check");
+
+    for (const viewport of [
+      { width: 390, height: 844 },
+      { width: 320, height: 568 },
+    ]) {
+      await page.setViewportSize(viewport);
+      await page.goto("/");
+
+      const hasHorizontalOverflow = await page.evaluate(
+        () => document.documentElement.scrollWidth > window.innerWidth,
+      );
+      expect(hasHorizontalOverflow).toBe(false);
+
+      const bottomNav = page.getByRole("navigation", {
+        name: "Mobile bottom navigation",
+      });
+      await expect(bottomNav).toBeVisible();
+
+      for (const label of ["Home", "Catalog", "Cookbook", "Meal Planner"]) {
+        const link = bottomNav.getByRole("link", { name: label });
+        await expect(link).toBeVisible();
+        const box = await link.boundingBox();
+        expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+      }
+
+      const moreButton = bottomNav.getByRole("button", { name: "More" });
+      await expect(moreButton).toBeVisible();
+      const moreBox = await moreButton.boundingBox();
+      expect(moreBox?.height ?? 0).toBeGreaterThanOrEqual(44);
+
+      await moreButton.click();
+      const mobileNav = page.getByRole("navigation", {
+        name: "Mobile navigation",
+      });
+      await expect(mobileNav).toBeVisible();
+      await expect(
+        mobileNav.getByRole("link", { name: "Sign in" }),
+      ).toBeVisible();
+      await moreButton.click();
+      await expect(mobileNav).toBeHidden();
+
+      const searchInput = page.getByRole("searchbox").first();
+      if ((await searchInput.count()) > 0) {
+        const fontSize = await searchInput.evaluate((el) =>
+          parseFloat(getComputedStyle(el).fontSize),
+        );
+        expect(fontSize).toBeGreaterThanOrEqual(16);
+      }
+    }
+  });
 });

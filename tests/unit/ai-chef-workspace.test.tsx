@@ -142,4 +142,69 @@ describe("AiChefWorkspace", () => {
       );
     });
   });
+
+  it("spaces generated ingredient rows without collision and fits macro targets on 320px phones", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          recipe: {
+            title: "Herbed Chickpea Skillet",
+            summary: "Quick skillet.",
+            cuisines: ["Mediterranean"],
+            mealSlots: ["dinner"],
+            dietTags: ["vegan"],
+            intolerances: [],
+            servings: 2,
+            prepMinutes: 10,
+            cookMinutes: 15,
+            imageUrl: null,
+            inspirationReasoning: "Matches pantry.",
+            ingredients: [
+              {
+                name: "Extra-virgin cold-pressed olive oil",
+                amount: 2,
+                unit: "tbsp",
+              },
+            ],
+            instructions: [{ stepNumber: 1, text: "Saute gently." }],
+            nutritionPerServing: {
+              calories: 320,
+              proteinG: 12,
+              carbsG: 35,
+              fatG: 14,
+              sugarG: 3,
+              source: "usda",
+            },
+          },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      ),
+    );
+
+    render(<AiChefWorkspace />);
+
+    expect(screen.getByRole("button", { name: "Dinner" }).className).toContain(
+      "min-h-11",
+    );
+    expect(screen.getByRole("button", { name: "vegan" }).className).toContain(
+      "min-h-11",
+    );
+
+    const macroGrid = screen
+      .getByLabelText(/max calories/i)
+      .closest("div.grid");
+    expect(macroGrid?.className).toContain("grid-cols-1");
+
+    await user.click(screen.getByRole("button", { name: /generate recipe/i }));
+
+    const ingName = await screen.findByText(
+      "Extra-virgin cold-pressed olive oil",
+    );
+    const ingRow = ingName.closest("li");
+    expect(ingRow?.className).toContain("gap-2");
+    expect(ingName.className).toContain("min-w-0");
+    const ingQty = screen.getByText("2 tbsp");
+    expect(ingQty.className).toContain("shrink-0");
+  });
 });

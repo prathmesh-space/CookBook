@@ -248,7 +248,7 @@ describe("CookingModeOverlay", () => {
       screen.getByRole("button", { name: /ingredients \(1\/2\)/i }),
     );
 
-    const drawer = screen.getByRole("region", { name: /recipe ingredients/i });
+    const drawer = screen.getByRole("dialog", { name: /recipe ingredients/i });
     expect(within(drawer).getByText(/1\/2 cup whole milk/i)).toBeInTheDocument();
     expect(
       within(drawer).getByText(/1 1\/2 tbsp brown sugar/i),
@@ -274,7 +274,7 @@ describe("CookingModeOverlay", () => {
     // First Escape closes Ingredients drawer; second Escape closes Cooking Mode
     fireEvent.keyDown(window, { key: "Escape" });
     expect(
-      screen.queryByRole("region", { name: /recipe ingredients/i }),
+      screen.queryByRole("dialog", { name: /recipe ingredients/i }),
     ).not.toBeInTheDocument();
     expect(onClose).not.toHaveBeenCalled();
 
@@ -374,5 +374,76 @@ describe("CookingModeOverlay", () => {
         /logged/i,
       );
     });
+  });
+
+  it("renders Ingredients drawer with dimmed backdrop, 44px controls, Escape dismissal, and focus restoration", async () => {
+    const user = userEvent.setup();
+    const { onClose } = renderOverlay();
+
+    const trigger = screen.getByRole("button", { name: /ingredients \(1\/2\)/i });
+    await user.click(trigger);
+
+    const drawer = screen.getByRole("dialog", { name: /recipe ingredients/i });
+    expect(drawer).toBeInTheDocument();
+
+    const closeBtn = within(drawer).getByRole("button", {
+      name: /close ingredients/i,
+    });
+    expect(closeBtn).toHaveFocus();
+    expect(closeBtn.className).toMatch(/min-h-11/);
+    expect(
+      within(drawer).getByRole("button", { name: /decrease servings/i }).className,
+    ).toMatch(/h-11/);
+    expect(
+      within(drawer).getByRole("button", { name: /increase servings/i }).className,
+    ).toMatch(/h-11/);
+    expect(
+      within(drawer).getByRole("button", { name: /clear checked items/i })
+        .className,
+    ).toMatch(/min-h-11/);
+
+    // Clicking backdrop closes drawer and restores focus to trigger without closing Cooking Mode
+    const backdrop = screen.getByTestId("ingredients-drawer-backdrop");
+    await user.click(backdrop);
+    expect(
+      screen.queryByRole("dialog", { name: /recipe ingredients/i }),
+    ).not.toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(trigger).toHaveFocus();
+
+    // Re-open and press Escape: closes drawer and restores focus without closing Cooking Mode
+    await user.click(trigger);
+    expect(
+      screen.getByRole("dialog", { name: /recipe ingredients/i }),
+    ).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    expect(
+      screen.queryByRole("dialog", { name: /recipe ingredients/i }),
+    ).not.toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(trigger).toHaveFocus();
+  });
+
+  it("renders 44px mobile touch targets on active timer strip controls", async () => {
+    const user = userEvent.setup();
+    renderOverlay();
+
+    await user.click(screen.getByRole("button", { name: /^next$/i }));
+    await user.click(screen.getByRole("button", { name: /start 1 min timer/i }));
+
+    const timerRegion = screen.getByRole("region", { name: /active timers/i });
+    expect(
+      within(timerRegion).getByRole("button", { name: /pause timer/i }).className,
+    ).toMatch(/min-h-11/);
+    expect(
+      within(timerRegion).getByRole("button", { name: /\+1m/i }).className,
+    ).toMatch(/min-h-11/);
+    expect(
+      within(timerRegion).getByRole("button", { name: /reset timer/i }).className,
+    ).toMatch(/min-h-11/);
+    expect(
+      within(timerRegion).getByRole("button", { name: /dismiss timer/i })
+        .className,
+    ).toMatch(/min-h-11/);
   });
 });

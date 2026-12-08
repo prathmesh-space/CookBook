@@ -225,7 +225,7 @@ export function PrivateKitchenLogPanel({
                   value={noteDraft}
                   onChange={(event) => setNoteDraft(event.target.value)}
                   placeholder="Standing tweaks, substitutions, or oven notes (only you can see this)..."
-                  className="flex w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                  className="flex min-h-11 w-full rounded-md border border-border bg-background px-3 py-2 text-base text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:text-sm"
                 />
                 <div className="flex flex-wrap items-center gap-2">
                   <Button
@@ -325,16 +325,18 @@ export function PrivateKitchenLogPanel({
                               </div>
                             </div>
                           ) : (
-                            <div className="flex items-start justify-between gap-2">
-                              <div className="space-y-0.5">
+                            <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+                              <div className="min-w-0 flex-1 space-y-0.5">
                                 <p className="text-xs font-medium text-muted-foreground">
                                   {formatCookedAtDate(log.cookedAt)}
                                 </p>
                                 {log.note && (
-                                  <p className="text-foreground">{log.note}</p>
+                                  <p className="break-words text-foreground">
+                                    {log.note}
+                                  </p>
                                 )}
                               </div>
-                              <div className="flex shrink-0 items-center gap-1">
+                              <div className="flex shrink-0 flex-wrap items-center gap-1">
                                 <Button
                                   type="button"
                                   size="sm"

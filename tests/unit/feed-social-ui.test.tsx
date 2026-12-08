@@ -349,4 +349,96 @@ describe("Feed, Likes, Comments, and Share UI", () => {
       expect(screen.queryByText("Great crunch!")).not.toBeInTheDocument();
     });
   });
+
+  it("wraps Feed creator bylines and action bars cleanly for narrow mobile viewports", () => {
+    const initialFeed: FeedPageResult = {
+      sort: "newest",
+      page: 1,
+      pageSize: 12,
+      totalCount: 1,
+      totalPages: 1,
+      items: [
+        {
+          recipe: makeRecipe(),
+          creator: {
+            username: "very_long_home_cook_username_example",
+            displayName: "Very Long Home Cook Display Name",
+            avatarUrl: null,
+          },
+          likeCount: 12,
+          likedByMe: false,
+          commentCount: 5,
+        },
+      ],
+    };
+
+    render(<FeedBrowser initialFeed={initialFeed} isAuthenticated={true} />);
+
+    const usernameLink = screen.getByRole("link", {
+      name: "@very_long_home_cook_username_example",
+    });
+    expect(usernameLink.className).toContain("break-all");
+    expect(usernameLink.closest("span")?.parentElement?.className).toContain(
+      "flex-wrap",
+    );
+  });
+
+  it("opens RecipeLikesButton popover with an accessible Close button and dismisses on Close or Escape", async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        new Response(
+          JSON.stringify({
+            recipeId: "recipe-1",
+            likeCount: 1,
+            likedByMe: false,
+            likedBy: [
+              {
+                userId: "u-2",
+                username: "chef_bob",
+                displayName: "Chef Bob",
+                avatarUrl: null,
+                createdAt: "2026-12-02T10:00:00.000Z",
+              },
+            ],
+          }),
+          { status: 200 },
+        ),
+      ),
+    );
+
+    render(
+      <RecipeLikesButton
+        recipeId="recipe-1"
+        initialLikeCount={1}
+        initialLikedByMe={false}
+        isAuthenticated={true}
+      />,
+    );
+
+    await user.click(screen.getByRole("button", { name: /liked by/i }));
+    const dialog = await screen.findByRole("dialog", {
+      name: /users who liked this recipe/i,
+    });
+    expect(within(dialog).getByText("Chef Bob")).toBeInTheDocument();
+
+    const closeBtn = within(dialog).getByRole("button", { name: /close/i });
+    expect(closeBtn.className).toMatch(/min-h-11/);
+
+    await user.click(closeBtn);
+    expect(
+      screen.queryByRole("dialog", { name: /users who liked this recipe/i }),
+    ).not.toBeInTheDocument();
+
+    // Re-open and dismiss with Escape
+    await user.click(screen.getByRole("button", { name: /liked by/i }));
+    expect(
+      await screen.findByRole("dialog", { name: /users who liked this recipe/i }),
+    ).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    expect(
+      screen.queryByRole("dialog", { name: /users who liked this recipe/i }),
+    ).not.toBeInTheDocument();
+  });
 });

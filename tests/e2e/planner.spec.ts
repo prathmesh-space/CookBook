@@ -7,6 +7,7 @@ function uniqueSuffix(): string {
 test.describe("Calendar Meal Planner", () => {
   test("signed-in user selects a date range, schedules a Catalog Recipe, updates servings, and removes the Meal without mutating Cookbook", async ({
     page,
+    isMobile,
   }) => {
     const suffix = uniqueSuffix();
     const pageErrors: string[] = [];
@@ -19,6 +20,7 @@ test.describe("Calendar Meal Planner", () => {
 
     await page.goto("/signup?next=%2Fcookbook%2Fnew");
     await page.getByLabel(/display name/i).fill("Planner Tester");
+    await page.getByLabel(/username/i).fill(`planner_${suffix.replace(/-/g, "_")}`);
     await page.getByLabel(/email/i).fill(`planner-${suffix}@example.com`);
     await page.getByLabel(/password/i).fill("password-123");
     await page.getByRole("button", { name: /create account/i }).click();
@@ -40,10 +42,30 @@ test.describe("Calendar Meal Planner", () => {
       page.getByRole("heading", { name: /meal planner/i }),
     ).toBeVisible();
 
-    // Wait for recipes to load and select Date range mode
+    // Wait for recipes to load and verify mobile Week view + Month toggle
     await expect(
       page.getByRole("button", { name: /schedule planner custom bowl/i }),
     ).toBeVisible();
+
+    if (isMobile) {
+      await expect(page.getByRole("group", { name: /7-day week strip/i })).toBeVisible();
+      await expect(page.getByLabel(/selected day agenda/i)).toBeVisible();
+
+      // Step Next week / Previous week
+      await page.getByRole("button", { name: /next week/i }).click();
+      await page.getByRole("button", { name: /previous week/i }).click();
+
+      // Verify 44px touch target on Meal Slot and 16px font on inputs
+      const dinnerBox = await page.getByRole("button", { name: "Dinner" }).boundingBox();
+      expect(dinnerBox?.height).toBeGreaterThanOrEqual(44);
+      const multFontSize = await page
+        .getByLabel(/servings multiplier/i)
+        .evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+      expect(multFontSize).toBeGreaterThanOrEqual(16);
+
+      // Expand Month view to pick arbitrary month dates
+      await page.getByRole("button", { name: /month view/i }).click();
+    }
 
     await page.getByRole("button", { name: /date range/i }).click();
 
@@ -60,6 +82,15 @@ test.describe("Calendar Meal Planner", () => {
       () => document.documentElement.scrollWidth > window.innerWidth,
     );
     expect(hasMobileOverflow).toBe(false);
+
+    if (isMobile) {
+      await page.setViewportSize({ width: 320, height: 568 });
+      const hasNarrowOverflow = await page.evaluate(
+        () => document.documentElement.scrollWidth > window.innerWidth,
+      );
+      expect(hasNarrowOverflow).toBe(false);
+      await page.setViewportSize({ width: 390, height: 844 });
+    }
 
     await page.getByRole("button", { name: "Dinner" }).click();
     await page.getByLabel(/servings multiplier/i).fill("2");

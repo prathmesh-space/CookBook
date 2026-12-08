@@ -379,7 +379,7 @@ describe("RecipeDetailView", () => {
     await user.click(
       within(dialog).getByRole("button", { name: /ingredients \(0\/5\)/i }),
     );
-    const drawer = within(dialog).getByRole("region", {
+    const drawer = within(dialog).getByRole("dialog", {
       name: /recipe ingredients/i,
     });
     await user.click(
@@ -669,5 +669,81 @@ describe("RecipeDetailView", () => {
     expect(
       within(avatarLink).getByRole("img", { name: "Chef Ada" }),
     ).toHaveAttribute("src", "https://example.com/ada-avatar.png");
+  });
+
+  it("shows a sticky mobile Start Cooking bar once scrolled past the hero header when instructions exist", async () => {
+    const user = userEvent.setup();
+    let observerCallback: IntersectionObserverCallback | undefined;
+    const observeMock = vi.fn();
+    const disconnectMock = vi.fn();
+
+    class MockIntersectionObserver {
+      constructor(cb: IntersectionObserverCallback) {
+        observerCallback = cb;
+      }
+      observe = observeMock;
+      disconnect = disconnectMock;
+      unobserve = vi.fn();
+      takeRecords = vi.fn(() => []);
+      root = null;
+      rootMargin = "";
+      thresholds = [0];
+    }
+
+    vi.stubGlobal("IntersectionObserver", MockIntersectionObserver);
+
+    const oats = BASELINE_CATALOG_RECIPES[0];
+    const { unmount } = render(<RecipeDetailView recipe={oats} />);
+
+    expect(observeMock).toHaveBeenCalledTimes(1);
+    expect(
+      screen.queryByRole("region", { name: /quick cooking action/i }),
+    ).not.toBeInTheDocument();
+
+    // Simulate scrolling past hero header
+    const triggerObserver = observerCallback as
+      | IntersectionObserverCallback
+      | undefined;
+    triggerObserver?.(
+      [
+        {
+          isIntersecting: false,
+          boundingClientRect: { bottom: -20 } as DOMRectReadOnly,
+        } as IntersectionObserverEntry,
+      ],
+      {} as IntersectionObserver,
+    );
+
+    const stickyBar = await screen.findByRole("region", {
+      name: /quick cooking action/i,
+    });
+    expect(stickyBar).toBeInTheDocument();
+
+    await user.click(
+      within(stickyBar).getByRole("button", { name: /start cooking/i }),
+    );
+    expect(
+      screen.getByRole("dialog", { name: /cooking mode: berry overnight oats/i }),
+    ).toBeInTheDocument();
+
+    unmount();
+
+    // Does not render sticky bar when instructions are empty
+    const noStepsRecipe = { ...oats, instructions: [] };
+    render(<RecipeDetailView recipe={noStepsRecipe} />);
+    (observerCallback as IntersectionObserverCallback | undefined)?.(
+      [
+        {
+          isIntersecting: false,
+          boundingClientRect: { bottom: -20 } as DOMRectReadOnly,
+        } as IntersectionObserverEntry,
+      ],
+      {} as IntersectionObserver,
+    );
+    expect(
+      screen.queryByRole("region", { name: /quick cooking action/i }),
+    ).not.toBeInTheDocument();
+
+    vi.unstubAllGlobals();
   });
 });

@@ -186,7 +186,7 @@ export function AiChefWorkspace({
     <>
       <ToastRegion toasts={toasts} onDismiss={dismissToast} />
       <div className="grid gap-6 lg:grid-cols-[minmax(300px,380px)_1fr]">
-      <Card surface="parchment">
+      <Card surface="parchment" className="min-w-0">
         <CardHeader className="border-b-2 border-bark/15 bg-honey/45 pb-4">
           <CardTitle className="font-display text-xl">
             Generate a personalized Recipe
@@ -253,8 +253,8 @@ export function AiChefWorkspace({
 
             <div className="space-y-2">
               <Label>Macro targets per serving (optional)</Label>
-              <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-1">
+              <div className="grid grid-cols-1 gap-3 min-[360px]:grid-cols-2">
+                <div className="min-w-0 space-y-1">
                   <Label
                     htmlFor="ai-max-calories"
                     className="text-xs text-muted-foreground"
@@ -264,6 +264,7 @@ export function AiChefWorkspace({
                   <Input
                     id="ai-max-calories"
                     type="number"
+                    inputMode="decimal"
                     min={0}
                     placeholder="550"
                     value={macroInputs.maxCalories}
@@ -275,7 +276,7 @@ export function AiChefWorkspace({
                     }
                   />
                 </div>
-                <div className="space-y-1">
+                <div className="min-w-0 space-y-1">
                   <Label
                     htmlFor="ai-min-protein"
                     className="text-xs text-muted-foreground"
@@ -285,6 +286,7 @@ export function AiChefWorkspace({
                   <Input
                     id="ai-min-protein"
                     type="number"
+                    inputMode="decimal"
                     min={0}
                     placeholder="25"
                     value={macroInputs.minProteinG}
@@ -296,7 +298,7 @@ export function AiChefWorkspace({
                     }
                   />
                 </div>
-                <div className="space-y-1">
+                <div className="min-w-0 space-y-1">
                   <Label
                     htmlFor="ai-max-carbs"
                     className="text-xs text-muted-foreground"
@@ -306,6 +308,7 @@ export function AiChefWorkspace({
                   <Input
                     id="ai-max-carbs"
                     type="number"
+                    inputMode="decimal"
                     min={0}
                     placeholder="50"
                     value={macroInputs.maxCarbsG}
@@ -317,7 +320,7 @@ export function AiChefWorkspace({
                     }
                   />
                 </div>
-                <div className="space-y-1">
+                <div className="min-w-0 space-y-1">
                   <Label
                     htmlFor="ai-max-fat"
                     className="text-xs text-muted-foreground"
@@ -327,6 +330,7 @@ export function AiChefWorkspace({
                   <Input
                     id="ai-max-fat"
                     type="number"
+                    inputMode="decimal"
                     min={0}
                     placeholder="20"
                     value={macroInputs.maxFatG}
@@ -367,7 +371,7 @@ export function AiChefWorkspace({
         </CardContent>
       </Card>
 
-      <div>
+      <div className="min-w-0">
         {!draft ? (
           <Card
             surface="pinned"
@@ -488,10 +492,12 @@ export function AiChefWorkspace({
                   {draft.ingredients.map((item, idx) => (
                     <li
                       key={`${item.name}-${idx}`}
-                      className="flex justify-between border-b border-bark/15 pb-1.5"
+                      className="flex items-baseline justify-between gap-2 border-b border-bark/15 pb-1.5"
                     >
-                      <span className="font-medium text-ink">{item.name}</span>
-                      <span className="text-ink-muted">
+                      <span className="min-w-0 break-words font-medium text-ink">
+                        {item.name}
+                      </span>
+                      <span className="shrink-0 whitespace-nowrap text-ink-muted">
                         {item.amount} {item.unit}
                       </span>
                     </li>

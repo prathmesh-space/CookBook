@@ -151,7 +151,7 @@ export function RecipeCommentsPanel({
                 maxLength={MAX_COMMENT_LENGTH}
                 rows={3}
                 placeholder="Share how this turned out or any tips..."
-                className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="min-h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-base ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:text-sm"
               />
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs text-muted-foreground">
@@ -185,8 +185,8 @@ export function RecipeCommentsPanel({
                     key={comment.id}
                     className="rounded-lg border border-border bg-muted/20 p-4 space-y-2"
                   >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex items-center gap-2 text-sm">
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm">
                         <Link
                           href={`/u/${comment.username}`}
                           aria-label={`View ${comment.displayName}'s profile`}
@@ -200,13 +200,13 @@ export function RecipeCommentsPanel({
                         </Link>
                         <Link
                           href={`/u/${comment.username}`}
-                          className="font-semibold text-foreground hover:text-primary hover:underline underline-offset-2"
+                          className="break-words font-semibold text-foreground hover:text-primary hover:underline underline-offset-2"
                         >
                           {comment.displayName}
                         </Link>
                         <Link
                           href={`/u/${comment.username}`}
-                          className="text-xs text-primary underline underline-offset-2"
+                          className="break-all text-xs text-primary underline underline-offset-2"
                         >
                           @{comment.username}
                         </Link>
@@ -255,7 +255,7 @@ export function RecipeCommentsPanel({
                           onChange={(e) => setEditingBody(e.target.value)}
                           maxLength={MAX_COMMENT_LENGTH}
                           rows={2}
-                          className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                          className="min-h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-base sm:text-sm"
                         />
                         <div className="flex items-center gap-2">
                           <Button
@@ -282,7 +282,7 @@ export function RecipeCommentsPanel({
                         </div>
                       </div>
                     ) : (
-                      <p className="text-sm text-foreground whitespace-pre-wrap">
+                      <p className="whitespace-pre-wrap break-words text-sm text-foreground">
                         {comment.body}
                       </p>
                     )}

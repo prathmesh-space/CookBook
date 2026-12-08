@@ -118,7 +118,7 @@ export function KitchenSpread({
         <div
           role="tablist"
           aria-label="Filter spotlight dish by Meal Slot"
-          className="flex flex-wrap items-end gap-1"
+          className="relative z-10 -mb-[2px] flex min-w-0 max-w-full flex-1 flex-nowrap items-end gap-1 overflow-x-auto"
         >
           {SLOT_FILTERS.map((slot) => {
             const isActive = activeSlot === slot.id;
@@ -130,9 +130,9 @@ export function KitchenSpread({
                 aria-selected={isActive}
                 onClick={() => handleSelectSlot(slot.id)}
                 className={cn(
-                  "inline-flex items-center gap-1.5 rounded-t-sm border-2 border-bark px-2.5 py-1.5 font-display text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber sm:px-3.5 sm:text-sm",
+                  "inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-t-sm border-2 border-bark px-2.5 py-2 font-display text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber sm:min-h-0 sm:px-3.5 sm:py-1.5 sm:text-sm",
                   isActive
-                    ? "relative z-10 -mb-[2px] border-b-parchment-hi bg-parchment-hi text-ink"
+                    ? "border-b-parchment-hi bg-parchment-hi text-ink"
                     : "bg-sand-slot/75 text-ink-muted hover:bg-honey hover:text-ink",
                 )}
               >
@@ -144,12 +144,12 @@ export function KitchenSpread({
         </div>
 
         {filteredRecipes.length > 1 && (
-          <div className="mb-1.5 flex items-center gap-1.5">
+          <div className="mb-1.5 flex shrink-0 items-center gap-1.5">
             <button
               type="button"
               aria-label="Previous dish"
               onClick={handlePrevDish}
-              className="pixel-keycap inline-flex h-7 w-7 items-center justify-center rounded-sm bg-amber text-ink hover:bg-amber/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber"
+              className="pixel-keycap inline-flex h-11 w-11 items-center justify-center rounded-sm bg-amber text-ink hover:bg-amber/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber sm:h-7 sm:w-7"
             >
               <ChevronLeft className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -160,7 +160,7 @@ export function KitchenSpread({
               type="button"
               aria-label="Next dish"
               onClick={handleNextDish}
-              className="pixel-keycap inline-flex h-7 w-7 items-center justify-center rounded-sm bg-amber text-ink hover:bg-amber/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber"
+              className="pixel-keycap inline-flex h-11 w-11 items-center justify-center rounded-sm bg-amber text-ink hover:bg-amber/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber sm:h-7 sm:w-7"
             >
               <ChevronRight className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -199,7 +199,7 @@ export function KitchenSpread({
                       <span className="block text-[11px] font-medium text-parchment/80">
                         Per serving
                       </span>
-                      <dl className="mt-1 grid grid-cols-4 gap-2 text-xs">
+                      <dl className="mt-1 grid grid-cols-2 gap-x-4 gap-y-2 text-xs sm:grid-cols-4 sm:gap-2">
                         <div>
                           <dt className="text-[10px] text-parchment/75">
                             Calories
@@ -300,7 +300,7 @@ export function KitchenSpread({
                             onClick={() =>
                               updateRecipeServings(targetServings - 1)
                             }
-                            className="pixel-keycap inline-flex h-7 w-7 items-center justify-center rounded-sm bg-parchment text-ink hover:bg-honey disabled:opacity-45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber"
+                            className="pixel-keycap inline-flex h-11 w-11 items-center justify-center rounded-sm bg-parchment text-ink hover:bg-honey disabled:opacity-45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber sm:h-7 sm:w-7"
                           >
                             <Minus className="h-3.5 w-3.5" aria-hidden="true" />
                           </button>
@@ -318,7 +318,7 @@ export function KitchenSpread({
                             onClick={() =>
                               updateRecipeServings(targetServings + 1)
                             }
-                            className="pixel-keycap inline-flex h-7 w-7 items-center justify-center rounded-sm bg-parchment text-ink hover:bg-honey disabled:opacity-45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber"
+                            className="pixel-keycap inline-flex h-11 w-11 items-center justify-center rounded-sm bg-parchment text-ink hover:bg-honey disabled:opacity-45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber sm:h-7 sm:w-7"
                           >
                             <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                           </button>

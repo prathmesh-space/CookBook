@@ -209,7 +209,7 @@ export function ProfileSettingsForm({
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      <header className="oak-bevel rounded-sm p-5 text-parchment-hi sm:p-6">
+      <header className="oak-bevel rounded-sm p-4 text-parchment-hi sm:p-6">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div className="space-y-1.5">
             <h1 className="font-display text-3xl font-bold tracking-tight text-parchment-hi sm:text-4xl">
@@ -232,7 +232,7 @@ export function ProfileSettingsForm({
       </header>
 
       <Card surface="parchment">
-        <CardContent className="space-y-5 pt-6">
+        <CardContent className="space-y-5 p-4 pt-5 sm:p-5 sm:pt-6">
           {needsUsername && (
             <div
               role="status"
@@ -262,7 +262,7 @@ export function ProfileSettingsForm({
           )}
 
         <form onSubmit={handleSubmit} className="space-y-5">
-          <div className="space-y-3 rounded-sm border-2 border-bark/25 bg-parchment-hi/70 p-4">
+          <div className="space-y-3 rounded-sm border-2 border-bark/25 bg-parchment-hi/70 p-3 sm:p-4">
             <p className="font-display text-base font-bold text-ink">
               Profile picture
             </p>
@@ -325,6 +325,10 @@ export function ProfileSettingsForm({
                     id="profile-avatar-url"
                     name="avatarUrl"
                     type="text"
+                    inputMode="url"
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
                     placeholder="https://example.com/avatar.jpg"
                     value={avatarUrl}
                     onChange={(event) => setAvatarUrl(event.target.value)}
@@ -345,6 +349,9 @@ export function ProfileSettingsForm({
               <Input
                 id="profile-email"
                 type="email"
+                inputMode="email"
+                autoCapitalize="none"
+                spellCheck={false}
                 value={initialProfile.email}
                 disabled
                 readOnly
@@ -356,6 +363,9 @@ export function ProfileSettingsForm({
               <Input
                 id="profile-username"
                 name="username"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
                 placeholder="chef_ada"
                 value={username}
                 onChange={(event) => setUsername(event.target.value)}
@@ -396,11 +406,11 @@ export function ProfileSettingsForm({
               value={bio}
               onChange={(event) => setBio(event.target.value)}
               disabled={saving}
-              className="recessed-slot flex w-full rounded-sm px-3 py-2 text-sm text-ink placeholder:text-ink-muted/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50"
+              className="recessed-slot flex min-h-11 w-full rounded-sm px-3 py-2 text-base text-ink placeholder:text-ink-muted/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm"
             />
           </div>
 
-          <fieldset className="space-y-3 rounded-sm border-2 border-bark/25 bg-parchment-hi/70 p-4">
+          <fieldset className="space-y-3 rounded-sm border-2 border-bark/25 bg-parchment-hi/70 p-3 sm:p-4">
             <legend className="px-1.5 font-display text-base font-bold text-ink">
               Social links
             </legend>
@@ -411,6 +421,10 @@ export function ProfileSettingsForm({
                   id="profile-website"
                   name="website"
                   type="url"
+                  inputMode="url"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
                   placeholder="https://yoursite.com"
                   value={website}
                   onChange={(event) => setWebsite(event.target.value)}
@@ -423,6 +437,10 @@ export function ProfileSettingsForm({
                   id="profile-instagram"
                   name="instagram"
                   type="url"
+                  inputMode="url"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
                   placeholder="https://instagram.com/handle"
                   value={instagram}
                   onChange={(event) => setInstagram(event.target.value)}
@@ -435,6 +453,10 @@ export function ProfileSettingsForm({
                   id="profile-youtube"
                   name="youtube"
                   type="url"
+                  inputMode="url"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
                   placeholder="https://youtube.com/@handle"
                   value={youtube}
                   onChange={(event) => setYoutube(event.target.value)}
@@ -447,6 +469,10 @@ export function ProfileSettingsForm({
                   id="profile-tiktok"
                   name="tiktok"
                   type="url"
+                  inputMode="url"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
                   placeholder="https://tiktok.com/@handle"
                   value={tiktok}
                   onChange={(event) => setTiktok(event.target.value)}
@@ -456,7 +482,7 @@ export function ProfileSettingsForm({
             </div>
           </fieldset>
 
-          <fieldset className="space-y-3 rounded-sm border-2 border-bark/25 bg-parchment-hi/70 p-4">
+          <fieldset className="space-y-3 rounded-sm border-2 border-bark/25 bg-parchment-hi/70 p-3 sm:p-4">
             <legend className="px-1.5 font-display text-base font-bold text-ink">
               Top 3 Favorite Public Recipes ({topRecipeIds.length}/3)
             </legend>
@@ -467,9 +493,9 @@ export function ProfileSettingsForm({
                   return (
                     <li
                       key={id}
-                      className="flex items-center justify-between gap-2 rounded-sm border border-bark/25 bg-parchment-hi px-3 py-2 text-sm text-ink"
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-sm border border-bark/25 bg-parchment-hi px-3 py-2 text-sm text-ink"
                     >
-                      <span className="truncate font-medium">
+                      <span className="min-w-0 flex-1 break-words font-medium">
                         #{index + 1} {recipe ? recipe.title : id}
                       </span>
                       <Button
@@ -509,6 +535,7 @@ export function ProfileSettingsForm({
                       type="button"
                       variant="outline"
                       size="sm"
+                      className="h-auto max-w-full whitespace-normal text-left"
                       onClick={() => handlePinRecipe(recipe.id)}
                       disabled={saving}
                     >
@@ -537,6 +564,7 @@ export function ProfileSettingsForm({
           <Button
             type="submit"
             variant="sage"
+            className="w-full sm:w-auto"
             disabled={saving || isUploadingAvatar}
           >
             {saving ? "Saving..." : "Save profile"}

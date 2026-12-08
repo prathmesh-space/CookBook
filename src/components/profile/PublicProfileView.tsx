@@ -45,7 +45,7 @@ function ProfileRecipeCard({
     >
       <Card
         surface={pinned ? "pinned" : "default"}
-        className="flex h-full flex-col justify-between p-4 transition-transform group-hover:-translate-y-0.5"
+        className="flex h-full flex-col justify-between p-4 transition-transform active:translate-y-0.5 group-hover:-translate-y-0.5"
       >
         {pinned && (
           <span
@@ -81,10 +81,10 @@ function ProfileRecipeCard({
           </div>
         </div>
 
-        {(recipe.authorName || totalMinutes !== null) && (
-          <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-bark/15 pt-2.5 text-xs text-ink-muted">
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-bark/15 pt-2.5 text-xs text-ink-muted">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
             {recipe.authorName && (
-              <span className="font-medium text-ink">
+              <span className="min-w-0 break-words font-medium text-ink">
                 by {recipe.authorName}
               </span>
             )}
@@ -95,7 +95,10 @@ function ProfileRecipeCard({
               </span>
             )}
           </div>
-        )}
+          <span className="ml-auto shrink-0 font-semibold text-primary underline decoration-bark/35 underline-offset-4">
+            View recipe
+          </span>
+        </div>
       </Card>
     </Link>
   );
@@ -120,9 +123,9 @@ export function PublicProfileView({
 
   return (
     <div className="space-y-8">
-      <header className="oak-bevel rounded-sm p-5 text-parchment-hi sm:p-6">
+      <header className="oak-bevel rounded-sm p-4 text-parchment-hi sm:p-6">
         <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+          <div className="flex min-w-0 flex-col gap-4 sm:flex-row sm:items-center">
             <UserAvatar
               src={profile.avatarUrl}
               displayName={profile.displayName}
@@ -130,24 +133,24 @@ export function PublicProfileView({
               alt={`${profile.displayName} avatar`}
             />
 
-            <div className="space-y-2">
+            <div className="min-w-0 space-y-2">
               <div className="flex flex-wrap items-center gap-2.5">
-                <h1 className="font-display text-3xl font-bold tracking-tight text-parchment-hi sm:text-4xl">
+                <h1 className="min-w-0 break-words font-display text-3xl font-bold tracking-tight text-parchment-hi sm:text-4xl">
                   {profile.displayName}
                 </h1>
-                <span className="rounded-sm border border-bark/60 bg-mahogany/75 px-2 py-0.5 font-pixel text-xs font-bold text-parchment-hi">
+                <span className="max-w-full break-all rounded-sm border border-bark/60 bg-mahogany/75 px-2 py-0.5 font-pixel text-xs font-bold text-parchment-hi">
                   @{profile.username}
                 </span>
               </div>
 
               {profile.bio && (
-                <p className="max-w-xl text-sm leading-relaxed text-parchment/90">
+                <p className="max-w-xl break-words text-sm leading-relaxed text-parchment/90">
                   {profile.bio}
                 </p>
               )}
 
-              <p className="flex items-center gap-1.5 text-sm font-medium text-parchment/90">
-                <Heart className="h-4 w-4 text-gold" aria-hidden="true" />
+              <p className="flex items-start gap-1.5 text-sm font-medium text-parchment/90">
+                <Heart className="mt-0.5 h-4 w-4 shrink-0 text-gold" aria-hidden="true" />
                 <span>{statsText}</span>
               </p>
 
@@ -159,7 +162,7 @@ export function PublicProfileView({
                       href={item.href}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="pixel-keycap inline-flex items-center gap-1.5 rounded-sm bg-parchment-hi px-2.5 py-1 text-xs font-semibold text-ink hover:bg-parchment"
+                      className="pixel-keycap inline-flex min-h-11 items-center gap-1.5 rounded-sm bg-parchment-hi px-3 py-2 text-xs font-semibold text-ink hover:bg-parchment sm:min-h-0 sm:px-2.5 sm:py-1"
                     >
                       <Globe className="h-3 w-3 text-primary" aria-hidden="true" />
                       {item.label}
