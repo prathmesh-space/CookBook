@@ -6,6 +6,7 @@ import { MessageSquare, Pencil, Trash2 } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { UserAvatar } from "@/components/ui/UserAvatar";
 import type { RecipeComment } from "@/lib/domain/types";
 import { MAX_COMMENT_LENGTH } from "@/lib/recipes/social";
@@ -144,14 +145,14 @@ export function RecipeCommentsPanel({
           ) : (
             <form onSubmit={(e) => void handleCreateSubmit(e)} className="space-y-2">
               <Label htmlFor="new-recipe-comment">Add a comment</Label>
-              <textarea
+              <Textarea
                 id="new-recipe-comment"
                 value={newBody}
                 onChange={(e) => setNewBody(e.target.value)}
                 maxLength={MAX_COMMENT_LENGTH}
                 rows={3}
                 placeholder="Share how this turned out or any tips..."
-                className="min-h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-base ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:text-sm"
+                className="rounded-md border border-input bg-background ring-offset-background placeholder:text-muted-foreground focus-visible:ring-ring"
               />
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs text-muted-foreground">
@@ -249,13 +250,13 @@ export function RecipeCommentsPanel({
 
                     {isEditing ? (
                       <div className="space-y-2">
-                        <textarea
+                        <Textarea
                           aria-label="Edit comment"
                           value={editingBody}
                           onChange={(e) => setEditingBody(e.target.value)}
                           maxLength={MAX_COMMENT_LENGTH}
                           rows={2}
-                          className="min-h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-base sm:text-sm"
+                          className="rounded-md border border-input bg-background"
                         />
                         <div className="flex items-center gap-2">
                           <Button

@@ -8,6 +8,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import type { CookLog, RecipeNote } from "@/lib/domain/types";
 import {
   formatCookedAtDate,
@@ -219,13 +220,13 @@ export function PrivateKitchenLogPanel({
 
               <form onSubmit={handleSaveNote} className="space-y-2.5">
                 <Label htmlFor="private-kitchen-note">Private Note</Label>
-                <textarea
+                <Textarea
                   id="private-kitchen-note"
                   rows={3}
                   value={noteDraft}
                   onChange={(event) => setNoteDraft(event.target.value)}
                   placeholder="Standing tweaks, substitutions, or oven notes (only you can see this)..."
-                  className="flex min-h-11 w-full rounded-md border border-border bg-background px-3 py-2 text-base text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:text-sm"
+                  className="rounded-md border border-border bg-background text-foreground placeholder:text-muted-foreground focus-visible:ring-ring focus-visible:ring-offset-2"
                 />
                 <div className="flex flex-wrap items-center gap-2">
                   <Button

@@ -27,6 +27,7 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { ToastRegion, useToastQueue } from "@/components/ui/toast";
 import { buildLoginRedirectUrl } from "@/lib/auth/routes";
 import type {
@@ -677,7 +678,7 @@ export function RecipeAuthorForm({
 
             <div className="space-y-1.5">
               <Label htmlFor="recipe-summary">Summary</Label>
-              <textarea
+              <Textarea
                 id="recipe-summary"
                 rows={3}
                 value={summary}
@@ -690,7 +691,7 @@ export function RecipeAuthorForm({
                   fieldErrors.summary ? "recipe-summary-error" : undefined
                 }
                 placeholder="Short description of the dish, flavor profile, or serving notes."
-                className="flex min-h-11 w-full rounded-md border border-border bg-background px-3 py-2 text-base text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 aria-[invalid=true]:border-red-600 sm:text-sm"
+                className="rounded-md border border-border bg-background text-foreground placeholder:text-muted-foreground focus-visible:ring-ring focus-visible:ring-offset-2 aria-[invalid=true]:border-red-600"
               />
               {fieldErrors.summary && (
                 <p id="recipe-summary-error" className="text-xs text-red-700">
@@ -1052,7 +1053,7 @@ export function RecipeAuthorForm({
                         </Button>
                       </div>
                     </div>
-                    <textarea
+                    <Textarea
                       id={stepId}
                       rows={2}
                       value={step.text}
@@ -1070,7 +1071,7 @@ export function RecipeAuthorForm({
                       aria-invalid={Boolean(stepError)}
                       aria-describedby={stepError ? stepErrorId : undefined}
                       placeholder="Describe this preparation step..."
-                      className="flex min-h-11 w-full rounded-md border border-border bg-background px-3 py-2 text-base text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 aria-[invalid=true]:border-red-600 sm:text-sm"
+                      className="rounded-md border border-border bg-background text-foreground placeholder:text-muted-foreground focus-visible:ring-ring focus-visible:ring-offset-2 aria-[invalid=true]:border-red-600"
                     />
                     {stepError && (
                       <p id={stepErrorId} className="text-xs text-red-700">

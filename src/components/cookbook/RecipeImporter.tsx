@@ -24,6 +24,7 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { buildLoginRedirectUrl } from "@/lib/auth/routes";
 import { formatCulinaryAmount } from "@/lib/recipes/scaling";
 import {
@@ -278,14 +279,14 @@ export function RecipeImporter() {
               )}
               <div className="space-y-1.5">
                 <Label htmlFor="import-recipe-text">Paste Recipe Text</Label>
-                <textarea
+                <Textarea
                   id="import-recipe-text"
                   rows={8}
                   value={textInput}
                   onChange={(event) => setTextInput(event.target.value)}
                   disabled={isExtracting}
                   placeholder="Paste the recipe title, ingredients list, and cooking instructions here..."
-                  className="min-h-11 w-full rounded-xl border border-stone-200 bg-white px-3.5 py-2.5 text-base text-stone-900 placeholder:text-stone-400 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 sm:text-sm"
+                  className="rounded-xl border border-stone-200 bg-white px-3.5 py-2.5 text-stone-900 placeholder:text-stone-400 focus:border-emerald-500 focus-visible:ring-emerald-500/20"
                 />
               </div>
               <Button type="submit" disabled={isExtracting}>

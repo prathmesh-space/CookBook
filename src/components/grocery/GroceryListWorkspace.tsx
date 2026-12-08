@@ -94,7 +94,7 @@ export function GroceryListWorkspace({
   const [busyItemId, setBusyItemId] = React.useState<string | null>(null);
   const [clearingChecked, setClearingChecked] = React.useState(false);
 
-  const isDesktop = useMediaQuery("(min-width: 1024px)", true);
+  const isDesktop = useMediaQuery("(min-width: 1024px)", false);
   const [showManualDetails, setShowManualDetails] = React.useState(false);
   const [importPanelOpen, setImportPanelOpen] = React.useState(false);
 
@@ -294,6 +294,33 @@ export function GroceryListWorkspace({
     );
   }
 
+  const manualAmountUnitFields = (
+    <div className="grid grid-cols-2 gap-3">
+      <div className="space-y-1.5">
+        <Label htmlFor="grocery-manual-amount">Amount (optional)</Label>
+        <Input
+          id="grocery-manual-amount"
+          type="number"
+          min="0.01"
+          step="any"
+          placeholder="e.g. 2"
+          value={manualAmount}
+          onChange={(e) => setManualAmount(e.target.value)}
+        />
+      </div>
+      <div className="space-y-1.5">
+        <Label htmlFor="grocery-manual-unit">Unit (optional)</Label>
+        <Input
+          id="grocery-manual-unit"
+          type="text"
+          placeholder="e.g. cups, g"
+          value={manualUnit}
+          onChange={(e) => setManualUnit(e.target.value)}
+        />
+      </div>
+    </div>
+  );
+
   return (
     <div className="space-y-6">
       <ToastRegion toasts={toasts} onDismiss={dismissToast} />
@@ -325,19 +352,17 @@ export function GroceryListWorkspace({
           surface="parchment"
           className="min-w-0 lg:col-start-1 lg:row-start-1"
         >
-          {isDesktop ? (
-            <CardHeader className="border-b-2 border-bark/15 bg-honey/45 pb-4">
-              <CardTitle className="flex items-center gap-2 font-display text-lg">
-                <Plus className="h-4 w-4 text-primary" aria-hidden="true" />
-                Add Manual Item
-              </CardTitle>
-              <CardDescription>
-                Add pantry staples or non-recipe household items directly to your
-                checklist.
-              </CardDescription>
-            </CardHeader>
-          ) : null}
-          <CardContent className={isDesktop ? "pt-4" : "p-3 sm:p-4"}>
+          <CardHeader className="hidden border-b-2 border-bark/15 bg-honey/45 pb-4 lg:block">
+            <CardTitle className="flex items-center gap-2 font-display text-lg">
+              <Plus className="h-4 w-4 text-primary" aria-hidden="true" />
+              Add Manual Item
+            </CardTitle>
+            <CardDescription>
+              Add pantry staples or non-recipe household items directly to your
+              checklist.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="p-3 sm:p-4 lg:p-6 lg:pt-4">
             <form
               onSubmit={(e) => void handleAddManualItem(e)}
               className="space-y-3"
@@ -354,32 +379,7 @@ export function GroceryListWorkspace({
                       onChange={(e) => setManualName(e.target.value)}
                     />
                   </div>
-                  <div className="grid grid-cols-2 gap-3">
-                    <div className="space-y-1.5">
-                      <Label htmlFor="grocery-manual-amount">
-                        Amount (optional)
-                      </Label>
-                      <Input
-                        id="grocery-manual-amount"
-                        type="number"
-                        min="0.01"
-                        step="any"
-                        placeholder="e.g. 2"
-                        value={manualAmount}
-                        onChange={(e) => setManualAmount(e.target.value)}
-                      />
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label htmlFor="grocery-manual-unit">Unit (optional)</Label>
-                      <Input
-                        id="grocery-manual-unit"
-                        type="text"
-                        placeholder="e.g. cups, g"
-                        value={manualUnit}
-                        onChange={(e) => setManualUnit(e.target.value)}
-                      />
-                    </div>
-                  </div>
+                  {manualAmountUnitFields}
                 </>
               ) : (
                 <>
@@ -414,34 +414,7 @@ export function GroceryListWorkspace({
                       {showManualDetails ? "Hide amount & unit" : "+ Amount & unit (optional)"}
                     </button>
                   </div>
-                  {showManualDetails && (
-                    <div className="grid grid-cols-2 gap-3">
-                      <div className="space-y-1.5">
-                        <Label htmlFor="grocery-manual-amount">
-                          Amount (optional)
-                        </Label>
-                        <Input
-                          id="grocery-manual-amount"
-                          type="number"
-                          min="0.01"
-                          step="any"
-                          placeholder="e.g. 2"
-                          value={manualAmount}
-                          onChange={(e) => setManualAmount(e.target.value)}
-                        />
-                      </div>
-                      <div className="space-y-1.5">
-                        <Label htmlFor="grocery-manual-unit">Unit (optional)</Label>
-                        <Input
-                          id="grocery-manual-unit"
-                          type="text"
-                          placeholder="e.g. cups, g"
-                          value={manualUnit}
-                          onChange={(e) => setManualUnit(e.target.value)}
-                        />
-                      </div>
-                    </div>
-                  )}
+                  {showManualDetails && manualAmountUnitFields}
                 </>
               )}
               {manualError && (
