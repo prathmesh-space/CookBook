@@ -504,7 +504,7 @@ export function CatalogBrowser({
                 id="catalog-cuisine"
                 value={selectedCuisine}
                 onChange={handleCuisineChange}
-                className="h-10 rounded-sm border-2 border-bark bg-parchment-hi pl-3 pr-8 font-display text-sm font-semibold text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber"
+                className="min-h-11 rounded-sm border-2 border-bark bg-parchment-hi pl-3 pr-8 font-display text-base font-semibold text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber sm:min-h-10 sm:h-10 sm:text-sm"
               >
                 <option value="">Cuisine: All</option>
                 {result.facets.cuisines.map((cuisine) => (

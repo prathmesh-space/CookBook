@@ -282,7 +282,7 @@ export function RecipeImporter() {
                   onChange={(event) => setTextInput(event.target.value)}
                   disabled={isExtracting}
                   placeholder="Paste the recipe title, ingredients list, and cooking instructions here..."
-                  className="w-full rounded-xl border border-stone-200 bg-white px-3.5 py-2.5 text-sm text-stone-900 placeholder:text-stone-400 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                  className="min-h-11 w-full rounded-xl border border-stone-200 bg-white px-3.5 py-2.5 text-base text-stone-900 placeholder:text-stone-400 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 sm:text-sm"
                 />
               </div>
               <Button type="submit" disabled={isExtracting}>

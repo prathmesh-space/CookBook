@@ -396,7 +396,7 @@ export function ProfileSettingsForm({
               value={bio}
               onChange={(event) => setBio(event.target.value)}
               disabled={saving}
-              className="recessed-slot flex w-full rounded-sm px-3 py-2 text-sm text-ink placeholder:text-ink-muted/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50"
+              className="recessed-slot flex min-h-11 w-full rounded-sm px-3 py-2 text-base text-ink placeholder:text-ink-muted/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm"
             />
           </div>
 
