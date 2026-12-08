@@ -168,4 +168,39 @@ describe("HealthDashboard", () => {
     ).toBe(true);
     expect(screen.getByText(/2100 kcal target/i)).toBeInTheDocument();
   });
+
+  it("renders Health date inputs, mode toggles, presets, and Nutrition Goal controls at 44px/16px mobile ergonomics", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+      const url = String(input);
+      if (url.includes("/api/nutrition-goals")) {
+        return Promise.resolve(
+          new Response(JSON.stringify({ goal: null }), {
+            status: 200,
+            headers: { "content-type": "application/json" },
+          }),
+        );
+      }
+      return Promise.resolve(
+        new Response(JSON.stringify({ meals: [] }), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        }),
+      );
+    });
+
+    render(<HealthDashboard initialDate="2026-04-06" />);
+
+    for (const name of ["Single day", "Date range", "Today", "Last 7 days", "This month"]) {
+      expect(screen.getByRole("button", { name }).className).toContain("min-h-11");
+    }
+
+    const dateInput = screen.getByLabelText(/^date$/i);
+    expect(dateInput.className).toContain("text-base");
+    expect(dateInput.className).toContain("min-h-11");
+    expect(dateInput.className).toContain("min-w-0");
+
+    const caloriesInput = await screen.findByLabelText(/calories \(kcal\)/i);
+    expect(caloriesInput.className).toContain("text-base");
+    expect(caloriesInput.className).toContain("min-h-11");
+  });
 });

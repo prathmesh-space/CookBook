@@ -390,4 +390,72 @@ describe("RecipeAuthorForm", () => {
     expect(sentBody.source).toBe("imported");
     expect(sentBody.sourceUrl).toBe("https://blocked-blog.example.com/noodles");
   });
+
+  it("pairs Amount and Unit side-by-side on mobile, meets 44px pill targets, and keeps USDA autocomplete open during touch scroll", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          foods: [
+            {
+              fdcId: 170567,
+              description: "Almonds, raw",
+              nutrientsPer100g: {
+                calories: 579,
+                proteinG: 21.2,
+                carbsG: 21.6,
+                fatG: 49.9,
+                sugarG: 4.4,
+              },
+            },
+          ],
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      ),
+    );
+
+    render(<RecipeAuthorForm mode="create" />);
+
+    // Meal Slot & Diet pill targets >= 44px on mobile
+    const breakfastLabel = screen
+      .getByRole("checkbox", { name: "Breakfast" })
+      .closest("label");
+    expect(breakfastLabel?.className).toContain("min-h-11");
+
+    const veganLabel = screen
+      .getByRole("checkbox", { name: "Vegan" })
+      .closest("label");
+    expect(veganLabel?.className).toContain("min-h-11");
+
+    // Ingredient row keeps Name full-width (col-span-2) and pairs Amount + Unit side-by-side (grid-cols-2)
+    const nameInput = screen.getByLabelText(/ingredient 1 name/i);
+    const rowGrid = nameInput.closest("li")?.firstElementChild;
+    expect(rowGrid?.className).toContain("grid-cols-2");
+    const nameCol = nameInput.closest("div.col-span-2");
+    expect(nameCol).not.toBeNull();
+
+    // USDA autocomplete stays open during touch scroll + input blur, then selects on tap
+    await user.type(nameInput, "almond");
+    const listbox = await screen.findByRole("listbox", {
+      name: /usda suggestions for ingredient 1/i,
+    });
+    const option = screen.getByRole("option", { name: /almonds, raw/i });
+    expect(option.className).toContain("min-h-11");
+
+    fireEvent.touchStart(listbox);
+    fireEvent.touchMove(listbox);
+    fireEvent.blur(nameInput);
+    fireEvent.touchEnd(listbox);
+
+    // Wait past the 150ms blur timeout to verify listbox stayed open
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(
+      screen.getByRole("listbox", {
+        name: /usda suggestions for ingredient 1/i,
+      }),
+    ).toBeInTheDocument();
+
+    await user.click(option);
+    expect(nameInput).toHaveValue("Almonds, raw");
+  });
 });
