@@ -799,7 +799,7 @@ export function RecipeAuthorForm({
                     <label
                       key={slot}
                       className={cn(
-                        "inline-flex cursor-pointer items-center gap-2 rounded-md border px-3 py-1.5 text-sm transition-colors",
+                        "inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-md border px-3 py-1.5 text-sm transition-colors sm:min-h-9",
                         checked
                           ? "border-primary bg-primary text-primary-foreground"
                           : "border-border bg-background hover:bg-accent",
@@ -827,7 +827,7 @@ export function RecipeAuthorForm({
                     <label
                       key={tag}
                       className={cn(
-                        "inline-flex cursor-pointer items-center gap-2 rounded-md border px-3 py-1.5 text-sm transition-colors",
+                        "inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-md border px-3 py-1.5 text-sm transition-colors sm:min-h-9",
                         checked
                           ? "border-primary bg-primary text-primary-foreground"
                           : "border-border bg-background hover:bg-accent",
@@ -853,7 +853,7 @@ export function RecipeAuthorForm({
               <div className="flex flex-wrap items-center gap-3">
                 <label
                   htmlFor="recipe-cover-upload"
-                  className="inline-flex cursor-pointer items-center gap-2 rounded-md border border-border bg-background px-3 py-2 text-sm font-medium hover:bg-accent"
+                  className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-md border border-border bg-background px-3 py-2 text-sm font-medium hover:bg-accent sm:min-h-9"
                 >
                   <Upload className="h-4 w-4" aria-hidden="true" />
                   <span>
@@ -897,7 +897,7 @@ export function RecipeAuthorForm({
 
         <Card>
           <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 space-y-0">
-            <div>
+            <div className="min-w-0 flex-1">
               <h2 className="text-lg font-semibold leading-tight tracking-tight">
                 Ingredients
               </h2>
@@ -972,7 +972,7 @@ export function RecipeAuthorForm({
 
         <Card>
           <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 space-y-0">
-            <div>
+            <div className="min-w-0 flex-1">
               <h2 className="text-lg font-semibold leading-tight tracking-tight">
                 Cooking instructions
               </h2>
@@ -1086,8 +1086,8 @@ export function RecipeAuthorForm({
 
         <Card>
           <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 space-y-0">
-            <div className="space-y-1">
-              <div className="flex items-center gap-2">
+            <div className="min-w-0 flex-1 space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
                 <h2 className="text-lg font-semibold leading-tight tracking-tight">
                   Nutrition per serving
                 </h2>
