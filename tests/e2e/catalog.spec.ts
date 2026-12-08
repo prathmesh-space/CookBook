@@ -247,4 +247,118 @@ test.describe("Public Catalog discovery and Recipe detail view", () => {
     ).toBeVisible();
     await expect(page.getByRole("link", { name: "Chef Catalog" })).toBeVisible();
   });
+
+  test("verifies mobile Recipe detail, likes popover, sticky Start Cooking bar, and Cooking Mode at 390x844 and 320x568", async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(!isMobile, "Mobile-only ergonomics verification");
+
+    for (const viewport of [
+      { width: 390, height: 844 },
+      { width: 320, height: 568 },
+    ]) {
+      await page.setViewportSize(viewport);
+      await page.goto("/catalog/10000000-0000-4000-8000-000000000001");
+
+      await expect(
+        page.getByRole("heading", { level: 1, name: "Berry Overnight Oats" }),
+      ).toBeVisible();
+
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth > window.innerWidth,
+      );
+      expect(overflow).toBe(false);
+
+      // Servings controls >= 44px & input >= 16px
+      const decBtn = page.getByRole("button", { name: /decrease servings/i });
+      const incBtn = page.getByRole("button", { name: /increase servings/i });
+      const servingsInput = page.getByLabel(/^servings$/i);
+      expect((await decBtn.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      expect((await incBtn.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      expect((await servingsInput.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      const inputFontSize = await servingsInput.evaluate((el) =>
+        Number.parseFloat(getComputedStyle(el).fontSize),
+      );
+      expect(inputFontSize).toBeGreaterThanOrEqual(16);
+
+      await incBtn.click();
+      const resetBtn = page.getByRole("button", { name: /reset/i });
+      expect((await resetBtn.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+
+      // Likes popover stays within viewport bounds and has >= 44px Close button
+      await page.getByRole("button", { name: /liked by/i }).click();
+      const likesDialog = page.getByRole("dialog", {
+        name: /users who liked this recipe/i,
+      });
+      await expect(likesDialog).toBeVisible();
+      const likesBox = await likesDialog.boundingBox();
+      expect(likesBox).not.toBeNull();
+      expect(likesBox!.x).toBeGreaterThanOrEqual(0);
+      expect(likesBox!.x + likesBox!.width).toBeLessThanOrEqual(viewport.width);
+      const likesClose = likesDialog.getByRole("button", { name: /close/i });
+      expect((await likesClose.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      await likesClose.click();
+      await expect(likesDialog).toBeHidden();
+
+      // Sticky mobile Start Cooking bar appears when scrolled past hero header
+      await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+      const stickyBar = page.getByRole("region", {
+        name: /quick cooking action/i,
+      });
+      await expect(stickyBar).toBeVisible();
+
+      // Launch Cooking Mode from sticky bar
+      await stickyBar.getByRole("button", { name: /start cooking/i }).click();
+      const cookingDialog = page.getByRole("dialog", {
+        name: /cooking mode: berry overnight oats/i,
+      });
+      await expect(cookingDialog).toBeVisible();
+
+      const cookingOverflow = await page.evaluate(
+        () => document.documentElement.scrollWidth > window.innerWidth,
+      );
+      expect(cookingOverflow).toBe(false);
+
+      // Timer strip controls >= 44px
+      await cookingDialog.getByRole("button", { name: /^next$/i }).click();
+      await cookingDialog.getByRole("button", { name: /^next$/i }).click();
+      await cookingDialog
+        .getByRole("button", { name: /start 6 hr timer/i })
+        .click();
+      const timerRegion = cookingDialog.getByRole("region", {
+        name: /active timers/i,
+      });
+      for (const label of [
+        /pause timer/i,
+        /\+1m/i,
+        /reset timer/i,
+        /dismiss timer/i,
+      ]) {
+        const box = await timerRegion.getByRole("button", { name: label }).boundingBox();
+        expect(box!.height).toBeGreaterThanOrEqual(44);
+      }
+      await timerRegion.getByRole("button", { name: /dismiss timer/i }).click();
+
+      // Ingredients drawer backdrop + >= 44px controls + Escape dismissal
+      await cookingDialog
+        .getByRole("button", { name: /ingredients \(/i })
+        .click();
+      await expect(
+        page.getByTestId("ingredients-drawer-backdrop"),
+      ).toBeVisible();
+      const drawer = page.getByRole("dialog", { name: /recipe ingredients/i });
+      expect(
+        (await drawer.getByRole("button", { name: /close ingredients/i }).boundingBox())!
+          .height,
+      ).toBeGreaterThanOrEqual(44);
+
+      await page.keyboard.press("Escape");
+      await expect(drawer).toBeHidden();
+      await expect(cookingDialog).toBeVisible();
+
+      await cookingDialog.getByRole("button", { name: /exit/i }).click();
+      await expect(cookingDialog).toBeHidden();
+    }
+  });
 });

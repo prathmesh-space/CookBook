@@ -44,6 +44,18 @@ export function RecipeLikesButton({
   const [isLoadingLikes, setIsLoadingLikes] = React.useState(false);
   const [isMutating, setIsMutating] = React.useState(false);
 
+  React.useEffect(() => {
+    if (!isPopoverOpen) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setIsPopoverOpen(false);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isPopoverOpen]);
+
   async function handleToggleLike() {
     if (!isAuthenticated) {
       onAuthRequired?.("Sign in to like recipes.");
@@ -115,7 +127,7 @@ export function RecipeLikesButton({
           aria-label="Liked by"
           aria-expanded={isPopoverOpen}
           onClick={() => void handleTogglePopover()}
-          className="h-8 px-2 text-xs text-muted-foreground hover:text-foreground"
+          className="px-2.5 text-xs text-muted-foreground hover:text-foreground sm:min-h-8"
         >
           <Users className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
           Liked by
@@ -126,16 +138,16 @@ export function RecipeLikesButton({
         <div
           role="dialog"
           aria-label="Users who liked this recipe"
-          className="absolute left-0 top-full z-30 mt-2 w-64 rounded-lg border border-border bg-card p-3 shadow-lg"
+          className="rounded-lg border border-border bg-card p-3 shadow-lg max-sm:fixed max-sm:inset-x-4 max-sm:bottom-[calc(4.5rem+env(safe-area-inset-bottom))] max-sm:z-50 max-sm:w-auto sm:absolute sm:left-0 sm:top-full sm:z-30 sm:mt-2 sm:w-64 sm:max-w-[calc(100vw-2rem)]"
         >
-          <div className="mb-2 flex items-center justify-between">
+          <div className="mb-2 flex items-center justify-between gap-2">
             <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
               Liked by ({likeCount})
             </span>
             <button
               type="button"
               onClick={() => setIsPopoverOpen(false)}
-              className="text-xs text-muted-foreground hover:text-foreground"
+              className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-sm px-2.5 text-xs font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber sm:min-h-8 sm:min-w-8"
             >
               Close
             </button>

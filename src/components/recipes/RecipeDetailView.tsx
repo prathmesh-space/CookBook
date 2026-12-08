@@ -131,6 +131,8 @@ export function RecipeDetailView({
   );
   const [isMutating, setIsMutating] = React.useState(false);
   const [isCookingMode, setIsCookingMode] = React.useState(false);
+  const [isPastHero, setIsPastHero] = React.useState(false);
+  const heroRef = React.useRef<HTMLElement>(null);
   const [privateNote, setPrivateNote] = React.useState<RecipeNote | null>(
     initialPrivateNote,
   );
@@ -151,6 +153,30 @@ export function RecipeDetailView({
     () => [...recipe.instructions].sort((a, b) => a.stepNumber - b.stepNumber),
     [recipe.instructions],
   );
+
+  React.useEffect(() => {
+    const heroEl = heroRef.current;
+    if (!heroEl || sortedInstructions.length === 0) {
+      setIsPastHero(false);
+      return;
+    }
+    if (typeof IntersectionObserver === "undefined") {
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0];
+        if (!entry) return;
+        setIsPastHero(
+          !entry.isIntersecting && entry.boundingClientRect.bottom <= 0,
+        );
+      },
+      { threshold: 0 },
+    );
+    observer.observe(heroEl);
+    return () => observer.disconnect();
+  }, [sortedInstructions.length]);
 
   const checkedCount = checkedIndices.size;
   const isScaled = targetServings !== baseServings;
@@ -375,7 +401,10 @@ export function RecipeDetailView({
         </Link>
       </div>
 
-      <header className="rounded-sm border-2 border-bark bg-parchment-hi p-5 shadow-[0_4px_0_0_rgba(74,31,10,0.2)] sm:p-6">
+      <header
+        ref={heroRef}
+        className="rounded-sm border-2 border-bark bg-parchment-hi p-5 shadow-[0_4px_0_0_rgba(74,31,10,0.2)] sm:p-6"
+      >
         <div className="grid gap-6 lg:grid-cols-[1.15fr_1fr] lg:items-start">
           <div className="aspect-[16/10] overflow-hidden rounded-sm border-2 border-bark bg-sand-slot">
             <RecipeCoverImage src={recipe.imageUrl} alt={recipe.title} />
@@ -801,12 +830,12 @@ export function RecipeDetailView({
                 >
                   Servings
                 </Label>
-                <div className="flex items-center gap-1.5">
+                <div className="flex flex-wrap items-center gap-1.5">
                   <Button
                     type="button"
                     variant="outline"
                     size="icon"
-                    className="h-8 w-8"
+                    className="h-11 w-11 sm:h-9 sm:w-9"
                     aria-label="Decrease servings"
                     disabled={targetServings <= MIN_SERVINGS}
                     onClick={() =>
@@ -823,13 +852,13 @@ export function RecipeDetailView({
                     value={targetServings}
                     onChange={handleServingsInputChange}
                     aria-label="Servings"
-                    className="h-8 w-16 text-center"
+                    className="w-16 text-center sm:min-h-9 sm:h-9"
                   />
                   <Button
                     type="button"
                     variant="outline"
                     size="icon"
-                    className="h-8 w-8"
+                    className="h-11 w-11 sm:h-9 sm:w-9"
                     aria-label="Increase servings"
                     disabled={targetServings >= MAX_SERVINGS}
                     onClick={() =>
@@ -843,7 +872,7 @@ export function RecipeDetailView({
                       type="button"
                       variant="ghost"
                       size="sm"
-                      className="h-8 px-2 text-xs"
+                      className="px-2.5 text-xs"
                       onClick={() => setTargetServings(baseServings)}
                     >
                       <RotateCcw className="h-3 w-3" aria-hidden="true" />
@@ -880,7 +909,7 @@ export function RecipeDetailView({
                       <li key={`${ingredient.name}-${index}`}>
                         <label
                           className={cn(
-                            "flex cursor-pointer items-start gap-3 rounded-sm px-2 py-2 text-sm transition-colors hover:bg-honey/40",
+                            "flex min-h-11 cursor-pointer items-center gap-3 rounded-sm px-2 py-2 text-sm transition-colors hover:bg-honey/40 sm:min-h-0",
                             checked ? "text-ink-muted line-through" : "text-ink",
                           )}
                         >
@@ -1051,6 +1080,28 @@ export function RecipeDetailView({
           isRecipeOwner={isRecipeOwner}
           signInHref={signInHref}
         />
+      )}
+      {sortedInstructions.length > 0 && isPastHero && !isCookingMode && (
+        <div
+          role="region"
+          aria-label="Quick cooking action"
+          className="fixed inset-x-0 bottom-[calc(3.375rem+env(safe-area-inset-bottom))] z-20 border-t-2 border-bark bg-honey/95 px-4 py-2.5 shadow-[0_-3px_0_0_rgba(74,31,10,0.16)] backdrop-blur-sm lg:hidden print:hidden"
+        >
+          <div className="mx-auto flex max-w-7xl items-center justify-between gap-3">
+            <span className="min-w-0 flex-1 truncate font-display text-sm font-bold text-ink">
+              {recipe.title}
+            </span>
+            <Button
+              type="button"
+              variant="sage"
+              className="shrink-0"
+              onClick={() => setIsCookingMode(true)}
+            >
+              <Play className="h-4 w-4" aria-hidden="true" />
+              Start Cooking
+            </Button>
+          </div>
+        </div>
       )}
       <div className="print:hidden">
         <ToastRegion
