@@ -390,4 +390,142 @@ describe("MealPlannerWorkspace", () => {
       await screen.findByText(/added ingredients from 1 scheduled meal/i),
     ).toBeInTheDocument();
   });
+
+  it("defaults to a 7-day Week view with calorie totals, week stepping, and an expandable Month view toggle on mobile viewports", async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal(
+      "matchMedia",
+      vi.fn().mockImplementation((query: string) => ({
+        matches: false,
+        media: query,
+        onchange: null,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        dispatchEvent: vi.fn(),
+      })),
+    );
+
+    const customRecipe = makeRecipe();
+    const initialMeal = makeMeal();
+
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(async (input, init) => {
+        const url = typeof input === "string" ? input : input.toString();
+        const method = init?.method ?? "GET";
+
+        if (url.startsWith("/api/planner?") && method === "GET") {
+          return new Response(JSON.stringify({ meals: [initialMeal] }), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          });
+        }
+        if (url.startsWith("/api/cookbook") && method === "GET") {
+          return new Response(
+            JSON.stringify({
+              items: [customRecipe],
+              counts: { all: 1, savedCopy: 0, custom: 1, ai: 0, favorites: 0 },
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          );
+        }
+        if (url.startsWith("/api/catalog") && method === "GET") {
+          return new Response(
+            JSON.stringify({
+              items: [],
+              totalCount: 0,
+              page: 1,
+              pageSize: 24,
+              totalPages: 0,
+              facets: { diets: [], intolerances: [], cuisines: [], mealSlots: [] },
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          );
+        }
+        if (url === "/api/nutrition-goals" && method === "GET") {
+          return new Response(JSON.stringify({ goal: null }), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          });
+        }
+        if (url === "/api/planner" && method === "POST") {
+          const body = JSON.parse(String(init?.body)) as {
+            planDates: string[];
+            mealSlot: "breakfast" | "lunch" | "dinner" | "snack";
+            recipeId: string;
+            servingsMultiplier: number;
+          };
+          const created = body.planDates.map((d, idx) =>
+            makeMeal({
+              id: `range-meal-${idx}`,
+              planDate: d,
+              mealSlot: body.mealSlot,
+              recipeId: body.recipeId,
+              servingsMultiplier: body.servingsMultiplier,
+              recipe: customRecipe,
+            }),
+          );
+          return new Response(JSON.stringify({ meals: created }), {
+            status: 201,
+            headers: { "Content-Type": "application/json" },
+          });
+        }
+
+        return new Response(JSON.stringify({ error: { message: "Unhandled" } }), {
+          status: 404,
+        });
+      });
+
+    render(<MealPlannerWorkspace initialDate="2026-12-01" />);
+
+    // Defaults to Week view on < md
+    expect(await screen.findByText("Nov 29 – Dec 5, 2026")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /2026-12-01, 1 scheduled meal, 300 kcal/i }),
+    ).toBeInTheDocument();
+    // Day 2026-12-15 is outside the current week so not rendered yet
+    expect(
+      screen.queryByRole("button", { name: /^2026-12-15/i }),
+    ).not.toBeInTheDocument();
+
+    // Selected-day agenda shows the scheduled meal
+    expect(screen.getByLabelText(/selected day agenda/i)).toHaveTextContent(
+      "Custom Chickpea Curry",
+    );
+
+    // Step to next week and back
+    await user.click(screen.getByRole("button", { name: /next week/i }));
+    expect(screen.getByText("Dec 6 – 12, 2026")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /previous week/i }));
+    expect(screen.getByText("Nov 29 – Dec 5, 2026")).toBeInTheDocument();
+
+    // Expand Month view and schedule a Date range
+    await user.click(screen.getByRole("button", { name: /month view/i }));
+    expect(screen.getByText("December 2026")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /date range/i }));
+    await user.click(screen.getByRole("button", { name: /^2026-12-15/i }));
+    await user.click(screen.getByRole("button", { name: /^2026-12-16/i }));
+    await user.click(screen.getByRole("button", { name: "Dinner" }));
+    await user.click(
+      screen.getByRole("button", { name: /schedule custom chickpea curry/i }),
+    );
+
+    await waitFor(() => {
+      const postCall = fetchSpy.mock.calls.find(
+        ([url, init]) => url === "/api/planner" && init?.method === "POST",
+      );
+      expect(postCall).toBeTruthy();
+      const payload = JSON.parse(String(postCall?.[1]?.body));
+      expect(payload.planDates).toEqual(["2026-12-15", "2026-12-16"]);
+    });
+
+    // Can switch back to Week view
+    await user.click(screen.getByRole("button", { name: /week view/i }));
+    expect(screen.getByText("Dec 13 – 19, 2026")).toBeInTheDocument();
+
+    vi.unstubAllGlobals();
+  });
 });

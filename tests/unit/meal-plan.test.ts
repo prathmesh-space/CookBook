@@ -5,6 +5,7 @@ import {
   computeMealMacros,
   expandLocalDateRange,
   getMonthCalendarGrid,
+  getWeekStrip,
   groupMealsByDateAndSlot,
   isValidLocalDate,
   normalizeDateRange,
@@ -112,6 +113,31 @@ describe("Pure meal planner local-date & macro logic", () => {
     const lastWeek = grid.weeks[grid.weeks.length - 1];
     expect(lastWeek).toHaveLength(7);
     expect(grid.endDate).toBe(lastWeek[6].date);
+  });
+
+  it("builds a Sunday-to-Saturday 7-day week strip around any anchor date", () => {
+    const crossMonth = getWeekStrip("2026-12-01");
+    expect(crossMonth.startDate).toBe("2026-11-29");
+    expect(crossMonth.endDate).toBe("2026-12-05");
+    expect(crossMonth.weekLabel).toBe("Nov 29 – Dec 5, 2026");
+    expect(crossMonth.days).toHaveLength(7);
+    expect(crossMonth.days[0]).toEqual({
+      date: "2026-11-29",
+      day: 29,
+      weekdayShort: "Sun",
+      monthShort: "Nov",
+    });
+    expect(crossMonth.days[6]).toEqual({
+      date: "2026-12-05",
+      day: 5,
+      weekdayShort: "Sat",
+      monthShort: "Dec",
+    });
+
+    const sameMonth = getWeekStrip("2026-12-08");
+    expect(sameMonth.startDate).toBe("2026-12-06");
+    expect(sameMonth.endDate).toBe("2026-12-12");
+    expect(sameMonth.weekLabel).toBe("Dec 6 – 12, 2026");
   });
 
   it("computes scaled meal macros, daily totals, and slot groupings", () => {

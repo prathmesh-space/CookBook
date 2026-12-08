@@ -173,6 +173,89 @@ export function getMonthCalendarGrid(
   };
 }
 
+const SHORT_MONTH_NAMES = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+] as const;
+
+const SHORT_WEEKDAY_NAMES = [
+  "Sun",
+  "Mon",
+  "Tue",
+  "Wed",
+  "Thu",
+  "Fri",
+  "Sat",
+] as const;
+
+export interface WeekStripDay {
+  date: string;
+  day: number;
+  weekdayShort: string;
+  monthShort: string;
+}
+
+export interface WeekStrip {
+  startDate: string;
+  endDate: string;
+  weekLabel: string;
+  days: WeekStripDay[];
+}
+
+export function getWeekStrip(anchorDate: string): WeekStrip {
+  const parts = parseLocalDateParts(anchorDate);
+  if (!parts) {
+    throw new Error(`Invalid local date: ${anchorDate}`);
+  }
+  const dayOfWeek = new Date(
+    Date.UTC(parts.year, parts.month - 1, parts.day),
+  ).getUTCDay();
+  const startDate = addDaysToLocalDate(anchorDate, -dayOfWeek);
+  const days: WeekStripDay[] = [];
+
+  for (let i = 0; i < 7; i += 1) {
+    const date = addDaysToLocalDate(startDate, i);
+    const cellParts = parseLocalDateParts(date)!;
+    days.push({
+      date,
+      day: cellParts.day,
+      weekdayShort: SHORT_WEEKDAY_NAMES[i],
+      monthShort: SHORT_MONTH_NAMES[cellParts.month - 1],
+    });
+  }
+
+  const first = days[0];
+  const last = days[6];
+  const firstParts = parseLocalDateParts(first.date)!;
+  const lastParts = parseLocalDateParts(last.date)!;
+
+  let weekLabel: string;
+  if (firstParts.year !== lastParts.year) {
+    weekLabel = `${first.monthShort} ${first.day}, ${firstParts.year} – ${last.monthShort} ${last.day}, ${lastParts.year}`;
+  } else if (firstParts.month !== lastParts.month) {
+    weekLabel = `${first.monthShort} ${first.day} – ${last.monthShort} ${last.day}, ${lastParts.year}`;
+  } else {
+    weekLabel = `${first.monthShort} ${first.day} – ${last.day}, ${lastParts.year}`;
+  }
+
+  return {
+    startDate: first.date,
+    endDate: last.date,
+    weekLabel,
+    days,
+  };
+}
+
 function toFiniteNonNegative(value: unknown): number {
   const numeric = typeof value === "number" ? value : Number(value);
   if (!Number.isFinite(numeric) || numeric <= 0) {

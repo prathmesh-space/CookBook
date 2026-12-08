@@ -7,6 +7,7 @@ function uniqueSuffix(): string {
 test.describe("Meal-Plan Grocery List", () => {
   test("signed-in user pushes scaled Recipe and Meal Plan ingredients, merges matching items, adds manual items, checks off, clears checked, and deletes items", async ({
     page,
+    isMobile,
   }) => {
     const suffix = uniqueSuffix();
     const pageErrors: string[] = [];
@@ -22,6 +23,7 @@ test.describe("Meal-Plan Grocery List", () => {
       "/signup?next=%2Fcatalog%2F10000000-0000-4000-8000-000000000001",
     );
     await page.getByLabel(/display name/i).fill("Grocery Tester");
+    await page.getByLabel(/username/i).fill(`grocery_${suffix.replace(/-/g, "_")}`);
     await page.getByLabel(/email/i).fill(`grocery-${suffix}@example.com`);
     await page.getByLabel(/password/i).fill("password-123");
     await page.getByRole("button", { name: /create account/i }).click();
@@ -48,6 +50,7 @@ test.describe("Meal-Plan Grocery List", () => {
       page.getByRole("heading", { name: /meal planner/i }),
     ).toBeVisible();
 
+    await page.getByLabel(/find recipe/i).fill("Berry Overnight Oats");
     await page
       .getByRole("button", { name: /schedule berry overnight oats/i })
       .click();
@@ -69,6 +72,46 @@ test.describe("Meal-Plan Grocery List", () => {
     ).toBeVisible();
 
     await expect(page.getByText(/2 1\/2 cup rolled oats/i)).toBeVisible();
+
+    if (isMobile) {
+      // Checklist appears above collapsed Import from Meal Plan panel
+      const checklistHeading = page.getByText(/shopping checklist/i);
+      const importToggle = page.getByRole("button", {
+        name: /import from meal plan/i,
+      });
+      await expect(importToggle).toHaveAttribute("aria-expanded", "false");
+
+      const checklistBox = await checklistHeading.boundingBox();
+      const importBox = await importToggle.boundingBox();
+      expect(checklistBox).not.toBeNull();
+      expect(importBox).not.toBeNull();
+      expect(checklistBox!.y).toBeLessThan(importBox!.y);
+
+      // 44px touch targets & 16px input font
+      const deleteBox = await page
+        .getByRole("button", { name: /delete rolled oats/i })
+        .boundingBox();
+      expect(deleteBox?.height).toBeGreaterThanOrEqual(44);
+      expect(deleteBox?.width).toBeGreaterThanOrEqual(44);
+
+      const clearBox = await page
+        .getByRole("button", { name: /clear checked/i })
+        .boundingBox();
+      expect(clearBox?.height).toBeGreaterThanOrEqual(44);
+
+      const itemFontSize = await page
+        .getByLabel(/item name/i)
+        .evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+      expect(itemFontSize).toBeGreaterThanOrEqual(16);
+
+      // Expand Import from Meal Plan and verify preset button height
+      await importToggle.click();
+      await expect(importToggle).toHaveAttribute("aria-expanded", "true");
+      const presetBox = await page
+        .getByRole("button", { name: /next 7 days/i })
+        .boundingBox();
+      expect(presetBox?.height).toBeGreaterThanOrEqual(44);
+    }
 
     // Add manual pantry item
     await page.getByLabel(/item name/i).fill("Paper towels");
@@ -96,6 +139,14 @@ test.describe("Meal-Plan Grocery List", () => {
       () => document.documentElement.scrollWidth > window.innerWidth,
     );
     expect(hasOverflow).toBe(false);
+
+    if (isMobile) {
+      await page.setViewportSize({ width: 320, height: 568 });
+      const hasNarrowOverflow = await page.evaluate(
+        () => document.documentElement.scrollWidth > window.innerWidth,
+      );
+      expect(hasNarrowOverflow).toBe(false);
+    }
 
     expect(pageErrors).toEqual([]);
     expect(consoleErrors).toEqual([]);

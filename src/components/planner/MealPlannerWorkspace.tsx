@@ -24,7 +24,9 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Select } from "@/components/ui/select";
 import { ToastRegion, useToastQueue } from "@/components/ui/toast";
+import { useMediaQuery } from "@/lib/use-media-query";
 import type {
   CatalogPageResult,
   CookbookResult,
@@ -37,9 +39,11 @@ import { addMealPlanToGroceryListRequest } from "@/lib/grocery/grocery-client";
 import { fetchNutritionGoalRequest } from "@/lib/health/health-client";
 import { evaluateNutritionAgainstGoal } from "@/lib/health/nutrition-goals";
 import {
+  addDaysToLocalDate,
   computeMealMacros,
   expandLocalDateRange,
   getMonthCalendarGrid,
+  getWeekStrip,
   groupMealsByDateAndSlot,
   MAX_PLAN_RANGE_DAYS,
   MAX_SERVINGS_MULTIPLIER,
@@ -105,6 +109,13 @@ export function MealPlannerWorkspace({
     year: initialParts.year,
     month: initialParts.month,
   });
+  const isDesktop = useMediaQuery("(min-width: 768px)", true);
+  const [mobileCalendarMode, setMobileCalendarMode] = React.useState<
+    "week" | "month"
+  >("week");
+  const [weekAnchorDate, setWeekAnchorDate] = React.useState(todayDate);
+  const showWeekView = !isDesktop && mobileCalendarMode === "week";
+
   const [selectionMode, setSelectionMode] = React.useState<"single" | "range">(
     "single",
   );
@@ -149,6 +160,10 @@ export function MealPlannerWorkspace({
   const grid = React.useMemo(
     () => getMonthCalendarGrid(viewMonth.year, viewMonth.month),
     [viewMonth.year, viewMonth.month],
+  );
+  const weekStrip = React.useMemo(
+    () => getWeekStrip(weekAnchorDate),
+    [weekAnchorDate],
   );
   const rangeKey = `${grid.startDate}:${grid.endDate}`;
   const loadingMeals = loadedRangeKey !== rangeKey;
@@ -229,7 +244,7 @@ export function MealPlannerWorkspace({
       const params = new URLSearchParams({
         pageSize: "24",
         page: "1",
-        query: trimmed,
+        q: trimmed,
       });
       readRecipeApiJson<CatalogPageResult>(
         `/api/catalog?${params.toString()}`,
@@ -352,6 +367,12 @@ export function MealPlannerWorkspace({
     date: string,
     event: React.MouseEvent<HTMLButtonElement>,
   ) {
+    setWeekAnchorDate(date);
+    const parts = parseLocalDateParts(date);
+    if (parts && (parts.year !== viewMonth.year || parts.month !== viewMonth.month)) {
+      setViewMonth({ year: parts.year, month: parts.month });
+    }
+
     if (event.shiftKey) {
       setSelectionMode("range");
       setRangeEnd(date);
@@ -385,11 +406,21 @@ export function MealPlannerWorkspace({
     });
   }
 
+  function stepWeek(delta: number) {
+    const nextAnchor = addDaysToLocalDate(weekAnchorDate, delta * 7);
+    setWeekAnchorDate(nextAnchor);
+    const parts = parseLocalDateParts(nextAnchor);
+    if (parts) {
+      setViewMonth({ year: parts.year, month: parts.month });
+    }
+  }
+
   function jumpToToday() {
     const parts = parseLocalDateParts(todayDate);
     if (parts) {
       setViewMonth({ year: parts.year, month: parts.month });
     }
+    setWeekAnchorDate(todayDate);
     setRangeAnchor(todayDate);
     setRangeEnd(todayDate);
     setAwaitingRangeEnd(false);
@@ -544,17 +575,19 @@ export function MealPlannerWorkspace({
         <Card surface="parchment" className="min-w-0">
           <CardHeader className="space-y-3 border-b-2 border-bark/15 bg-honey/45 pb-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <CalendarIcon className="h-5 w-5 text-primary" aria-hidden="true" />
-                <CardTitle className="font-display text-xl">{grid.monthLabel}</CardTitle>
+              <div className="flex items-center gap-2 min-w-0">
+                <CalendarIcon className="h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
+                <CardTitle className="font-display text-lg sm:text-xl">
+                  {showWeekView ? weekStrip.weekLabel : grid.monthLabel}
+                </CardTitle>
               </div>
               <div className="flex items-center gap-1.5">
                 <Button
                   type="button"
                   variant="outline"
                   size="sm"
-                  aria-label="Previous month"
-                  onClick={() => stepMonth(-1)}
+                  aria-label={showWeekView ? "Previous week" : "Previous month"}
+                  onClick={() => (showWeekView ? stepWeek(-1) : stepMonth(-1))}
                 >
                   <ChevronLeft className="h-4 w-4" aria-hidden="true" />
                 </Button>
@@ -570,8 +603,8 @@ export function MealPlannerWorkspace({
                   type="button"
                   variant="outline"
                   size="sm"
-                  aria-label="Next month"
-                  onClick={() => stepMonth(1)}
+                  aria-label={showWeekView ? "Next week" : "Next month"}
+                  onClick={() => (showWeekView ? stepWeek(1) : stepMonth(1))}
                 >
                   <ChevronRight className="h-4 w-4" aria-hidden="true" />
                 </Button>
@@ -579,34 +612,60 @@ export function MealPlannerWorkspace({
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div
-                className="recessed-slot inline-flex items-center gap-1 rounded-sm p-1"
-                role="group"
-                aria-label="Date selection mode"
-              >
-                <Button
-                  type="button"
-                  size="sm"
-                  variant={selectionMode === "single" ? "default" : "ghost"}
-                  onClick={() => {
-                    setSelectionMode("single");
-                    setRangeEnd(rangeAnchor);
-                    setAwaitingRangeEnd(false);
-                  }}
+              <div className="flex flex-wrap items-center gap-2">
+                {!isDesktop && (
+                  <div
+                    className="recessed-slot inline-flex items-center gap-1 rounded-sm p-1"
+                    role="group"
+                    aria-label="Calendar view mode"
+                  >
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant={mobileCalendarMode === "week" ? "default" : "ghost"}
+                      onClick={() => setMobileCalendarMode("week")}
+                    >
+                      Week view
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant={mobileCalendarMode === "month" ? "default" : "ghost"}
+                      onClick={() => setMobileCalendarMode("month")}
+                    >
+                      Month view
+                    </Button>
+                  </div>
+                )}
+                <div
+                  className="recessed-slot inline-flex items-center gap-1 rounded-sm p-1"
+                  role="group"
+                  aria-label="Date selection mode"
                 >
-                  Single day
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant={selectionMode === "range" ? "default" : "ghost"}
-                  onClick={() => {
-                    setSelectionMode("range");
-                    setAwaitingRangeEnd(false);
-                  }}
-                >
-                  Date range
-                </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={selectionMode === "single" ? "default" : "ghost"}
+                    onClick={() => {
+                      setSelectionMode("single");
+                      setRangeEnd(rangeAnchor);
+                      setAwaitingRangeEnd(false);
+                    }}
+                  >
+                    Single day
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={selectionMode === "range" ? "default" : "ghost"}
+                    onClick={() => {
+                      setSelectionMode("range");
+                      setAwaitingRangeEnd(false);
+                    }}
+                  >
+                    Date range
+                  </Button>
+                </div>
               </div>
               <p className="text-xs font-medium text-ink-muted">
                 {selectionMode === "range" && awaitingRangeEnd
@@ -626,67 +685,183 @@ export function MealPlannerWorkspace({
               </div>
             )}
 
-            <div className="grid grid-cols-7 gap-1 text-center font-pixel text-[11px] font-bold uppercase tracking-wide text-ink-muted">
-              {WEEKDAY_HEADERS.map((day) => (
-                <div key={day} className="py-1">
-                  {day}
-                </div>
-              ))}
-            </div>
+            {showWeekView ? (
+              <div className="space-y-4">
+                <div
+                  className="flex gap-1.5 overflow-x-auto pb-1"
+                  role="group"
+                  aria-label="7-day week strip"
+                >
+                  {weekStrip.days.map((cell) => {
+                    const isSelected = selectedDateSet.has(cell.date);
+                    const isToday = cell.date === todayDate;
+                    const slotMap = mealsByDateAndSlot[cell.date];
+                    const dayMeals = slotMap
+                      ? MEAL_SLOTS.flatMap((slot) => slotMap[slot])
+                      : [];
+                    const dayMacros =
+                      dayMeals.length > 0 ? summarizeDailyMacros(dayMeals) : null;
 
-            <div className="mt-1 grid grid-cols-7 gap-1">
-              {grid.weeks.flat().map((cell) => {
-                const isSelected = selectedDateSet.has(cell.date);
-                const isToday = cell.date === todayDate;
-                const slotMap = mealsByDateAndSlot[cell.date];
-                const dayMeals = slotMap
-                  ? MEAL_SLOTS.flatMap((slot) => slotMap[slot])
-                  : [];
-                const dayMacros =
-                  dayMeals.length > 0 ? summarizeDailyMacros(dayMeals) : null;
-
-                return (
-                  <button
-                    key={cell.date}
-                    type="button"
-                    aria-label={`${cell.date}${dayMeals.length > 0 ? `, ${dayMeals.length} scheduled meals` : ""}`}
-                    aria-pressed={isSelected}
-                    onClick={(e) => handleDaySelect(cell.date, e)}
-                    className={[
-                      "flex min-h-[68px] min-w-0 flex-col items-start justify-between rounded-sm border-2 p-1.5 text-left transition-colors sm:min-h-[80px]",
-                      isSelected
-                        ? "border-bark bg-amber/35 shadow-[inset_0_0_0_2px_var(--amber)]"
-                        : "border-bark/25 bg-parchment-hi/85 hover:border-bark/60 hover:bg-honey/60",
-                      !cell.inCurrentMonth ? "opacity-50" : "",
-                    ].join(" ")}
-                  >
-                    <span
-                      className={[
-                        "inline-flex h-6 min-w-6 items-center justify-center rounded-sm px-1 text-xs font-bold",
-                        isToday
-                          ? "border border-bark bg-crimson font-pixel text-[11px] text-parchment-hi"
-                          : "text-ink",
-                      ].join(" ")}
-                    >
-                      {cell.day}
-                    </span>
-
-                    {dayMeals.length > 0 && (
-                      <div className="w-full space-y-0.5">
-                        <span className="block truncate text-[10px] font-semibold text-primary">
-                          {dayMeals.length} meal{dayMeals.length === 1 ? "" : "s"}
+                    return (
+                      <button
+                        key={cell.date}
+                        type="button"
+                        aria-label={`${cell.date}${dayMeals.length > 0 ? `, ${dayMeals.length} scheduled meal${dayMeals.length === 1 ? "" : "s"}${dayMacros && dayMacros.calories > 0 ? `, ${dayMacros.calories} kcal` : ""}` : ""}`}
+                        aria-pressed={isSelected}
+                        onClick={(e) => handleDaySelect(cell.date, e)}
+                        className={[
+                          "flex min-h-[76px] min-w-[54px] flex-1 flex-col items-center justify-between rounded-sm border-2 p-1.5 text-center transition-colors",
+                          isSelected
+                            ? "border-bark bg-amber/35 shadow-[inset_0_0_0_2px_var(--amber)]"
+                            : "border-bark/25 bg-parchment-hi/85 hover:border-bark/60 hover:bg-honey/60",
+                        ].join(" ")}
+                      >
+                        <span className="font-pixel text-[10px] font-bold uppercase text-ink-muted">
+                          {cell.weekdayShort}
                         </span>
-                        {dayMacros && dayMacros.calories > 0 && (
-                          <span className="hidden truncate text-[10px] text-ink-muted sm:block">
-                            {dayMacros.calories} kcal
+                        <span
+                          className={[
+                            "inline-flex h-6 min-w-6 items-center justify-center rounded-sm px-1 text-xs font-bold",
+                            isToday
+                              ? "border border-bark bg-crimson font-pixel text-[11px] text-parchment-hi"
+                              : "text-ink",
+                          ].join(" ")}
+                        >
+                          {cell.day}
+                        </span>
+                        {dayMeals.length > 0 ? (
+                          <div className="w-full space-y-0.5">
+                            <span className="block truncate text-[10px] font-semibold text-primary">
+                              {dayMeals.length}m
+                            </span>
+                            {dayMacros && dayMacros.calories > 0 && (
+                              <span className="block truncate text-[10px] font-medium text-ink-muted">
+                                {dayMacros.calories} kcal
+                              </span>
+                            )}
+                          </div>
+                        ) : (
+                          <span className="text-[10px] text-ink-muted/60">
+                            0 kcal
                           </span>
                         )}
-                      </div>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <section
+                  aria-label="Selected day agenda"
+                  className="space-y-2 border-t-2 border-bark/15 pt-3"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <h4 className="font-display text-sm font-bold text-ink">
+                      Day Agenda ({selectionSummary})
+                    </h4>
+                    <span className="text-xs font-semibold text-ink-muted">
+                      {selectedMacros.calories} kcal total
+                    </span>
+                  </div>
+                  {loadingMeals ? (
+                    <p className="text-xs text-ink-muted">
+                      Loading scheduled Meals...
+                    </p>
+                  ) : selectedMeals.length === 0 ? (
+                    <p className="rounded-sm border border-dashed border-bark/30 bg-parchment-hi/50 px-3 py-2 text-xs text-ink-muted">
+                      No Meals scheduled for {selectionSummary}. Use Schedule a Meal below to add one.
+                    </p>
+                  ) : (
+                    <ul className="space-y-1.5">
+                      {selectedMeals.map((meal) => {
+                        const macros = computeMealMacros(meal);
+                        return (
+                          <li
+                            key={`agenda-${meal.id}`}
+                            className="flex items-center justify-between gap-2 rounded-sm border border-bark/20 bg-parchment-hi px-2.5 py-2 text-xs"
+                          >
+                            <div className="min-w-0 flex-1">
+                              <span className="font-pixel text-[10px] uppercase text-ink-muted">
+                                {MEAL_SLOT_LABELS[meal.mealSlot]}
+                              </span>
+                              <p className="truncate font-display text-sm font-bold text-ink">
+                                {meal.recipe.title}
+                              </p>
+                            </div>
+                            <span className="shrink-0 font-medium text-ink-muted">
+                              {macros.calories} kcal
+                            </span>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                </section>
+              </div>
+            ) : (
+              <>
+                <div className="grid grid-cols-7 gap-1 text-center font-pixel text-[11px] font-bold uppercase tracking-wide text-ink-muted">
+                  {WEEKDAY_HEADERS.map((day) => (
+                    <div key={day} className="py-1">
+                      {day}
+                    </div>
+                  ))}
+                </div>
+
+                <div className="mt-1 grid grid-cols-7 gap-1">
+                  {grid.weeks.flat().map((cell) => {
+                    const isSelected = selectedDateSet.has(cell.date);
+                    const isToday = cell.date === todayDate;
+                    const slotMap = mealsByDateAndSlot[cell.date];
+                    const dayMeals = slotMap
+                      ? MEAL_SLOTS.flatMap((slot) => slotMap[slot])
+                      : [];
+                    const dayMacros =
+                      dayMeals.length > 0 ? summarizeDailyMacros(dayMeals) : null;
+
+                    return (
+                      <button
+                        key={cell.date}
+                        type="button"
+                        aria-label={`${cell.date}${dayMeals.length > 0 ? `, ${dayMeals.length} scheduled meals` : ""}`}
+                        aria-pressed={isSelected}
+                        onClick={(e) => handleDaySelect(cell.date, e)}
+                        className={[
+                          "flex min-h-[60px] min-w-0 flex-col items-start justify-between rounded-sm border-2 p-1 text-left transition-colors sm:min-h-[80px] sm:p-1.5",
+                          isSelected
+                            ? "border-bark bg-amber/35 shadow-[inset_0_0_0_2px_var(--amber)]"
+                            : "border-bark/25 bg-parchment-hi/85 hover:border-bark/60 hover:bg-honey/60",
+                          !cell.inCurrentMonth ? "opacity-50" : "",
+                        ].join(" ")}
+                      >
+                        <span
+                          className={[
+                            "inline-flex h-6 min-w-6 items-center justify-center rounded-sm px-1 text-xs font-bold",
+                            isToday
+                              ? "border border-bark bg-crimson font-pixel text-[11px] text-parchment-hi"
+                              : "text-ink",
+                          ].join(" ")}
+                        >
+                          {cell.day}
+                        </span>
+
+                        {dayMeals.length > 0 && (
+                          <div className="w-full space-y-0.5">
+                            <span className="block truncate text-[10px] font-semibold text-primary">
+                              {dayMeals.length} meal{dayMeals.length === 1 ? "" : "s"}
+                            </span>
+                            {dayMacros && dayMacros.calories > 0 && (
+                              <span className="block truncate text-[10px] text-ink-muted">
+                                {dayMacros.calories} kcal
+                              </span>
+                            )}
+                          </div>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              </>
+            )}
           </CardContent>
         </Card>
 
@@ -789,7 +964,7 @@ export function MealPlannerWorkspace({
                       type="button"
                       size="sm"
                       variant="sage"
-                      className="shrink-0 scroll-mt-24"
+                      className="shrink-0 scroll-my-24"
                       aria-label={`Schedule ${recipe.title}`}
                       disabled={schedulingRecipeId === recipe.id}
                       onClick={() => handleScheduleRecipe(recipe)}
@@ -982,6 +1157,7 @@ export function MealPlannerWorkspace({
                                     type="button"
                                     size="sm"
                                     variant="ghost"
+                                    className="min-w-11 sm:min-w-0"
                                     aria-label={`Edit ${meal.recipe.title}`}
                                     disabled={busyMealId === meal.id}
                                     onClick={() => startEditMeal(meal)}
@@ -992,6 +1168,7 @@ export function MealPlannerWorkspace({
                                     type="button"
                                     size="sm"
                                     variant="ghost"
+                                    className="min-w-11 sm:min-w-0"
                                     aria-label={`Remove ${meal.recipe.title}`}
                                     disabled={busyMealId === meal.id}
                                     onClick={() => handleRemoveMeal(meal)}
@@ -1020,20 +1197,19 @@ export function MealPlannerWorkspace({
                                     <Label htmlFor={`edit-slot-${meal.id}`}>
                                       Meal Slot
                                     </Label>
-                                    <select
+                                    <Select
                                       id={`edit-slot-${meal.id}`}
                                       value={editSlot}
                                       onChange={(e) =>
                                         setEditSlot(e.target.value as MealSlot)
                                       }
-                                      className="recessed-slot flex min-h-11 w-full rounded-sm px-2.5 py-1 text-base text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber sm:min-h-10 sm:h-10 sm:text-sm"
                                     >
                                       {MEAL_SLOTS.map((s) => (
                                         <option key={s} value={s}>
                                           {MEAL_SLOT_LABELS[s]}
                                         </option>
                                       ))}
-                                    </select>
+                                    </Select>
                                   </div>
                                   <div className="space-y-1">
                                     <Label htmlFor={`edit-mult-${meal.id}`}>
