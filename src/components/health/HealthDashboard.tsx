@@ -218,7 +218,7 @@ export function HealthDashboard({ initialDate }: HealthDashboardProps) {
             />
             <CardHeader className="space-y-3 border-b-2 border-bark/15 bg-honey/45 pb-4 pr-8">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
+                <div className="min-w-0">
                   <CardTitle className="font-display text-xl">
                     Planned vs. Goal ({rangeHeading})
                   </CardTitle>
@@ -243,6 +243,7 @@ export function HealthDashboard({ initialDate }: HealthDashboardProps) {
                   <Input
                     id="health-start-date"
                     type="date"
+                    className="min-w-0"
                     value={startInput}
                     onChange={(e) => {
                       const next = e.target.value;
@@ -257,6 +258,7 @@ export function HealthDashboard({ initialDate }: HealthDashboardProps) {
                     <Input
                       id="health-end-date"
                       type="date"
+                      className="min-w-0"
                       value={endInput}
                       onChange={(e) => setEndInput(e.target.value)}
                     />

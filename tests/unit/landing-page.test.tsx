@@ -78,4 +78,25 @@ describe("Landing page", () => {
       }),
     ).toBeInTheDocument();
   });
+
+  it("renders spotlight Meal Slot tabs in a horizontally scrollable row and 2x2 mobile nutrition grid", async () => {
+    render(await HomePage());
+
+    const tablist = screen.getByRole("tablist", {
+      name: /filter spotlight dish by meal slot/i,
+    });
+    expect(tablist.className).toContain("flex-nowrap");
+    expect(tablist.className).toContain("overflow-x-auto");
+
+    const tabs = screen.getAllByRole("tab");
+    for (const tab of tabs) {
+      expect(tab.className).toContain("shrink-0");
+    }
+
+    const caloriesTerm = screen.getByText("Calories");
+    const nutritionDl = caloriesTerm.closest("dl");
+    expect(nutritionDl).not.toBeNull();
+    expect(nutritionDl?.className).toContain("grid-cols-2");
+    expect(nutritionDl?.className).toContain("sm:grid-cols-4");
+  });
 });

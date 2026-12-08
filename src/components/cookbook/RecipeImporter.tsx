@@ -153,7 +153,7 @@ export function RecipeImporter() {
         <div>
           <Link
             href="/cookbook"
-            className="inline-flex items-center gap-1.5 text-sm font-medium text-stone-600 hover:text-stone-900"
+            className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-stone-600 hover:text-stone-900 sm:min-h-0"
           >
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
             Back to Cookbook
@@ -172,7 +172,7 @@ export function RecipeImporter() {
           <div
             role="tablist"
             aria-label="Import method"
-            className="inline-flex w-fit rounded-xl border border-stone-200 bg-stone-100 p-1"
+            className="inline-flex w-full flex-wrap rounded-xl border border-stone-200 bg-stone-100 p-1 sm:w-fit"
           >
             <button
               type="button"
@@ -183,7 +183,7 @@ export function RecipeImporter() {
                 setErrorMessage(null);
               }}
               className={cn(
-                "inline-flex items-center gap-2 rounded-lg px-3.5 py-1.5 text-sm font-medium transition-colors",
+                "inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-lg px-3.5 py-1.5 text-sm font-medium transition-colors sm:min-h-9 sm:flex-initial",
                 activeTab === "url"
                   ? "bg-white text-stone-900 shadow-xs"
                   : "text-stone-600 hover:text-stone-900",
@@ -201,7 +201,7 @@ export function RecipeImporter() {
                 setErrorMessage(null);
               }}
               className={cn(
-                "inline-flex items-center gap-2 rounded-lg px-3.5 py-1.5 text-sm font-medium transition-colors",
+                "inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-lg px-3.5 py-1.5 text-sm font-medium transition-colors sm:min-h-9 sm:flex-initial",
                 activeTab === "text"
                   ? "bg-white text-stone-900 shadow-xs"
                   : "text-stone-600 hover:text-stone-900",
@@ -269,8 +269,11 @@ export function RecipeImporter() {
           ) : (
             <form onSubmit={handleTextSubmit} className="space-y-3">
               {sourceUrlNote && (
-                <p className="text-xs text-stone-500">
-                  Source URL preserved: <span className="font-medium text-stone-700">{sourceUrlNote}</span>
+                <p className="break-words text-xs text-stone-500">
+                  Source URL preserved:{" "}
+                  <span className="break-all font-medium text-stone-700">
+                    {sourceUrlNote}
+                  </span>
                 </p>
               )}
               <div className="space-y-1.5">

@@ -135,11 +135,11 @@ export function TodaysMealsCommandCenter({
                         return (
                           <li
                             key={meal.id}
-                            className="flex items-baseline justify-between gap-2"
+                            className="flex flex-col gap-0.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-2"
                           >
                             <Link
                               href={getMealRecipeHref(meal)}
-                              className="min-w-0 truncate font-semibold text-ink hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber"
+                              className="min-w-0 break-words font-semibold text-ink hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber"
                             >
                               {meal.recipe.title}
                             </Link>
@@ -216,37 +216,37 @@ export function TodaysMealsCommandCenter({
               </p>
             )}
 
-            <dl className="grid grid-cols-3 gap-2 border-t border-bark/15 pt-3 text-xs">
-              <div>
+            <dl className="grid grid-cols-3 gap-2.5 border-t border-bark/15 pt-3 text-xs">
+              <div className="min-w-0">
                 <dt className="text-ink-muted">Protein</dt>
                 <dd className="mt-0.5 font-semibold text-ink">
                   {Math.round(totals.proteinG)}g
                   {nutritionGoal ? (
-                    <span className="font-normal text-ink-muted">
+                    <span className="block font-normal text-ink-muted sm:inline">
                       {" "}
                       / {nutritionGoal.proteinG}g
                     </span>
                   ) : null}
                 </dd>
               </div>
-              <div>
+              <div className="min-w-0">
                 <dt className="text-ink-muted">Carbs</dt>
                 <dd className="mt-0.5 font-semibold text-ink">
                   {Math.round(totals.carbsG)}g
                   {nutritionGoal ? (
-                    <span className="font-normal text-ink-muted">
+                    <span className="block font-normal text-ink-muted sm:inline">
                       {" "}
                       / {nutritionGoal.carbsG}g
                     </span>
                   ) : null}
                 </dd>
               </div>
-              <div>
+              <div className="min-w-0">
                 <dt className="text-ink-muted">Fat</dt>
                 <dd className="mt-0.5 font-semibold text-ink">
                   {Math.round(totals.fatG)}g
                   {nutritionGoal ? (
-                    <span className="font-normal text-ink-muted">
+                    <span className="block font-normal text-ink-muted sm:inline">
                       {" "}
                       / {nutritionGoal.fatG}g
                     </span>
