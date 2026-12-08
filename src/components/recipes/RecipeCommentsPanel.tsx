@@ -151,7 +151,7 @@ export function RecipeCommentsPanel({
                 maxLength={MAX_COMMENT_LENGTH}
                 rows={3}
                 placeholder="Share how this turned out or any tips..."
-                className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="min-h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-base ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:text-sm"
               />
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs text-muted-foreground">
@@ -255,7 +255,7 @@ export function RecipeCommentsPanel({
                           onChange={(e) => setEditingBody(e.target.value)}
                           maxLength={MAX_COMMENT_LENGTH}
                           rows={2}
-                          className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                          className="min-h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-base sm:text-sm"
                         />
                         <div className="flex items-center gap-2">
                           <Button

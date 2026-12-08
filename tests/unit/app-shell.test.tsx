@@ -226,4 +226,73 @@ describe("AppShell navigation parity", () => {
     const publicProfileLink = screen.getByRole("link", { name: "@chef_ada" });
     expect(publicProfileLink).toHaveAttribute("href", "/u/chef_ada");
   });
+
+  it("renders a mobile bottom navigation bar with Home, Catalog, Cookbook, Meal Planner, and More toggling full menu with Sign in or Profile", async () => {
+    const user = userEvent.setup();
+
+    const { rerender } = render(
+      <AppShell session={null}>
+        <div>Page content</div>
+      </AppShell>,
+    );
+
+    const bottomNav = screen.getByRole("navigation", {
+      name: /mobile bottom navigation/i,
+    });
+    expect(within(bottomNav).getByRole("link", { name: "Home" })).toHaveAttribute(
+      "href",
+      "/",
+    );
+    expect(
+      within(bottomNav).getByRole("link", { name: "Catalog" }),
+    ).toHaveAttribute("href", "/catalog");
+    expect(
+      within(bottomNav).getByRole("link", { name: "Cookbook" }),
+    ).toHaveAttribute("href", "/cookbook");
+    expect(
+      within(bottomNav).getByRole("link", { name: "Meal Planner" }),
+    ).toHaveAttribute("href", "/planner");
+
+    const moreButton = within(bottomNav).getByRole("button", { name: /more/i });
+    expect(moreButton).toHaveAttribute("aria-expanded", "false");
+    expect(moreButton).toHaveAttribute("aria-controls", "mobile-nav-drawer");
+
+    await user.click(moreButton);
+    expect(moreButton).toHaveAttribute("aria-expanded", "true");
+
+    const mobileNav = screen.getByRole("navigation", {
+      name: /mobile navigation/i,
+    });
+    expect(
+      within(mobileNav).getByRole("link", { name: /sign in/i }),
+    ).toHaveAttribute("href", "/login");
+
+    await user.keyboard("{Escape}");
+    expect(moreButton).toHaveAttribute("aria-expanded", "false");
+
+    rerender(
+      <AppShell
+        session={{
+          user: {
+            id: "user-1",
+            email: "ada@example.com",
+            displayName: "Chef Ada",
+            username: "chef_ada",
+            avatarUrl: null,
+            dietaryPreferences: [],
+          },
+        }}
+      >
+        <div>Page content</div>
+      </AppShell>,
+    );
+
+    await user.click(within(bottomNav).getByRole("button", { name: /more/i }));
+    const signedInMobileNav = screen.getByRole("navigation", {
+      name: /mobile navigation/i,
+    });
+    expect(
+      within(signedInMobileNav).getByRole("link", { name: /profile/i }),
+    ).toHaveAttribute("href", "/u/chef_ada");
+  });
 });

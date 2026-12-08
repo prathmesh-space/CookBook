@@ -1026,7 +1026,7 @@ export function MealPlannerWorkspace({
                                       onChange={(e) =>
                                         setEditSlot(e.target.value as MealSlot)
                                       }
-                                      className="recessed-slot flex h-10 w-full rounded-sm px-2.5 py-1 text-sm text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber"
+                                      className="recessed-slot flex min-h-11 w-full rounded-sm px-2.5 py-1 text-base text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber sm:min-h-10 sm:h-10 sm:text-sm"
                                     >
                                       {MEAL_SLOTS.map((s) => (
                                         <option key={s} value={s}>

@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import {
   Pixelify_Sans,
   Plus_Jakarta_Sans,
@@ -33,6 +33,12 @@ export const metadata: Metadata = {
   title: "CookBook",
   description:
     "Discover, author, generate, schedule Meals, and track daily Nutrition Goals.",
+};
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
 };
 
 export default async function RootLayout({

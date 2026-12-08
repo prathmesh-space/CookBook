@@ -3,7 +3,7 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 export const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-sm font-display text-sm font-semibold tracking-tight transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50",
+  "inline-flex items-center justify-center gap-2 rounded-sm font-display text-sm font-semibold tracking-tight text-center leading-snug transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50",
   {
     variants: {
       variant: {
@@ -22,13 +22,13 @@ export const buttonVariants = cva(
         parchment:
           "pixel-keycap bg-parchment-hi text-ink hover:bg-parchment",
         ghost:
-          "border border-transparent text-ink hover:border-bark/40 hover:bg-parchment-hi/70",
+          "border border-bark/25 bg-parchment-hi/40 text-ink hover:border-bark/45 hover:bg-parchment-hi/80",
       },
       size: {
-        default: "h-10 px-4 py-2",
-        sm: "h-9 px-3 text-xs",
-        lg: "h-11 px-6 text-base",
-        icon: "h-10 w-10",
+        default: "min-h-11 px-4 py-2 sm:min-h-10",
+        sm: "min-h-11 px-3 py-2 text-xs sm:min-h-9 sm:py-1.5",
+        lg: "min-h-11 px-6 py-2.5 text-base",
+        icon: "h-11 w-11 shrink-0 sm:h-10 sm:w-10",
       },
     },
     defaultVariants: {
