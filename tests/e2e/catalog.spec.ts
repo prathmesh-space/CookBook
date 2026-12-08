@@ -224,6 +224,9 @@ test.describe("Public Catalog discovery and Recipe detail view", () => {
 
     await page.goto("/signup");
     await page.getByLabel(/display name/i).fill("Chef Catalog");
+    await page
+      .getByLabel(/username/i)
+      .fill(`catalog_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`);
     await page.getByLabel(/email/i).fill(email);
     await page.getByLabel(/password/i).fill("password-123");
     await page.getByRole("button", { name: /create account/i }).click();

@@ -24,6 +24,9 @@ test.describe("Recipe variations with Adapted from attribution", () => {
     // 1. Sign up
     await page.goto(`/signup?next=${encodeURIComponent(`/catalog/${OATS_ID}`)}`);
     await page.getByLabel(/display name/i).fill("Chef Variation");
+    await page
+      .getByLabel(/username/i)
+      .fill(`variation_${suffix.replace(/[^a-z0-9]/gi, "_")}`);
     await page.getByLabel(/email/i).fill(`var-${suffix}@example.com`);
     await page.getByLabel(/password/i).fill("password-123");
     await page.getByRole("button", { name: /create account/i }).click();
