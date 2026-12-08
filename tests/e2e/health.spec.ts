@@ -19,6 +19,7 @@ test.describe("Health Dashboard & Nutrition Goals", () => {
 
     await page.goto("/signup?next=%2Fhealth");
     await page.getByLabel(/display name/i).fill("Health Tester");
+    await page.getByLabel(/username/i).fill(`health_${suffix.replace(/-/g, "_")}`);
     await page.getByLabel(/email/i).fill(`health-${suffix}@example.com`);
     await page.getByLabel(/password/i).fill("password-123");
     await page.getByRole("button", { name: /create account/i }).click();

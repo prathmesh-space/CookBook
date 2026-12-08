@@ -17,6 +17,9 @@ test.describe("URL & Paste Recipe Clipper (/cookbook/import)", () => {
 
     await page.getByRole("link", { name: /create an account/i }).click();
     await page.getByLabel(/display name/i).fill("Chef Clipper");
+    await page
+      .getByLabel(/username/i)
+      .fill(`clipper_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`);
     await page.getByLabel(/email/i).fill(uniqueEmail("clipper"));
     await page.getByLabel(/password/i).fill("password-123");
     await page.getByRole("button", { name: /create account/i }).click();

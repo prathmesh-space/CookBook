@@ -19,6 +19,7 @@ test.describe("AI Chef recipe generation and Cookbook saving", () => {
 
     await page.goto("/signup?next=%2Fai-chef");
     await page.getByLabel(/display name/i).fill("Chef AI Tester");
+    await page.getByLabel(/username/i).fill(`ai_chef_${suffix.replace(/-/g, "_")}`);
     await page.getByLabel(/email/i).fill(`ai-chef-${suffix}@example.com`);
     await page.getByLabel(/password/i).fill("password-123");
     await page.getByRole("button", { name: /create account/i }).click();

@@ -35,6 +35,9 @@ test.describe("Private Cookbook & Snapshot Copy on Save", () => {
 
     const email = uniqueEmail("cookbook");
     await page.getByLabel(/display name/i).fill("Chef Cookbook");
+    await page
+      .getByLabel(/username/i)
+      .fill(`cookbook_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`);
     await page.getByLabel(/email/i).fill(email);
     await page.getByLabel(/password/i).fill("password-123");
     await page.getByRole("button", { name: /create account/i }).click();
@@ -128,7 +131,7 @@ test.describe("Private Cookbook & Snapshot Copy on Save", () => {
     await expect(page.getByText("Berry Overnight Oats")).toHaveCount(0);
     await expect(page.getByText("Mediterranean Chickpea Herb Bowl")).toBeVisible();
 
-    await page.goto("/catalog");
+    await page.goto("/catalog?q=Berry%20Overnight%20Oats");
     await expect(page.getByText("Berry Overnight Oats")).toBeVisible();
 
     expect(consoleErrors).toEqual([]);
