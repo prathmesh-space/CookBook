@@ -46,6 +46,9 @@ export function IngredientAutocompleteRow({
   const abortRef = React.useRef<AbortController | null>(null);
   const timerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   const blurTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  const containerRef = React.useRef<HTMLLIElement | null>(null);
+  const isInteractingWithListboxRef = React.useRef(false);
+  const touchMovedRef = React.useRef(false);
 
   const nameId = `ingredient-name-${row.localId}`;
   const amountId = `ingredient-amount-${row.localId}`;
@@ -62,6 +65,29 @@ export function IngredientAutocompleteRow({
       if (blurTimerRef.current) clearTimeout(blurTimerRef.current);
     };
   }, []);
+
+  React.useEffect(() => {
+    if (!isOpen) return;
+    function handleOutsidePointer(event: Event) {
+      const target = event.target;
+      if (
+        containerRef.current &&
+        target instanceof Node &&
+        !containerRef.current.contains(target)
+      ) {
+        isInteractingWithListboxRef.current = false;
+        setIsOpen(false);
+      }
+    }
+    document.addEventListener("pointerdown", handleOutsidePointer);
+    document.addEventListener("touchstart", handleOutsidePointer, {
+      passive: true,
+    });
+    return () => {
+      document.removeEventListener("pointerdown", handleOutsidePointer);
+      document.removeEventListener("touchstart", handleOutsidePointer);
+    };
+  }, [isOpen]);
 
   function scheduleSearch(rawQuery: string) {
     abortRef.current?.abort();
@@ -145,9 +171,12 @@ export function IngredientAutocompleteRow({
       : undefined;
 
   return (
-    <li className="rounded-lg border border-border bg-background p-3">
-      <div className="grid gap-3 sm:grid-cols-[1.6fr_0.6fr_0.7fr_auto] sm:items-start">
-        <div className="relative space-y-1">
+    <li
+      ref={containerRef}
+      className="rounded-lg border border-border bg-background p-3"
+    >
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-[1.6fr_0.6fr_0.7fr_auto] sm:items-start">
+        <div className="relative col-span-2 min-w-0 space-y-1 sm:col-span-1">
           <div className="flex items-center justify-between gap-2">
             <Label htmlFor={nameId}>Ingredient {index + 1} name</Label>
             {row.usdaFdcId && (
@@ -179,9 +208,14 @@ export function IngredientAutocompleteRow({
               }}
               onKeyDown={handleNameKeyDown}
               onBlur={() => {
-                // Delay close slightly so option click fires before blur hides the listbox
+                // Keep listbox open while touch-scrolling inside it; otherwise delay close for option tap
+                if (isInteractingWithListboxRef.current) return;
                 if (blurTimerRef.current) clearTimeout(blurTimerRef.current);
-                blurTimerRef.current = setTimeout(() => setIsOpen(false), 150);
+                blurTimerRef.current = setTimeout(() => {
+                  if (!isInteractingWithListboxRef.current) {
+                    setIsOpen(false);
+                  }
+                }, 150);
               }}
             />
             {isSearching && (
@@ -201,7 +235,22 @@ export function IngredientAutocompleteRow({
               id={listboxId}
               role="listbox"
               aria-label={`USDA suggestions for ingredient ${index + 1}`}
-              className="absolute left-0 right-0 z-20 mt-1 max-h-56 overflow-y-auto rounded-md border border-border bg-card p-1 shadow-lg"
+              onPointerDown={() => {
+                isInteractingWithListboxRef.current = true;
+                if (blurTimerRef.current) clearTimeout(blurTimerRef.current);
+              }}
+              onTouchStart={() => {
+                isInteractingWithListboxRef.current = true;
+                touchMovedRef.current = false;
+                if (blurTimerRef.current) clearTimeout(blurTimerRef.current);
+              }}
+              onTouchMove={() => {
+                touchMovedRef.current = true;
+              }}
+              onTouchEnd={() => {
+                isInteractingWithListboxRef.current = false;
+              }}
+              className="absolute left-0 right-0 z-20 mt-1 max-h-56 overflow-y-auto overscroll-contain rounded-md border border-border bg-card p-1 shadow-lg"
             >
               {suggestions.map((food, optionIdx) => {
                 const selected = optionIdx === activeIndex;
@@ -215,7 +264,14 @@ export function IngredientAutocompleteRow({
                       event.preventDefault();
                       selectSuggestion(food);
                     }}
-                    className={`flex cursor-pointer items-center justify-between gap-2 rounded px-2.5 py-2 text-xs ${
+                    onClick={() => {
+                      if (!touchMovedRef.current) {
+                        selectSuggestion(food);
+                      }
+                      touchMovedRef.current = false;
+                      isInteractingWithListboxRef.current = false;
+                    }}
+                    className={`flex min-h-11 cursor-pointer items-center justify-between gap-2 rounded px-2.5 py-2.5 text-xs sm:min-h-0 sm:py-2 ${
                       selected
                         ? "bg-accent text-accent-foreground"
                         : "hover:bg-accent/60"
@@ -232,11 +288,12 @@ export function IngredientAutocompleteRow({
           )}
         </div>
 
-        <div className="space-y-1">
+        <div className="min-w-0 space-y-1">
           <Label htmlFor={amountId}>Ingredient {index + 1} amount</Label>
           <Input
             id={amountId}
             type="number"
+            inputMode="decimal"
             step="any"
             min="0.01"
             aria-invalid={Boolean(amountError)}
@@ -251,7 +308,7 @@ export function IngredientAutocompleteRow({
           )}
         </div>
 
-        <div className="space-y-1">
+        <div className="min-w-0 space-y-1">
           <Label htmlFor={unitId}>Ingredient {index + 1} unit</Label>
           <Input
             id={unitId}
@@ -270,7 +327,7 @@ export function IngredientAutocompleteRow({
           )}
         </div>
 
-        <div className="sm:pt-6">
+        <div className="col-span-2 flex justify-end sm:col-span-1 sm:pt-6">
           <Button
             type="button"
             variant="ghost"

@@ -123,4 +123,39 @@ describe("RecipeImporter UI", () => {
     expect(saveBody.source).toBe("imported");
     expect(saveBody.sourceUrl).toBe("https://blocked-blog.example.com/noodles");
   });
+
+  it("renders 44px tab/back controls and wraps long preserved source URLs with break-all", async () => {
+    const longUrl =
+      "https://very-long-food-blog.example.com/recipes/2026/12/super-long-slug-without-spaces-for-mobile-overflow-check";
+
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          error: {
+            code: "fetch_blocked",
+            message: "Blocked by host.",
+          },
+        }),
+        { status: 422, headers: { "Content-Type": "application/json" } },
+      ),
+    );
+
+    render(<RecipeImporter />);
+
+    const urlTab = screen.getByRole("tab", { name: /From URL/i });
+    const textTab = screen.getByRole("tab", { name: /Paste Text/i });
+    const backLink = screen.getByRole("link", { name: /Back to Cookbook/i });
+
+    expect(urlTab.className).toContain("min-h-11");
+    expect(textTab.className).toContain("min-h-11");
+    expect(backLink.className).toContain("min-h-11");
+
+    fireEvent.change(screen.getByLabelText(/Recipe URL/i), {
+      target: { value: longUrl },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Import from URL/i }));
+
+    const preservedUrl = await screen.findByText(longUrl);
+    expect(preservedUrl.className).toContain("break-all");
+  });
 });

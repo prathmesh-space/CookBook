@@ -305,4 +305,30 @@ describe("CookbookBrowser", () => {
     });
     expect(screen.queryByText("Published Recipe")).not.toBeInTheDocument();
   });
+
+  it("renders 44px mobile touch targets on Favorites only toggle and isolates card link overlay from footer actions", () => {
+    const recipes = makeCookbookFixtures();
+
+    render(
+      <CookbookBrowser
+        initialResult={queryCookbookRecipes(recipes)}
+        initialQuery={normalizeCookbookQuery()}
+      />,
+    );
+
+    const favoritesToggleLabel = screen
+      .getByRole("checkbox", { name: /favorites only/i })
+      .closest("label");
+    expect(favoritesToggleLabel?.className).toContain("min-h-11");
+
+    const cardLink = screen.getByRole("link", {
+      name: "Ada Chickpea Herb Bowl",
+    });
+    const cardBody = cardLink.closest("div.relative");
+    expect(cardBody).not.toBeNull();
+    const favoriteBtn = screen.getByRole("button", {
+      name: /favorite.*ada chickpea herb bowl/i,
+    });
+    expect(cardBody).not.toContainElement(favoriteBtn);
+  });
 });
