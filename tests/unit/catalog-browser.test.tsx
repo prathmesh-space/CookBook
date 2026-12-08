@@ -456,4 +456,55 @@ describe("CatalogBrowser", () => {
       ).not.toBeInTheDocument();
     }
   });
+
+  it("closes dietary filter popover on outside pointerdown, keeps view toggle visible on mobile, and applies 44px/16px ergonomics", async () => {
+    const user = userEvent.setup();
+    const initialResult = queryCatalogRecipes(BASELINE_CATALOG_RECIPES, {
+      mode: "search",
+      page: 1,
+      pageSize: 6,
+    });
+
+    render(
+      <div>
+        <div data-testid="outside-area">Outside</div>
+        <CatalogBrowser
+          initialResult={initialResult}
+          initialQuery={normalizeCatalogQuery({ page: 1, pageSize: 6 })}
+        />
+      </div>,
+    );
+
+    const searchInput = screen.getByLabelText(/search catalog/i);
+    expect(searchInput.className).toContain("text-base");
+
+    const dietaryBtn = screen.getByRole("button", { name: /dietary tags/i });
+    await user.click(dietaryBtn);
+    expect(dietaryBtn).toHaveAttribute("aria-expanded", "true");
+    expect(
+      screen.getByRole("group", { name: /dietary options/i }),
+    ).toBeInTheDocument();
+
+    // Outside pointerdown (touch/pen/mouse) closes the dietary dropdown
+    const outside = screen.getByTestId("outside-area");
+    outside.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+    await waitFor(() => {
+      expect(dietaryBtn).toHaveAttribute("aria-expanded", "false");
+    });
+
+    // View toggle is accessible on mobile (not hidden below sm)
+    const gridViewBtn = screen.getByRole("button", { name: /grid view/i });
+    const listViewBtn = screen.getByRole("button", { name: /list view/i });
+    expect(gridViewBtn.parentElement?.className).not.toContain("hidden");
+    expect(gridViewBtn.className).toContain("h-11");
+    expect(listViewBtn.className).toContain("h-11");
+
+    // Card Save & View actions have 44px mobile touch targets
+    const saveBtn = screen.getByRole("button", {
+      name: /save berry overnight oats/i,
+    });
+    expect(saveBtn.className).toContain("min-h-11");
+    const viewLinks = screen.getAllByRole("link", { name: /^view$/i });
+    expect(viewLinks[0].className).toContain("min-h-11");
+  });
 });

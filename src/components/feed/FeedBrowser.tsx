@@ -33,7 +33,7 @@ function CreatorByline({ creator }: { creator: FeedCreatorSummary }) {
   const profileHref = creator.username ? `/u/${creator.username}` : null;
 
   return (
-    <span className="inline-flex items-center gap-2 text-xs text-ink-muted">
+    <span className="inline-flex min-w-0 max-w-full flex-wrap items-center gap-2 text-xs text-ink-muted">
       {profileHref ? (
         <Link
           href={profileHref}
@@ -54,17 +54,19 @@ function CreatorByline({ creator }: { creator: FeedCreatorSummary }) {
           decorative
         />
       )}
-      <span>
+      <span className="min-w-0 break-words">
         by{" "}
         {profileHref ? (
           <Link
             href={profileHref}
-            className="font-semibold text-primary underline decoration-bark/40 underline-offset-2 hover:decoration-primary"
+            className="break-all font-semibold text-primary underline decoration-bark/40 underline-offset-2 hover:decoration-primary"
           >
             @{creator.username}
           </Link>
         ) : (
-          <span className="font-semibold text-ink">{creator.displayName}</span>
+          <span className="break-words font-semibold text-ink">
+            {creator.displayName}
+          </span>
         )}
       </span>
     </span>
@@ -318,7 +320,7 @@ export function FeedBrowser({
 
   return (
     <div className="space-y-6">
-      <header className="oak-bevel rounded-sm p-5 text-parchment-hi sm:p-6">
+      <header className="oak-bevel rounded-sm p-4 text-parchment-hi sm:p-6">
         <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
           <div className="space-y-2">
             <h1 className="font-display text-3xl font-bold tracking-tight text-parchment-hi sm:text-4xl">

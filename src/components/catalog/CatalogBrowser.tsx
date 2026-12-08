@@ -90,8 +90,8 @@ function CheckboxChipGroup<T extends string>({
             className={cn(
               "inline-flex cursor-pointer items-center gap-1.5 rounded-sm transition-colors focus-within:ring-2 focus-within:ring-amber",
               showIcons
-                ? "pixel-keycap px-3 py-1.5 font-display text-sm font-semibold"
-                : "border px-2 py-0.5 text-xs font-medium",
+                ? "pixel-keycap min-h-11 px-3 py-2 font-display text-sm font-semibold sm:min-h-0 sm:py-1.5"
+                : "min-h-11 border px-3 py-2 text-xs font-medium sm:min-h-0 sm:px-2 sm:py-0.5",
               checked
                 ? showIcons
                   ? "bg-amber text-ink"
@@ -158,7 +158,7 @@ export function CatalogBrowser({
   React.useEffect(() => {
     if (!isDietaryOpen) return;
 
-    function handlePointerDown(event: MouseEvent) {
+    function handlePointerDown(event: PointerEvent) {
       if (
         dietaryDropdownRef.current &&
         !dietaryDropdownRef.current.contains(event.target as Node)
@@ -174,10 +174,10 @@ export function CatalogBrowser({
       }
     }
 
-    document.addEventListener("mousedown", handlePointerDown);
+    document.addEventListener("pointerdown", handlePointerDown);
     document.addEventListener("keydown", handleKeyDown);
     return () => {
-      document.removeEventListener("mousedown", handlePointerDown);
+      document.removeEventListener("pointerdown", handlePointerDown);
       document.removeEventListener("keydown", handleKeyDown);
     };
   }, [isDietaryOpen]);
@@ -437,7 +437,7 @@ export function CatalogBrowser({
               type="button"
               onClick={handleClearMealSlots}
               className={cn(
-                "pixel-keycap inline-flex items-center gap-2 rounded-sm px-3 py-1.5 font-display text-sm font-bold transition-colors",
+                "pixel-keycap inline-flex min-h-11 items-center gap-2 rounded-sm px-3 py-2 font-display text-sm font-bold transition-colors sm:min-h-0 sm:py-1.5",
                 query.mealSlots.length === 0
                   ? "bg-amber text-ink"
                   : "bg-parchment-hi text-ink-muted hover:bg-parchment hover:text-ink",
@@ -477,7 +477,7 @@ export function CatalogBrowser({
           onSubmit={handleSearchSubmit}
           className="flex flex-col items-stretch gap-2.5 lg:flex-row lg:items-center"
         >
-          <div className="recessed-slot flex h-10 flex-1 items-center gap-2.5 rounded-sm px-3 focus-within:ring-2 focus-within:ring-amber">
+          <div className="recessed-slot flex min-h-11 flex-1 items-center gap-2.5 rounded-sm px-3 focus-within:ring-2 focus-within:ring-amber sm:min-h-10">
             <Label htmlFor="catalog-search" className="sr-only">
               Search Catalog
             </Label>
@@ -491,11 +491,11 @@ export function CatalogBrowser({
               value={searchInput}
               onChange={(event) => setSearchInput(event.target.value)}
               placeholder="Search recipes, ingredients, or cuisines..."
-              className="w-full bg-transparent text-sm text-ink placeholder:text-ink-muted/80 focus:outline-none"
+              className="w-full bg-transparent text-base text-ink placeholder:text-ink-muted/80 focus:outline-none sm:text-sm"
             />
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="grid grid-cols-1 gap-2.5 sm:flex sm:flex-wrap sm:items-center">
             <div className="flex items-center">
               <Label htmlFor="catalog-cuisine" className="sr-only">
                 Cuisine
@@ -504,7 +504,7 @@ export function CatalogBrowser({
                 id="catalog-cuisine"
                 value={selectedCuisine}
                 onChange={handleCuisineChange}
-                className="min-h-11 rounded-sm border-2 border-bark bg-parchment-hi pl-3 pr-8 font-display text-base font-semibold text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber sm:min-h-10 sm:h-10 sm:text-sm"
+                className="min-h-11 w-full rounded-sm border-2 border-bark bg-parchment-hi pl-3 pr-8 font-display text-base font-semibold text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber sm:h-10 sm:min-h-10 sm:w-auto sm:text-sm"
               >
                 <option value="">Cuisine: All</option>
                 {result.facets.cuisines.map((cuisine) => (
@@ -524,9 +524,9 @@ export function CatalogBrowser({
                 aria-expanded={isDietaryOpen}
                 aria-label="Dietary Tags"
                 onClick={() => setIsDietaryOpen((open) => !open)}
-                className="inline-flex h-10 items-center gap-2 rounded-sm border-2 border-bark bg-parchment-hi px-3 font-display text-sm font-semibold text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber"
+                className="inline-flex min-h-11 w-full items-center justify-between gap-2 rounded-sm border-2 border-bark bg-parchment-hi px-3 font-display text-base font-semibold text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber sm:h-10 sm:min-h-10 sm:w-auto sm:justify-start sm:text-sm"
               >
-                <span>{dietarySummaryLabel}</span>
+                <span className="truncate">{dietarySummaryLabel}</span>
                 <ChevronDown
                   className={cn(
                     "h-4 w-4 shrink-0 transition-transform",
@@ -540,9 +540,9 @@ export function CatalogBrowser({
                 <div
                   role="group"
                   aria-label="Dietary options"
-                  className="absolute left-0 top-full z-30 mt-1 min-w-full w-48 rounded-sm border-2 border-bark bg-parchment-hi py-1 shadow-[3px_3px_0_var(--mahogany)]"
+                  className="absolute left-0 right-0 top-full z-30 mt-1 max-w-[calc(100vw-2rem)] rounded-sm border-2 border-bark bg-parchment-hi py-1 shadow-[3px_3px_0_var(--mahogany)] sm:right-auto sm:w-48"
                 >
-                  <label className="flex cursor-pointer items-center gap-2 px-3 py-1.5 text-sm font-semibold text-ink hover:bg-parchment">
+                  <label className="flex min-h-11 cursor-pointer items-center gap-2 px-3 py-2 text-sm font-semibold text-ink hover:bg-parchment sm:min-h-0 sm:py-1.5">
                     <input
                       type="checkbox"
                       checked={query.diets.length === 0}
@@ -556,7 +556,7 @@ export function CatalogBrowser({
                     return (
                       <label
                         key={diet}
-                        className="flex cursor-pointer items-center gap-2 px-3 py-1.5 text-sm font-medium text-ink hover:bg-parchment"
+                        className="flex min-h-11 cursor-pointer items-center gap-2 px-3 py-2 text-sm font-medium text-ink hover:bg-parchment sm:min-h-0 sm:py-1.5"
                       >
                         <input
                           type="checkbox"
@@ -572,7 +572,7 @@ export function CatalogBrowser({
               )}
             </div>
 
-            <Button type="submit" variant="amber">
+            <Button type="submit" variant="amber" className="w-full sm:w-auto">
               Search
             </Button>
           </div>
@@ -626,14 +626,14 @@ export function CatalogBrowser({
             </Button>
           )}
 
-          <div className="hidden items-center gap-1 sm:flex">
+          <div className="flex items-center gap-1.5">
             <Button
               type="button"
               size="icon"
               variant={viewMode === "grid" ? "amber" : "parchment"}
               aria-label="Grid view"
               aria-pressed={viewMode === "grid"}
-              className="h-8 w-8"
+              className="h-11 w-11 sm:h-8 sm:w-8"
               onClick={() => setViewMode("grid")}
             >
               <LayoutGrid className="h-4 w-4" aria-hidden="true" />
@@ -644,7 +644,7 @@ export function CatalogBrowser({
               variant={viewMode === "list" ? "amber" : "parchment"}
               aria-label="List view"
               aria-pressed={viewMode === "list"}
-              className="h-8 w-8"
+              className="h-11 w-11 sm:h-8 sm:w-8"
               onClick={() => setViewMode("list")}
             >
               <List className="h-4 w-4" aria-hidden="true" />
@@ -845,9 +845,9 @@ export function CatalogBrowser({
                   </div>
 
                   {/* Card Footer */}
-                  <div className="flex items-center justify-between gap-2 border-t border-bark/15 pt-3 text-xs">
-                    <div className="flex min-w-0 items-center gap-2">
-                      <span className="truncate text-ink-muted">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-bark/15 pt-3 text-xs">
+                    <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
+                      <span className="min-w-0 break-words text-ink-muted">
                         {getCatalogAttributionLabel(recipe)}
                       </span>
                       {recipe.nutritionPerServing && (
@@ -856,14 +856,14 @@ export function CatalogBrowser({
                         </span>
                       )}
                     </div>
-                    <div className="relative z-10 flex shrink-0 items-center gap-2">
+                    <div className="relative z-10 flex shrink-0 items-center gap-1">
                       <button
                         type="button"
                         aria-label={`${isSaved ? "Saved" : "Save"} ${recipe.title}`}
                         aria-pressed={isSaved}
                         disabled={isSaving}
                         onClick={() => void handleToggleSave(recipe)}
-                        className="inline-flex items-center justify-center p-0.5 transition-transform active:scale-90 disabled:opacity-50"
+                        className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-sm p-2 transition-transform active:scale-90 disabled:opacity-50 sm:min-h-8 sm:min-w-8 sm:p-1"
                       >
                         <svg
                           aria-hidden="true"
@@ -884,7 +884,7 @@ export function CatalogBrowser({
                       </button>
                       <Link
                         href={detailHref}
-                        className="whitespace-nowrap font-semibold text-primary hover:text-ink"
+                        className="inline-flex min-h-11 items-center whitespace-nowrap rounded-sm px-2.5 font-semibold text-primary hover:text-ink sm:min-h-8 sm:px-1.5"
                       >
                         View
                       </Link>
@@ -937,6 +937,7 @@ export function CatalogBrowser({
                     aria-current={isCurrent ? "page" : undefined}
                     aria-label={`Page ${item}`}
                     disabled={isLoading}
+                    className="min-w-11 sm:min-w-9"
                     onClick={() => handlePageChange(item)}
                   >
                     {item}
