@@ -60,3 +60,25 @@ export function getSupabaseConfigStatus(): SupabaseConfigStatus {
     configured: getSupabasePublicEnv() !== null,
   };
 }
+
+export interface AndroidAssetLinksConfig {
+  packageName: string;
+  sha256CertFingerprints: string[];
+}
+
+const DEFAULT_ANDROID_PACKAGE_NAME = "com.cookbook.app";
+
+export function getAndroidAssetLinksConfig(): AndroidAssetLinksConfig {
+  const packageName =
+    process.env.ANDROID_APP_PACKAGE_NAME?.trim() || DEFAULT_ANDROID_PACKAGE_NAME;
+  const rawFingerprints = process.env.ANDROID_APP_SHA256_FINGERPRINTS ?? "";
+  const sha256CertFingerprints = rawFingerprints
+    .split(",")
+    .map((entry) => entry.trim())
+    .filter(Boolean);
+
+  return {
+    packageName,
+    sha256CertFingerprints,
+  };
+}

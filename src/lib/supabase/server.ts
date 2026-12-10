@@ -1,5 +1,5 @@
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
-import type { SupabaseClient } from "@supabase/supabase-js";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { getSupabasePublicEnv } from "@/lib/env";
 
 export interface CookieValue {
@@ -42,6 +42,30 @@ export function createSupabaseServerClientFromBridge(
           // proxy.ts handles transparent token refreshes on incoming requests.
         }
       },
+    },
+  });
+}
+
+export function createSupabaseServerClientFromBearer(
+  accessToken: string,
+): SupabaseClient {
+  const env = getSupabasePublicEnv();
+  if (!env) {
+    throw new Error(
+      "Supabase environment variables are not configured.",
+    );
+  }
+
+  return createClient(env.url, env.anonKey, {
+    global: {
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+      },
+    },
+    auth: {
+      persistSession: false,
+      autoRefreshToken: false,
+      detectSessionInUrl: false,
     },
   });
 }

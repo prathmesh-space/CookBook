@@ -614,8 +614,25 @@ async function fetchPublicProfileSummaries(
   return map;
 }
 
+export interface SupabasePersistenceAdapterOptions {
+  accessToken?: string;
+}
+
 export class SupabasePersistenceAdapter implements PersistencePort {
-  constructor(private readonly supabase: SupabaseClient) {}
+  private readonly accessToken?: string;
+
+  constructor(
+    private readonly supabase: SupabaseClient,
+    options: SupabasePersistenceAdapterOptions = {},
+  ) {
+    this.accessToken = options.accessToken;
+  }
+
+  private getAuthUser() {
+    return this.accessToken
+      ? this.supabase.auth.getUser(this.accessToken)
+      : this.supabase.auth.getUser();
+  }
 
   async checkHealth(): Promise<BackendHealthStatus> {
     const { count, error } = await this.supabase
@@ -642,7 +659,7 @@ export class SupabasePersistenceAdapter implements PersistencePort {
     const {
       data: { user },
       error,
-    } = await this.supabase.auth.getUser();
+    } = await this.getAuthUser();
     if (error || !user) return null;
     const profileResult = await ensureProfileForUser(this.supabase, user);
     if (!profileResult.ok) return null;
@@ -826,7 +843,7 @@ export class SupabasePersistenceAdapter implements PersistencePort {
 
     const {
       data: { user },
-    } = await this.supabase.auth.getUser();
+    } = await this.getAuthUser();
 
     return {
       ok: true,
@@ -884,7 +901,7 @@ export class SupabasePersistenceAdapter implements PersistencePort {
 
     const {
       data: { user },
-    } = await this.supabase.auth.getUser();
+    } = await this.getAuthUser();
 
     return {
       ok: true,
@@ -2406,6 +2423,7 @@ export class SupabasePersistenceAdapter implements PersistencePort {
 
 export function createSupabasePersistenceAdapter(
   supabase: SupabaseClient,
+  options?: SupabasePersistenceAdapterOptions,
 ): SupabasePersistenceAdapter {
-  return new SupabasePersistenceAdapter(supabase);
+  return new SupabasePersistenceAdapter(supabase, options);
 }
