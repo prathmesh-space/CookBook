@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import com.cookbook.app.cookbook.domain.CookLog
 import com.cookbook.app.cookbook.domain.CookbookSourceFilter
 import com.cookbook.app.cookbook.domain.Recipe
+import com.cookbook.app.cookbook.domain.canPublishToCatalog
 import com.cookbook.app.cooking.CookingModeStateHolder
 import com.cookbook.app.cooking.CookingModeUiState
 import com.cookbook.app.cooking.MAX_SERVINGS
@@ -53,10 +54,12 @@ import com.cookbook.app.ui.theme.PastoralColors
 fun CookbookScreen(
     stateHolder: CookbookStateHolder,
     cookingModeStateHolder: CookingModeStateHolder,
+    authoringViewModel: RecipeAuthoringViewModel? = null,
     modifier: Modifier = Modifier,
 ) {
     val uiState by stateHolder.state.collectAsState()
     val cookingState by cookingModeStateHolder.state.collectAsState()
+    val authoringState = authoringViewModel?.state?.collectAsState()?.value
 
     LaunchedEffect(Unit) {
         stateHolder.refresh()
@@ -66,6 +69,20 @@ fun CookbookScreen(
         uiState.selectedRecipe?.let { recipe ->
             cookingModeStateHolder.bindRecipe(recipe)
         }
+    }
+
+    if (authoringViewModel != null && authoringState != null && authoringState.isOpen) {
+        RecipeAuthoringSheet(
+            uiState = authoringState,
+            viewModel = authoringViewModel,
+            onCancel = { authoringViewModel.close() },
+            onSaved = { saved ->
+                authoringViewModel.close()
+                stateHolder.onRecipeSaved(saved)
+            },
+            modifier = modifier,
+        )
+        return
     }
 
     val selected = uiState.selectedRecipe
@@ -79,6 +96,9 @@ fun CookbookScreen(
             onChangeServings = { cookingModeStateHolder.setTargetServings(it) },
             onToggleIngredient = { cookingModeStateHolder.toggleIngredient(it) },
             onStartCooking = { cookingModeStateHolder.openCookingMode() },
+            onEditRecipe = authoringViewModel?.let { vm -> { vm.startEdit(selected) } },
+            onCreateVariation = authoringViewModel?.let { vm -> { vm.startVariation(selected) } },
+            onTogglePublished = { stateHolder.setPublished(selected, !selected.isPublic) },
             onSaveNote = { text -> stateHolder.savePrivateNote(selected.id, text) },
             onClearNote = { stateHolder.deletePrivateNote(selected.id) },
             onAddCookLog = { note -> stateHolder.addCookLog(selected.id, note) },
@@ -89,6 +109,8 @@ fun CookbookScreen(
         CookbookLibraryView(
             uiState = uiState,
             onRefresh = { stateHolder.refresh() },
+            onCreateRecipe = authoringViewModel?.let { vm -> { vm.startCreate() } },
+            onImportRecipe = authoringViewModel?.let { vm -> { vm.startImport() } },
             onSearchChange = { stateHolder.setSearchQuery(it) },
             onSelectSource = { stateHolder.setSourceFilter(it) },
             onToggleFavorites = { stateHolder.toggleFavoritesOnly() },
@@ -103,6 +125,8 @@ fun CookbookScreen(
 private fun CookbookLibraryView(
     uiState: CookbookUiState,
     onRefresh: () -> Unit,
+    onCreateRecipe: (() -> Unit)?,
+    onImportRecipe: (() -> Unit)?,
     onSearchChange: (String) -> Unit,
     onSelectSource: (CookbookSourceFilter) -> Unit,
     onToggleFavorites: () -> Unit,
@@ -133,14 +157,39 @@ private fun CookbookLibraryView(
                     style = typography.bodyMuted,
                 )
             }
-            PixelKeycap(
-                onClick = onRefresh,
-                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
-            ) {
-                BasicText(
-                    text = if (uiState.isRefreshing) "Syncing..." else "Sync",
-                    style = typography.displayLabel,
-                )
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (onImportRecipe != null) {
+                    PixelKeycap(
+                        onClick = onImportRecipe,
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                    ) {
+                        BasicText(text = "Import", style = typography.displayLabel)
+                    }
+                }
+                if (onCreateRecipe != null) {
+                    PixelKeycap(
+                        onClick = onCreateRecipe,
+                        containerColor = PastoralColors.Sage,
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                    ) {
+                        BasicText(
+                            text = "+ New",
+                            style = typography.displayLabel.copy(
+                                color = PastoralColors.ParchmentHi,
+                                fontWeight = FontWeight.Bold,
+                            ),
+                        )
+                    }
+                }
+                PixelKeycap(
+                    onClick = onRefresh,
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                ) {
+                    BasicText(
+                        text = if (uiState.isRefreshing) "Syncing..." else "Sync",
+                        style = typography.displayLabel,
+                    )
+                }
             }
         }
 
@@ -297,6 +346,9 @@ private fun CookbookRecipeDetailView(
     onChangeServings: (Int) -> Unit,
     onToggleIngredient: (Int) -> Unit,
     onStartCooking: () -> Unit,
+    onEditRecipe: (() -> Unit)?,
+    onCreateVariation: (() -> Unit)?,
+    onTogglePublished: () -> Unit,
     onSaveNote: (String) -> Unit,
     onClearNote: () -> Unit,
     onAddCookLog: (String?) -> Unit,
@@ -388,6 +440,62 @@ private fun CookbookRecipeDetailView(
                 }.joinToString(" · ")
                 if (timing.isNotBlank()) {
                     BasicText(text = timing, style = typography.bodyMuted)
+                }
+                recipe.adaptedFrom?.let { origin ->
+                    BasicText(
+                        text = "Variation · Adapted from ${origin.title}",
+                        style = typography.bodyMuted.copy(fontWeight = FontWeight.Medium),
+                    )
+                }
+                recipe.sourceUrl?.takeIf { it.isNotBlank() }?.let { url ->
+                    BasicText(
+                        text = "Source: $url",
+                        style = typography.bodyMuted,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    if (onEditRecipe != null) {
+                        PixelKeycap(
+                            onClick = onEditRecipe,
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                        ) {
+                            BasicText(text = "Edit", style = typography.displayLabel)
+                        }
+                    }
+                    if (onCreateVariation != null) {
+                        PixelKeycap(
+                            onClick = onCreateVariation,
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                        ) {
+                            BasicText(text = "Adapt Variation", style = typography.displayLabel)
+                        }
+                    }
+                    if (recipe.canPublishToCatalog()) {
+                        PixelKeycap(
+                            onClick = onTogglePublished,
+                            containerColor = if (recipe.isPublic) PastoralColors.Amber else PastoralColors.Sage,
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                        ) {
+                            BasicText(
+                                text = if (recipe.isPublic) "Unpublish" else "Publish",
+                                style = typography.displayLabel.copy(
+                                    color = if (recipe.isPublic) PastoralColors.Ink else PastoralColors.ParchmentHi,
+                                    fontWeight = FontWeight.Bold,
+                                ),
+                            )
+                        }
+                    }
+                }
+                if (!recipe.canPublishToCatalog()) {
+                    BasicText(
+                        text = "Imported and saved recipes stay private. Adapt as a Variation to publish.",
+                        style = typography.bodyMuted,
+                    )
                 }
             }
         }

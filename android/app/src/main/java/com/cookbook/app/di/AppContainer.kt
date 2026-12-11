@@ -16,6 +16,7 @@ import com.cookbook.app.auth.SupabaseAuthGateway
 import com.cookbook.app.cookbook.data.CookbookApiClient
 import com.cookbook.app.cookbook.data.CookbookRepository
 import com.cookbook.app.cookbook.data.local.RoomCookbookLocalStore
+import com.cookbook.app.cookbook.media.AndroidCoverImageProcessor
 import com.cookbook.app.cooking.CookingTimerGateway
 import com.cookbook.app.cooking.ServiceCookingTimerGateway
 import com.cookbook.app.data.local.CookBookDatabase
@@ -108,6 +109,7 @@ class AppContainer(context: Context) {
         CookbookRepository(
             api = CookbookApiClient(httpClient),
             localStore = cookbookLocalStore,
+            coverImageProcessor = AndroidCoverImageProcessor(appContext),
         )
     }
 

@@ -14,10 +14,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import com.cookbook.app.auth.AuthUiState
 import com.cookbook.app.cookbook.ui.CookbookStateHolder
+import com.cookbook.app.cookbook.ui.RecipeAuthoringViewModel
 import com.cookbook.app.cooking.CookingModeStateHolder
 import com.cookbook.app.grocery.ui.GroceryViewModel
 import com.cookbook.app.health.ui.HealthViewModel
 import com.cookbook.app.navigation.AppLinkParser
+import com.cookbook.app.navigation.ShareIntentParser
 import com.cookbook.app.planner.ui.PlannerViewModel
 import com.cookbook.app.ui.catalog.CatalogViewModel
 import com.cookbook.app.ui.home.HomeViewModel
@@ -66,6 +68,9 @@ class MainActivity : ComponentActivity() {
                         null
                     }
                 }
+                val recipeAuthoringViewModel = remember(isSignedIn) {
+                    if (isSignedIn) RecipeAuthoringViewModel(container.cookbookRepository) else null
+                }
                 val cookingModeStateHolder = remember {
                     CookingModeStateHolder(container.cookingTimerGateway)
                 }
@@ -80,6 +85,13 @@ class MainActivity : ComponentActivity() {
                     val recipeId = navState.pendingCatalogRecipeId ?: return@LaunchedEffect
                     catalogViewModel.openRecipeById(recipeId)
                     container.navStateHolder.consumePendingCatalogRecipeId()
+                }
+
+                LaunchedEffect(isSignedIn, navState.pendingImportInput) {
+                    if (!isSignedIn) return@LaunchedEffect
+                    val importInput = navState.pendingImportInput ?: return@LaunchedEffect
+                    recipeAuthoringViewModel?.startImport(importInput)
+                    container.navStateHolder.consumePendingImportInput()
                 }
 
                 CookBookShell(
@@ -117,6 +129,7 @@ class MainActivity : ComponentActivity() {
                     healthViewModel = healthViewModel,
                     groceryViewModel = groceryViewModel,
                     cookbookStateHolder = cookbookStateHolder,
+                    recipeAuthoringViewModel = recipeAuthoringViewModel,
                     cookingModeStateHolder = cookingModeStateHolder,
                     homeViewModel = homeViewModel,
                     catalogViewModel = catalogViewModel,
@@ -134,6 +147,15 @@ class MainActivity : ComponentActivity() {
     }
 
     private suspend fun handleIncomingIntent(intent: Intent?) {
+        if (intent?.action == Intent.ACTION_SEND && intent.type == "text/plain") {
+            val sharedText = intent.getStringExtra(Intent.EXTRA_TEXT)
+            val sharedSubject = intent.getStringExtra(Intent.EXTRA_SUBJECT)
+            val parsed = ShareIntentParser.parseSharedText(sharedText, sharedSubject) ?: return
+            val signedIn = container.authController.uiState.value is AuthUiState.SignedIn
+            container.navStateHolder.openImportRecipe(parsed, isSignedIn = signedIn)
+            return
+        }
+
         val data = intent?.dataString ?: return
         val catalogRecipeId = AppLinkParser.parseCatalogRecipeId(data)
         if (catalogRecipeId != null) {

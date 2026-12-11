@@ -6,6 +6,7 @@ import com.cookbook.app.cookbook.domain.CookbookCounts
 import com.cookbook.app.cookbook.domain.CookbookSourceFilter
 import com.cookbook.app.cookbook.domain.Recipe
 import com.cookbook.app.cookbook.domain.RecipeNote
+import com.cookbook.app.cookbook.domain.canPublishToCatalog
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -252,6 +253,41 @@ class CookbookStateHolder(
                 },
             )
         }
+    }
+
+    fun setPublished(recipe: Recipe, isPublic: Boolean) {
+        if (isPublic && !recipe.canPublishToCatalog()) {
+            filterState.value = filterState.value.copy(
+                statusMessage = null,
+                errorMessage = "Imported or saved recipes stay private. Adapt as a Variation to publish.",
+            )
+            return
+        }
+        scope.launch {
+            filterState.value = filterState.value.copy(
+                isMutating = true,
+                statusMessage = null,
+                errorMessage = null,
+            )
+            val result = repository.setPublished(recipe.id, isPublic)
+            filterState.value = filterState.value.copy(
+                isMutating = false,
+                statusMessage = if (result.isSuccess) {
+                    if (isPublic) "Published to Catalog!" else "Unpublished from Catalog."
+                } else {
+                    null
+                },
+                errorMessage = result.exceptionOrNull()?.message,
+            )
+        }
+    }
+
+    fun onRecipeSaved(recipe: Recipe, message: String = "Recipe saved to Cookbook.") {
+        selectedRecipeId.value = recipe.id
+        filterState.value = filterState.value.copy(
+            statusMessage = message,
+            errorMessage = null,
+        )
     }
 
     private fun computeCounts(recipes: List<Recipe>): CookbookCounts {
