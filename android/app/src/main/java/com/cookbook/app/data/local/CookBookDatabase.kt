@@ -13,6 +13,13 @@ import com.cookbook.app.cookbook.data.local.CookLogEntity
 import com.cookbook.app.cookbook.data.local.CookbookDao
 import com.cookbook.app.cookbook.data.local.CookbookRecipeEntity
 import com.cookbook.app.cookbook.data.local.RecipeNoteEntity
+import com.cookbook.app.grocery.data.GroceryCheckoffOutboxEntity
+import com.cookbook.app.grocery.data.GroceryDao
+import com.cookbook.app.grocery.data.GroceryItemEntity
+import com.cookbook.app.health.data.HealthDao
+import com.cookbook.app.health.data.NutritionGoalEntity
+import com.cookbook.app.planner.data.PlannedMealEntity
+import com.cookbook.app.planner.data.PlannerDao
 
 @Entity(tableName = "workspace_sync_state")
 data class WorkspaceSyncStateEntity(
@@ -35,13 +42,20 @@ interface WorkspaceSyncStateDao {
         CookbookRecipeEntity::class,
         RecipeNoteEntity::class,
         CookLogEntity::class,
+        PlannedMealEntity::class,
+        NutritionGoalEntity::class,
+        GroceryItemEntity::class,
+        GroceryCheckoffOutboxEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = true,
 )
 abstract class CookBookDatabase : RoomDatabase() {
     abstract fun workspaceSyncStateDao(): WorkspaceSyncStateDao
     abstract fun cookbookDao(): CookbookDao
+    abstract fun plannerDao(): PlannerDao
+    abstract fun healthDao(): HealthDao
+    abstract fun groceryDao(): GroceryDao
 
     companion object {
         fun create(context: Context): CookBookDatabase =
