@@ -25,6 +25,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -39,6 +41,10 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.cookbook.app.auth.AuthSession
 import com.cookbook.app.auth.AuthUiState
+import com.cookbook.app.cookbook.ui.CookbookScreen
+import com.cookbook.app.cookbook.ui.CookbookStateHolder
+import com.cookbook.app.cooking.CookingModeStateHolder
+import com.cookbook.app.cooking.ui.CookingModeOverlay
 import com.cookbook.app.grocery.ui.GroceryScreen
 import com.cookbook.app.grocery.ui.GroceryViewModel
 import com.cookbook.app.health.ui.HealthScreen
@@ -71,14 +77,17 @@ fun CookBookShell(
     plannerViewModel: PlannerViewModel? = null,
     healthViewModel: HealthViewModel? = null,
     groceryViewModel: GroceryViewModel? = null,
+    cookbookStateHolder: CookbookStateHolder? = null,
+    cookingModeStateHolder: CookingModeStateHolder? = null,
 ) {
     val session = (authState as? AuthUiState.SignedIn)?.session
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(PastoralColors.Parchment),
-    ) {
+    Box(modifier = Modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(PastoralColors.Parchment),
+        ) {
         OakTopHeader(
             session = session,
             moreSheetOpen = navState.moreSheetOpen,
@@ -119,6 +128,14 @@ fun CookBookShell(
                 navState.currentDestination == CookBookDestination.GroceryList && groceryViewModel != null -> {
                     GroceryScreen(viewModel = groceryViewModel)
                 }
+                navState.currentDestination == CookBookDestination.Cookbook &&
+                    cookbookStateHolder != null &&
+                    cookingModeStateHolder != null -> {
+                    CookbookScreen(
+                        stateHolder = cookbookStateHolder,
+                        cookingModeStateHolder = cookingModeStateHolder,
+                    )
+                }
                 else -> {
                     WorkspacePlaceholderContent(
                         destination = navState.currentDestination,
@@ -156,6 +173,29 @@ fun CookBookShell(
             onSelectDestination = onNavigate,
             onMoreClick = onToggleMoreSheet,
         )
+        }
+
+        if (cookingModeStateHolder != null) {
+            val cookingState by cookingModeStateHolder.state.collectAsState()
+            val activeTimers by cookingModeStateHolder.activeTimers.collectAsState()
+            if (cookingState.isCookingModeOpen) {
+                CookingModeOverlay(
+                    uiState = cookingState,
+                    activeTimers = activeTimers,
+                    onPreviousStep = { cookingModeStateHolder.previousStep() },
+                    onNextStep = { cookingModeStateHolder.nextStep() },
+                    onChangeServings = { cookingModeStateHolder.setTargetServings(it) },
+                    onToggleIngredient = { cookingModeStateHolder.toggleIngredient(it) },
+                    onStartTimer = { cookingModeStateHolder.startStepTimer(it) },
+                    onPauseTimer = { cookingModeStateHolder.pauseTimer(it) },
+                    onResumeTimer = { cookingModeStateHolder.resumeTimer(it) },
+                    onAddMinute = { cookingModeStateHolder.addMinute(it) },
+                    onResetTimer = { cookingModeStateHolder.resetTimer(it) },
+                    onDismissTimer = { cookingModeStateHolder.dismissTimer(it) },
+                    onClose = { cookingModeStateHolder.closeCookingMode() },
+                )
+            }
+        }
     }
 }
 
