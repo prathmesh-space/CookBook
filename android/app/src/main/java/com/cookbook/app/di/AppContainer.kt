@@ -7,6 +7,8 @@ import coil3.disk.directory
 import coil3.memory.MemoryCache
 import coil3.network.ktor3.KtorNetworkFetcherFactory
 import com.cookbook.app.BuildConfig
+import com.cookbook.app.aichef.data.AiChefRepository
+import com.cookbook.app.aichef.data.HttpAiChefRepository
 import com.cookbook.app.auth.AndroidKeystoreCipher
 import com.cookbook.app.auth.AuthGateway
 import com.cookbook.app.auth.AuthStateController
@@ -24,6 +26,8 @@ import com.cookbook.app.data.remote.CatalogRepository
 import com.cookbook.app.data.remote.HomeRepository
 import com.cookbook.app.data.remote.HttpCatalogRepository
 import com.cookbook.app.data.remote.HttpHomeRepository
+import com.cookbook.app.feed.data.FeedRepository
+import com.cookbook.app.feed.data.HttpFeedRepository
 import com.cookbook.app.grocery.data.GroceryApi
 import com.cookbook.app.grocery.data.GroceryCheckoffWorker
 import com.cookbook.app.grocery.data.GroceryOutboxProcessor
@@ -38,6 +42,8 @@ import com.cookbook.app.network.CookBookHttpClientFactory
 import com.cookbook.app.planner.data.PlannerApi
 import com.cookbook.app.planner.data.PlannerRepository
 import com.cookbook.app.planner.data.RoomPlannerLocalStore
+import com.cookbook.app.profile.data.HttpProfileRepository
+import com.cookbook.app.profile.data.ProfileRepository
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
 
@@ -104,12 +110,13 @@ class AppContainer(context: Context) {
         )
     }
 
+    private val coverImageProcessor by lazy { AndroidCoverImageProcessor(appContext) }
     private val cookbookLocalStore by lazy { RoomCookbookLocalStore(database.cookbookDao()) }
     val cookbookRepository by lazy {
         CookbookRepository(
             api = CookbookApiClient(httpClient),
             localStore = cookbookLocalStore,
-            coverImageProcessor = AndroidCoverImageProcessor(appContext),
+            coverImageProcessor = coverImageProcessor,
         )
     }
 
@@ -123,6 +130,18 @@ class AppContainer(context: Context) {
 
     val homeRepository: HomeRepository by lazy {
         HttpHomeRepository(httpClient, catalogRepository)
+    }
+
+    val aiChefRepository: AiChefRepository by lazy {
+        HttpAiChefRepository(httpClient)
+    }
+
+    val feedRepository: FeedRepository by lazy {
+        HttpFeedRepository(httpClient)
+    }
+
+    val profileRepository: ProfileRepository by lazy {
+        HttpProfileRepository(httpClient, coverImageProcessor)
     }
 
     val imageLoader: ImageLoader = ImageLoader.Builder(appContext)

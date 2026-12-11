@@ -9,18 +9,24 @@ import androidx.activity.enableEdgeToEdge
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
+import com.cookbook.app.aichef.ui.AiChefViewModel
 import com.cookbook.app.auth.AuthUiState
 import com.cookbook.app.cookbook.ui.CookbookStateHolder
 import com.cookbook.app.cookbook.ui.RecipeAuthoringViewModel
 import com.cookbook.app.cooking.CookingModeStateHolder
+import com.cookbook.app.feed.ui.FeedViewModel
 import com.cookbook.app.grocery.ui.GroceryViewModel
 import com.cookbook.app.health.ui.HealthViewModel
 import com.cookbook.app.navigation.AppLinkParser
+import com.cookbook.app.navigation.CookBookDestination
 import com.cookbook.app.navigation.ShareIntentParser
 import com.cookbook.app.planner.ui.PlannerViewModel
+import com.cookbook.app.profile.ui.ProfileViewModel
 import com.cookbook.app.ui.catalog.CatalogViewModel
 import com.cookbook.app.ui.home.HomeViewModel
 import com.cookbook.app.ui.shell.CookBookShell
@@ -80,11 +86,27 @@ class MainActivity : ComponentActivity() {
                 val catalogViewModel = remember {
                     CatalogViewModel(container.catalogRepository)
                 }
+                val aiChefViewModel = remember(isSignedIn) {
+                    if (isSignedIn) AiChefViewModel(container.aiChefRepository) else null
+                }
+                val feedViewModel = remember {
+                    FeedViewModel(container.feedRepository)
+                }
+                val profileViewModel = remember {
+                    ProfileViewModel(container.profileRepository)
+                }
+                var activeProfileUsername by remember { mutableStateOf<String?>(null) }
 
                 LaunchedEffect(navState.pendingCatalogRecipeId) {
                     val recipeId = navState.pendingCatalogRecipeId ?: return@LaunchedEffect
                     catalogViewModel.openRecipeById(recipeId)
                     container.navStateHolder.consumePendingCatalogRecipeId()
+                }
+
+                LaunchedEffect(navState.pendingProfileUsername) {
+                    val username = navState.pendingProfileUsername ?: return@LaunchedEffect
+                    activeProfileUsername = username
+                    container.navStateHolder.consumePendingProfileUsername()
                 }
 
                 LaunchedEffect(isSignedIn, navState.pendingImportInput) {
@@ -98,6 +120,9 @@ class MainActivity : ComponentActivity() {
                     authState = authState,
                     navState = navState,
                     onNavigate = { destination ->
+                        if (destination == CookBookDestination.Profile) {
+                            activeProfileUsername = null
+                        }
                         container.navStateHolder.navigateTo(destination, isSignedIn)
                     },
                     onToggleMoreSheet = { container.navStateHolder.toggleMoreSheet() },
@@ -133,6 +158,14 @@ class MainActivity : ComponentActivity() {
                     cookingModeStateHolder = cookingModeStateHolder,
                     homeViewModel = homeViewModel,
                     catalogViewModel = catalogViewModel,
+                    aiChefViewModel = aiChefViewModel,
+                    feedViewModel = feedViewModel,
+                    profileViewModel = profileViewModel,
+                    activeProfileUsername = activeProfileUsername,
+                    onOpenPublicProfile = { username ->
+                        activeProfileUsername = username
+                        container.navStateHolder.openPublicProfile(username)
+                    },
                 )
             }
         }
@@ -160,6 +193,11 @@ class MainActivity : ComponentActivity() {
         val catalogRecipeId = AppLinkParser.parseCatalogRecipeId(data)
         if (catalogRecipeId != null) {
             container.navStateHolder.openCatalogRecipe(catalogRecipeId)
+            return
+        }
+        val profileUsername = AppLinkParser.parseProfileUsername(data)
+        if (profileUsername != null) {
+            container.navStateHolder.openPublicProfile(profileUsername)
             return
         }
         container.authController.handleDeepLink(data)

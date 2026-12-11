@@ -64,6 +64,32 @@
                     android:pathPrefix="/" />
             </intent-filter>
 
+            <!-- Verified HTTPS App Links for Creator Public Profiles -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:scheme="https"
+                    android:host="cookbook.app"
+                    android:pathPrefix="/u" />
+                <data
+                    android:scheme="https"
+                    android:host="www.cookbook.app"
+                    android:pathPrefix="/u" />
+            </intent-filter>
+
+            <!-- Custom Scheme Deep Link for Creator Public Profiles -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:scheme="cookbook"
+                    android:host="u"
+                    android:pathPrefix="/" />
+            </intent-filter>
+
             <!-- Android Share Sheet (ACTION_SEND text/plain) -> Imported Recipe -->
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
