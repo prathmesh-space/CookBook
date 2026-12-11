@@ -19,6 +19,10 @@ import com.cookbook.app.cookbook.data.local.RoomCookbookLocalStore
 import com.cookbook.app.cooking.CookingTimerGateway
 import com.cookbook.app.cooking.ServiceCookingTimerGateway
 import com.cookbook.app.data.local.CookBookDatabase
+import com.cookbook.app.data.remote.CatalogRepository
+import com.cookbook.app.data.remote.HomeRepository
+import com.cookbook.app.data.remote.HttpCatalogRepository
+import com.cookbook.app.data.remote.HttpHomeRepository
 import com.cookbook.app.grocery.data.GroceryApi
 import com.cookbook.app.grocery.data.GroceryCheckoffWorker
 import com.cookbook.app.grocery.data.GroceryOutboxProcessor
@@ -109,6 +113,14 @@ class AppContainer(context: Context) {
 
     val cookingTimerGateway: CookingTimerGateway by lazy {
         ServiceCookingTimerGateway(appContext)
+    }
+
+    val catalogRepository: CatalogRepository by lazy {
+        HttpCatalogRepository(httpClient)
+    }
+
+    val homeRepository: HomeRepository by lazy {
+        HttpHomeRepository(httpClient, catalogRepository)
     }
 
     val imageLoader: ImageLoader = ImageLoader.Builder(appContext)
