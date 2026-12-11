@@ -14,8 +14,20 @@ import com.cookbook.app.auth.EncryptedSessionStore
 import com.cookbook.app.auth.SharedPreferencesByteStorage
 import com.cookbook.app.auth.SupabaseAuthGateway
 import com.cookbook.app.data.local.CookBookDatabase
+import com.cookbook.app.grocery.data.GroceryApi
+import com.cookbook.app.grocery.data.GroceryCheckoffWorker
+import com.cookbook.app.grocery.data.GroceryOutboxProcessor
+import com.cookbook.app.grocery.data.GroceryOutboxScheduler
+import com.cookbook.app.grocery.data.GroceryRepository
+import com.cookbook.app.grocery.data.RoomGroceryLocalStore
+import com.cookbook.app.health.data.HealthApi
+import com.cookbook.app.health.data.HealthRepository
+import com.cookbook.app.health.data.RoomHealthLocalStore
 import com.cookbook.app.navigation.CookBookNavStateHolder
 import com.cookbook.app.network.CookBookHttpClientFactory
+import com.cookbook.app.planner.data.PlannerApi
+import com.cookbook.app.planner.data.PlannerRepository
+import com.cookbook.app.planner.data.RoomPlannerLocalStore
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
 
@@ -45,6 +57,42 @@ class AppContainer(context: Context) {
     )
 
     val database: CookBookDatabase = CookBookDatabase.create(appContext)
+
+    val plannerLocalStore by lazy { RoomPlannerLocalStore(database.plannerDao()) }
+    val plannerRepository by lazy {
+        PlannerRepository(
+            localStore = plannerLocalStore,
+            api = PlannerApi(httpClient),
+        )
+    }
+
+    val healthRepository by lazy {
+        HealthRepository(
+            localStore = RoomHealthLocalStore(database.healthDao()),
+            plannerLocalStore = plannerLocalStore,
+            api = HealthApi(httpClient),
+        )
+    }
+
+    private val groceryLocalStore by lazy { RoomGroceryLocalStore(database.groceryDao()) }
+    private val groceryApi by lazy { GroceryApi(httpClient) }
+
+    val groceryOutboxProcessor by lazy {
+        GroceryOutboxProcessor(
+            localStore = groceryLocalStore,
+            api = groceryApi,
+        )
+    }
+
+    val groceryRepository by lazy {
+        GroceryRepository(
+            localStore = groceryLocalStore,
+            api = groceryApi,
+            outboxScheduler = GroceryOutboxScheduler {
+                GroceryCheckoffWorker.enqueue(appContext)
+            },
+        )
+    }
 
     val imageLoader: ImageLoader = ImageLoader.Builder(appContext)
         .components {

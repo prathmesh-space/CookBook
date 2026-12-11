@@ -39,8 +39,14 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.cookbook.app.auth.AuthSession
 import com.cookbook.app.auth.AuthUiState
+import com.cookbook.app.grocery.ui.GroceryScreen
+import com.cookbook.app.grocery.ui.GroceryViewModel
+import com.cookbook.app.health.ui.HealthScreen
+import com.cookbook.app.health.ui.HealthViewModel
 import com.cookbook.app.navigation.CookBookDestination
 import com.cookbook.app.navigation.CookBookNavState
+import com.cookbook.app.planner.ui.PlannerScreen
+import com.cookbook.app.planner.ui.PlannerViewModel
 import com.cookbook.app.ui.auth.AuthScreen
 import com.cookbook.app.ui.components.CookBookPotIcon
 import com.cookbook.app.ui.components.PastoralLedgerCard
@@ -62,6 +68,9 @@ fun CookBookShell(
     onSignUpWithEmail: (String, String, String?) -> Unit,
     onContinueWithGoogle: () -> Unit,
     onSignOut: () -> Unit,
+    plannerViewModel: PlannerViewModel? = null,
+    healthViewModel: HealthViewModel? = null,
+    groceryViewModel: GroceryViewModel? = null,
 ) {
     val session = (authState as? AuthUiState.SignedIn)?.session
 
@@ -100,6 +109,15 @@ fun CookBookShell(
                         onSignUpWithEmail = onSignUpWithEmail,
                         onContinueWithGoogle = onContinueWithGoogle,
                     )
+                }
+                navState.currentDestination == CookBookDestination.Planner && plannerViewModel != null -> {
+                    PlannerScreen(viewModel = plannerViewModel)
+                }
+                navState.currentDestination == CookBookDestination.Health && healthViewModel != null -> {
+                    HealthScreen(viewModel = healthViewModel)
+                }
+                navState.currentDestination == CookBookDestination.GroceryList && groceryViewModel != null -> {
+                    GroceryScreen(viewModel = groceryViewModel)
                 }
                 else -> {
                     WorkspacePlaceholderContent(

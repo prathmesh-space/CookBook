@@ -9,6 +9,13 @@ import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.Upsert
+import com.cookbook.app.grocery.data.GroceryCheckoffOutboxEntity
+import com.cookbook.app.grocery.data.GroceryDao
+import com.cookbook.app.grocery.data.GroceryItemEntity
+import com.cookbook.app.health.data.HealthDao
+import com.cookbook.app.health.data.NutritionGoalEntity
+import com.cookbook.app.planner.data.PlannedMealEntity
+import com.cookbook.app.planner.data.PlannerDao
 
 @Entity(tableName = "workspace_sync_state")
 data class WorkspaceSyncStateEntity(
@@ -26,12 +33,21 @@ interface WorkspaceSyncStateDao {
 }
 
 @Database(
-    entities = [WorkspaceSyncStateEntity::class],
-    version = 1,
+    entities = [
+        WorkspaceSyncStateEntity::class,
+        PlannedMealEntity::class,
+        NutritionGoalEntity::class,
+        GroceryItemEntity::class,
+        GroceryCheckoffOutboxEntity::class,
+    ],
+    version = 2,
     exportSchema = true,
 )
 abstract class CookBookDatabase : RoomDatabase() {
     abstract fun workspaceSyncStateDao(): WorkspaceSyncStateDao
+    abstract fun plannerDao(): PlannerDao
+    abstract fun healthDao(): HealthDao
+    abstract fun groceryDao(): GroceryDao
 
     companion object {
         fun create(context: Context): CookBookDatabase =
@@ -39,6 +55,6 @@ abstract class CookBookDatabase : RoomDatabase() {
                 context.applicationContext,
                 CookBookDatabase::class.java,
                 "cookbook.db",
-            ).build()
+            ).fallbackToDestructiveMigration().build()
     }
 }

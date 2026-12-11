@@ -9,9 +9,13 @@ import androidx.activity.enableEdgeToEdge
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import com.cookbook.app.auth.AuthUiState
+import com.cookbook.app.grocery.ui.GroceryViewModel
+import com.cookbook.app.health.ui.HealthViewModel
+import com.cookbook.app.planner.ui.PlannerViewModel
 import com.cookbook.app.ui.shell.CookBookShell
 import com.cookbook.app.ui.theme.PastoralLedgerTheme
 import kotlinx.coroutines.launch
@@ -39,6 +43,16 @@ class MainActivity : ComponentActivity() {
                     if (isSignedIn) {
                         container.navStateHolder.onAuthCompleted()
                     }
+                }
+
+                val plannerViewModel = remember(isSignedIn) {
+                    if (isSignedIn) PlannerViewModel(container.plannerRepository) else null
+                }
+                val healthViewModel = remember(isSignedIn) {
+                    if (isSignedIn) HealthViewModel(container.healthRepository) else null
+                }
+                val groceryViewModel = remember(isSignedIn) {
+                    if (isSignedIn) GroceryViewModel(container.groceryRepository) else null
                 }
 
                 CookBookShell(
@@ -72,6 +86,9 @@ class MainActivity : ComponentActivity() {
                             container.authController.signOut()
                         }
                     },
+                    plannerViewModel = plannerViewModel,
+                    healthViewModel = healthViewModel,
+                    groceryViewModel = groceryViewModel,
                 )
             }
         }
