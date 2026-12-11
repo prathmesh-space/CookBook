@@ -13,6 +13,8 @@ import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import com.cookbook.app.auth.AuthUiState
+import com.cookbook.app.cookbook.ui.CookbookStateHolder
+import com.cookbook.app.cooking.CookingModeStateHolder
 import com.cookbook.app.grocery.ui.GroceryViewModel
 import com.cookbook.app.health.ui.HealthViewModel
 import com.cookbook.app.planner.ui.PlannerViewModel
@@ -54,6 +56,16 @@ class MainActivity : ComponentActivity() {
                 val groceryViewModel = remember(isSignedIn) {
                     if (isSignedIn) GroceryViewModel(container.groceryRepository) else null
                 }
+                val cookbookStateHolder = remember(isSignedIn) {
+                    if (isSignedIn) {
+                        CookbookStateHolder(container.cookbookRepository, lifecycleScope)
+                    } else {
+                        null
+                    }
+                }
+                val cookingModeStateHolder = remember {
+                    CookingModeStateHolder(container.cookingTimerGateway)
+                }
 
                 CookBookShell(
                     authState = authState,
@@ -89,6 +101,8 @@ class MainActivity : ComponentActivity() {
                     plannerViewModel = plannerViewModel,
                     healthViewModel = healthViewModel,
                     groceryViewModel = groceryViewModel,
+                    cookbookStateHolder = cookbookStateHolder,
+                    cookingModeStateHolder = cookingModeStateHolder,
                 )
             }
         }

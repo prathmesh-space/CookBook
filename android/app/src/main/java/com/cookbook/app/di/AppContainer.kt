@@ -13,6 +13,11 @@ import com.cookbook.app.auth.AuthStateController
 import com.cookbook.app.auth.EncryptedSessionStore
 import com.cookbook.app.auth.SharedPreferencesByteStorage
 import com.cookbook.app.auth.SupabaseAuthGateway
+import com.cookbook.app.cookbook.data.CookbookApiClient
+import com.cookbook.app.cookbook.data.CookbookRepository
+import com.cookbook.app.cookbook.data.local.RoomCookbookLocalStore
+import com.cookbook.app.cooking.CookingTimerGateway
+import com.cookbook.app.cooking.ServiceCookingTimerGateway
 import com.cookbook.app.data.local.CookBookDatabase
 import com.cookbook.app.grocery.data.GroceryApi
 import com.cookbook.app.grocery.data.GroceryCheckoffWorker
@@ -92,6 +97,18 @@ class AppContainer(context: Context) {
                 GroceryCheckoffWorker.enqueue(appContext)
             },
         )
+    }
+
+    private val cookbookLocalStore by lazy { RoomCookbookLocalStore(database.cookbookDao()) }
+    val cookbookRepository by lazy {
+        CookbookRepository(
+            api = CookbookApiClient(httpClient),
+            localStore = cookbookLocalStore,
+        )
+    }
+
+    val cookingTimerGateway: CookingTimerGateway by lazy {
+        ServiceCookingTimerGateway(appContext)
     }
 
     val imageLoader: ImageLoader = ImageLoader.Builder(appContext)
