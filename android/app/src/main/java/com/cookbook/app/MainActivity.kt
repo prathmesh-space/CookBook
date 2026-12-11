@@ -17,7 +17,10 @@ import com.cookbook.app.cookbook.ui.CookbookStateHolder
 import com.cookbook.app.cooking.CookingModeStateHolder
 import com.cookbook.app.grocery.ui.GroceryViewModel
 import com.cookbook.app.health.ui.HealthViewModel
+import com.cookbook.app.navigation.AppLinkParser
 import com.cookbook.app.planner.ui.PlannerViewModel
+import com.cookbook.app.ui.catalog.CatalogViewModel
+import com.cookbook.app.ui.home.HomeViewModel
 import com.cookbook.app.ui.shell.CookBookShell
 import com.cookbook.app.ui.theme.PastoralLedgerTheme
 import kotlinx.coroutines.launch
@@ -66,6 +69,18 @@ class MainActivity : ComponentActivity() {
                 val cookingModeStateHolder = remember {
                     CookingModeStateHolder(container.cookingTimerGateway)
                 }
+                val homeViewModel = remember {
+                    HomeViewModel(container.homeRepository)
+                }
+                val catalogViewModel = remember {
+                    CatalogViewModel(container.catalogRepository)
+                }
+
+                LaunchedEffect(navState.pendingCatalogRecipeId) {
+                    val recipeId = navState.pendingCatalogRecipeId ?: return@LaunchedEffect
+                    catalogViewModel.openRecipeById(recipeId)
+                    container.navStateHolder.consumePendingCatalogRecipeId()
+                }
 
                 CookBookShell(
                     authState = authState,
@@ -103,6 +118,8 @@ class MainActivity : ComponentActivity() {
                     groceryViewModel = groceryViewModel,
                     cookbookStateHolder = cookbookStateHolder,
                     cookingModeStateHolder = cookingModeStateHolder,
+                    homeViewModel = homeViewModel,
+                    catalogViewModel = catalogViewModel,
                 )
             }
         }
@@ -118,6 +135,11 @@ class MainActivity : ComponentActivity() {
 
     private suspend fun handleIncomingIntent(intent: Intent?) {
         val data = intent?.dataString ?: return
+        val catalogRecipeId = AppLinkParser.parseCatalogRecipeId(data)
+        if (catalogRecipeId != null) {
+            container.navStateHolder.openCatalogRecipe(catalogRecipeId)
+            return
+        }
         container.authController.handleDeepLink(data)
     }
 }

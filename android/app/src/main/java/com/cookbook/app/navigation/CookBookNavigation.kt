@@ -118,6 +118,7 @@ data class CookBookNavState(
     val currentDestination: CookBookDestination = CookBookDestination.Home,
     val moreSheetOpen: Boolean = false,
     val pendingAuthDestination: CookBookDestination? = null,
+    val pendingCatalogRecipeId: String? = null,
 )
 
 class CookBookNavStateHolder {
@@ -157,5 +158,19 @@ class CookBookNavStateHolder {
             moreSheetOpen = false,
             pendingAuthDestination = null,
         )
+    }
+
+    fun openCatalogRecipe(recipeId: String) {
+        _state.value = _state.value.copy(
+            currentDestination = CookBookDestination.Catalog,
+            moreSheetOpen = false,
+            pendingCatalogRecipeId = recipeId,
+        )
+    }
+
+    fun consumePendingCatalogRecipeId() {
+        if (_state.value.pendingCatalogRecipeId != null) {
+            _state.value = _state.value.copy(pendingCatalogRecipeId = null)
+        }
     }
 }

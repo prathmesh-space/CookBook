@@ -54,6 +54,10 @@ import com.cookbook.app.navigation.CookBookNavState
 import com.cookbook.app.planner.ui.PlannerScreen
 import com.cookbook.app.planner.ui.PlannerViewModel
 import com.cookbook.app.ui.auth.AuthScreen
+import com.cookbook.app.ui.catalog.CatalogScreen
+import com.cookbook.app.ui.catalog.CatalogViewModel
+import com.cookbook.app.ui.home.HomeScreen
+import com.cookbook.app.ui.home.HomeViewModel
 import com.cookbook.app.ui.components.CookBookPotIcon
 import com.cookbook.app.ui.components.PastoralLedgerCard
 import com.cookbook.app.ui.components.PixelKeycap
@@ -79,6 +83,8 @@ fun CookBookShell(
     groceryViewModel: GroceryViewModel? = null,
     cookbookStateHolder: CookbookStateHolder? = null,
     cookingModeStateHolder: CookingModeStateHolder? = null,
+    homeViewModel: HomeViewModel? = null,
+    catalogViewModel: CatalogViewModel? = null,
 ) {
     val session = (authState as? AuthUiState.SignedIn)?.session
 
@@ -117,6 +123,26 @@ fun CookBookShell(
                         onSignInWithEmail = onSignInWithEmail,
                         onSignUpWithEmail = onSignUpWithEmail,
                         onContinueWithGoogle = onContinueWithGoogle,
+                    )
+                }
+                navState.currentDestination == CookBookDestination.Home && homeViewModel != null -> {
+                    HomeScreen(
+                        viewModel = homeViewModel,
+                        isSignedIn = session != null,
+                        displayName = session?.displayName,
+                        onNavigate = onNavigate,
+                        onOpenCatalogRecipe = { recipe ->
+                            catalogViewModel?.openRecipe(recipe)
+                            onNavigate(CookBookDestination.Catalog)
+                        },
+                    )
+                }
+                navState.currentDestination == CookBookDestination.Catalog && catalogViewModel != null -> {
+                    CatalogScreen(
+                        viewModel = catalogViewModel,
+                        isSignedIn = session != null,
+                        onSignInClick = { onNavigate(CookBookDestination.Login) },
+                        onOpenCookbook = { onNavigate(CookBookDestination.Cookbook) },
                     )
                 }
                 navState.currentDestination == CookBookDestination.Planner && plannerViewModel != null -> {

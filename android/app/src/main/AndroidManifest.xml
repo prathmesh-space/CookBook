@@ -37,6 +37,32 @@
                     android:host="auth"
                     android:pathPrefix="/callback" />
             </intent-filter>
+
+            <!-- Verified HTTPS App Links for Shared Catalog Recipes -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:scheme="https"
+                    android:host="cookbook.app"
+                    android:pathPrefix="/catalog" />
+                <data
+                    android:scheme="https"
+                    android:host="www.cookbook.app"
+                    android:pathPrefix="/catalog" />
+            </intent-filter>
+
+            <!-- Custom Scheme Deep Link for Catalog Recipes -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:scheme="cookbook"
+                    android:host="catalog"
+                    android:pathPrefix="/" />
+            </intent-filter>
         </activity>
 
         <service
