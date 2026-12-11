@@ -105,3 +105,106 @@ enum class CookbookSourceFilter(val apiValue: String, val label: String) {
     Ai("ai", "AI Chef"),
     Imported("imported", "Imported"),
 }
+
+@Serializable
+data class RecipeInstructionInput(
+    val text: String,
+)
+
+@Serializable
+data class RecipeAuthorRequest(
+    val title: String,
+    val summary: String = "",
+    val cuisines: List<String> = emptyList(),
+    val mealSlots: List<String> = emptyList(),
+    val dietTags: List<String> = emptyList(),
+    val intolerances: List<String> = emptyList(),
+    val servings: Int = 1,
+    val prepMinutes: Int? = null,
+    val cookMinutes: Int? = null,
+    val imageUrl: String? = null,
+    val source: String? = null,
+    val sourceRecipeId: String? = null,
+    val sourceUrl: String? = null,
+    val ingredients: List<RecipeIngredient> = emptyList(),
+    val instructions: List<RecipeInstructionInput> = emptyList(),
+    val nutritionPerServing: NutritionPerServing? = null,
+)
+
+@Serializable
+data class RecipeAuthorDraft(
+    val title: String = "",
+    val summary: String = "",
+    val cuisines: List<String> = emptyList(),
+    val mealSlots: List<String> = emptyList(),
+    val dietTags: List<String> = emptyList(),
+    val intolerances: List<String> = emptyList(),
+    val servings: Int = 1,
+    val prepMinutes: Int? = null,
+    val cookMinutes: Int? = null,
+    val imageUrl: String? = null,
+    val sourceRecipeId: String? = null,
+    val sourceUrl: String? = null,
+    val ingredients: List<RecipeIngredient> = emptyList(),
+    val instructions: List<RecipeInstruction> = emptyList(),
+    val nutritionPerServing: NutritionPerServing? = null,
+)
+
+@Serializable
+data class ImportRecipeResponse(
+    val draft: RecipeAuthorDraft,
+    val extractionMethod: String = "llm",
+)
+
+@Serializable
+data class UploadCoverImageResponse(
+    val imageUrl: String,
+)
+
+fun Recipe.canPublishToCatalog(): Boolean = source == "custom" || source == "ai"
+
+fun Recipe.toVariationDraft(): RecipeAuthorDraft {
+    val suffix = " (Variation)"
+    val maxBase = 120 - suffix.length
+    val trimmedTitle = title.trim()
+    val base = if (trimmedTitle.length > maxBase) {
+        trimmedTitle.take(maxBase).trimEnd()
+    } else {
+        trimmedTitle
+    }
+    return RecipeAuthorDraft(
+        title = "$base$suffix",
+        summary = summary,
+        cuisines = cuisines,
+        mealSlots = mealSlots,
+        dietTags = dietTags,
+        intolerances = intolerances,
+        servings = servings.coerceAtLeast(1),
+        prepMinutes = prepMinutes,
+        cookMinutes = cookMinutes,
+        imageUrl = imageUrl,
+        sourceRecipeId = id,
+        sourceUrl = null,
+        ingredients = ingredients,
+        instructions = instructions,
+        nutritionPerServing = nutritionPerServing,
+    )
+}
+
+fun Recipe.toEditDraft(): RecipeAuthorDraft = RecipeAuthorDraft(
+    title = title,
+    summary = summary,
+    cuisines = cuisines,
+    mealSlots = mealSlots,
+    dietTags = dietTags,
+    intolerances = intolerances,
+    servings = servings.coerceAtLeast(1),
+    prepMinutes = prepMinutes,
+    cookMinutes = cookMinutes,
+    imageUrl = imageUrl,
+    sourceRecipeId = sourceRecipeId,
+    sourceUrl = sourceUrl,
+    ingredients = ingredients,
+    instructions = instructions,
+    nutritionPerServing = nutritionPerServing,
+)

@@ -1,14 +1,18 @@
 package com.cookbook.app.cookbook.data
 
 import com.cookbook.app.cookbook.domain.CookLog
+import com.cookbook.app.cookbook.domain.ImportRecipeResponse
 import com.cookbook.app.cookbook.domain.Recipe
+import com.cookbook.app.cookbook.domain.RecipeAuthorRequest
 import com.cookbook.app.cookbook.domain.RecipeNote
+import com.cookbook.app.cookbook.media.CoverImageProcessor
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 
 class CookbookRepository(
     private val api: CookbookApiClient,
     private val localStore: CookbookLocalStore,
+    private val coverImageProcessor: CoverImageProcessor? = null,
 ) {
     fun observeRecipes(): Flow<List<Recipe>> = localStore.observeRecipes()
 
@@ -68,6 +72,49 @@ class CookbookRepository(
         runCatchingExceptCancel {
             api.deleteCookLog(recipeId, logId)
             localStore.deleteCookLog(recipeId, logId)
+        }
+
+    suspend fun createRecipe(request: RecipeAuthorRequest): Result<Recipe> =
+        runCatchingExceptCancel {
+            val created = api.createRecipe(request)
+            localStore.upsertRecipe(created)
+            created
+        }
+
+    suspend fun updateRecipe(recipeId: String, request: RecipeAuthorRequest): Result<Recipe> =
+        runCatchingExceptCancel {
+            val updated = api.updateRecipe(recipeId, request)
+            localStore.upsertRecipe(updated)
+            updated
+        }
+
+    suspend fun setPublished(recipeId: String, isPublic: Boolean): Result<Recipe> =
+        runCatchingExceptCancel {
+            val updated = api.setPublished(recipeId, isPublic)
+            localStore.upsertRecipe(updated)
+            updated
+        }
+
+    suspend fun importRecipeFromUrl(url: String): Result<ImportRecipeResponse> =
+        runCatchingExceptCancel {
+            api.importRecipeFromUrl(url)
+        }
+
+    suspend fun importRecipeFromText(text: String, sourceUrl: String? = null): Result<ImportRecipeResponse> =
+        runCatchingExceptCancel {
+            api.importRecipeFromText(text, sourceUrl)
+        }
+
+    suspend fun uploadCoverImage(uriString: String): Result<String> =
+        runCatchingExceptCancel {
+            val processor = coverImageProcessor
+                ?: error("Cover image processor is not configured.")
+            val compressed = processor.processUri(uriString).getOrThrow()
+            api.uploadCoverImage(
+                bytes = compressed.bytes,
+                fileName = compressed.fileName,
+                contentType = compressed.contentType,
+            )
         }
 
     private inline fun <T> runCatchingExceptCancel(block: () -> T): Result<T> {

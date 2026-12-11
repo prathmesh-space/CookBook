@@ -43,6 +43,7 @@ import com.cookbook.app.auth.AuthSession
 import com.cookbook.app.auth.AuthUiState
 import com.cookbook.app.cookbook.ui.CookbookScreen
 import com.cookbook.app.cookbook.ui.CookbookStateHolder
+import com.cookbook.app.cookbook.ui.RecipeAuthoringViewModel
 import com.cookbook.app.cooking.CookingModeStateHolder
 import com.cookbook.app.cooking.ui.CookingModeOverlay
 import com.cookbook.app.grocery.ui.GroceryScreen
@@ -82,6 +83,7 @@ fun CookBookShell(
     healthViewModel: HealthViewModel? = null,
     groceryViewModel: GroceryViewModel? = null,
     cookbookStateHolder: CookbookStateHolder? = null,
+    recipeAuthoringViewModel: RecipeAuthoringViewModel? = null,
     cookingModeStateHolder: CookingModeStateHolder? = null,
     homeViewModel: HomeViewModel? = null,
     catalogViewModel: CatalogViewModel? = null,
@@ -160,6 +162,7 @@ fun CookBookShell(
                     CookbookScreen(
                         stateHolder = cookbookStateHolder,
                         cookingModeStateHolder = cookingModeStateHolder,
+                        authoringViewModel = recipeAuthoringViewModel,
                     )
                 }
                 else -> {

@@ -12,6 +12,7 @@ import com.cookbook.app.network.TokenProvider
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.engine.mock.respondError
+import io.ktor.client.engine.mock.toByteArray
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
@@ -172,6 +173,131 @@ class CookbookRepositoryTest {
 
         repo.deletePrivateNote("r-1").getOrThrow()
         assertNull(repo.observeNote("r-1").first())
+    }
+
+    @Test
+    fun `creates updates and publishes recipe while surfacing server error messages`() = runTest {
+        val createdRecipe = sampleRecipe(id = "r-new", title = "Herb Focaccia")
+        val updatedRecipe = createdRecipe.copy(
+            title = "Rosemary Focaccia",
+            adaptedFrom = com.cookbook.app.cookbook.domain.AdaptedFrom("orig-1", "Classic Focaccia"),
+            sourceRecipeId = "orig-1",
+        )
+        val publishedRecipe = updatedRecipe.copy(isPublic = true)
+
+        val engine = MockEngine { request ->
+            val path = request.url.encodedPath
+            val jsonHeaders = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString())
+            when {
+                path == "/api/cookbook" && request.method == HttpMethod.Post -> respond(
+                    content = """{"recipe":${json.encodeToString(createdRecipe)}}""",
+                    status = HttpStatusCode.Created,
+                    headers = jsonHeaders,
+                )
+                path == "/api/cookbook/r-new" && request.method == HttpMethod.Patch -> {
+                    val bodyText = request.body.toByteArray().decodeToString()
+                    if (bodyText.contains("isPublic")) {
+                        respond(
+                            content = """{"recipe":${json.encodeToString(publishedRecipe)}}""",
+                            status = HttpStatusCode.OK,
+                            headers = jsonHeaders,
+                        )
+                    } else {
+                        respond(
+                            content = """{"recipe":${json.encodeToString(updatedRecipe)}}""",
+                            status = HttpStatusCode.OK,
+                            headers = jsonHeaders,
+                        )
+                    }
+                }
+                path == "/api/cookbook/r-imported" && request.method == HttpMethod.Patch -> respond(
+                    content = """{"error":{"code":"forbidden","message":"Only custom or AI Chef recipes can be published to the Catalog."}}""",
+                    status = HttpStatusCode.Forbidden,
+                    headers = jsonHeaders,
+                )
+                else -> respondError(HttpStatusCode.NotFound)
+            }
+        }
+
+        val repo = CookbookRepository(
+            api = CookbookApiClient(
+                CookBookHttpClientFactory.create(engine, "https://cookbook.test", tokenProvider, {}),
+            ),
+            localStore = InMemoryCookbookLocalStore(),
+        )
+
+        val authorReq = com.cookbook.app.cookbook.domain.RecipeAuthorRequest(
+            title = "Herb Focaccia",
+            servings = 4,
+            source = "custom",
+            ingredients = listOf(RecipeIngredient("Flour", 500.0, "g")),
+            instructions = listOf(com.cookbook.app.cookbook.domain.RecipeInstructionInput("Bake at 220C.")),
+        )
+        val created = repo.createRecipe(authorReq).getOrThrow()
+        assertEquals("Herb Focaccia", created.title)
+        assertEquals(listOf("Herb Focaccia"), repo.observeRecipes().first().map { it.title })
+
+        val updated = repo.updateRecipe("r-new", authorReq.copy(title = "Rosemary Focaccia")).getOrThrow()
+        assertEquals("Rosemary Focaccia", updated.title)
+        assertEquals("Classic Focaccia", updated.adaptedFrom?.title)
+
+        val published = repo.setPublished("r-new", true).getOrThrow()
+        assertTrue(published.isPublic)
+
+        val forbidden = repo.setPublished("r-imported", true)
+        assertTrue(forbidden.isFailure)
+        assertEquals(
+            "Only custom or AI Chef recipes can be published to the Catalog.",
+            forbidden.exceptionOrNull()?.message,
+        )
+    }
+
+    @Test
+    fun `imports recipe from url and uploads compressed cover image`() = runTest {
+        val engine = MockEngine { request ->
+            val path = request.url.encodedPath
+            val jsonHeaders = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString())
+            when {
+                path == "/api/cookbook/import" && request.method == HttpMethod.Post -> respond(
+                    content = """{"draft":{"title":"Imported Ramen","summary":"Rich broth","servings":2,"sourceUrl":"https://example.com/ramen","ingredients":[{"name":"Ramen noodles","amount":2.0,"unit":"bundles"}],"instructions":[{"stepNumber":1,"text":"Boil noodles for 3 minutes."}]},"extractionMethod":"json_ld"}""",
+                    status = HttpStatusCode.OK,
+                    headers = jsonHeaders,
+                )
+                path == "/api/cookbook/image" && request.method == HttpMethod.Post -> respond(
+                    content = """{"imageUrl":"/api/recipe-images/u-1/cover.jpg"}""",
+                    status = HttpStatusCode.OK,
+                    headers = jsonHeaders,
+                )
+                else -> respondError(HttpStatusCode.NotFound)
+            }
+        }
+
+        val fakeImageProcessor = object : com.cookbook.app.cookbook.media.CoverImageProcessor {
+            override suspend fun processUri(uriString: String) = Result.success(
+                com.cookbook.app.cookbook.media.CompressedCoverImage(
+                    bytes = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte()),
+                    fileName = "cover.jpg",
+                    contentType = "image/jpeg",
+                    width = 1200,
+                    height = 900,
+                ),
+            )
+        }
+
+        val repo = CookbookRepository(
+            api = CookbookApiClient(
+                CookBookHttpClientFactory.create(engine, "https://cookbook.test", tokenProvider, {}),
+            ),
+            localStore = InMemoryCookbookLocalStore(),
+            coverImageProcessor = fakeImageProcessor,
+        )
+
+        val imported = repo.importRecipeFromUrl("https://example.com/ramen").getOrThrow()
+        assertEquals("Imported Ramen", imported.draft.title)
+        assertEquals("json_ld", imported.extractionMethod)
+
+        val uploadedUrl = repo.uploadCoverImage("content://media/external/images/42").getOrThrow()
+        assertEquals("/api/recipe-images/u-1/cover.jpg", uploadedUrl)
     }
 }
 

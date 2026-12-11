@@ -63,6 +63,13 @@
                     android:host="catalog"
                     android:pathPrefix="/" />
             </intent-filter>
+
+            <!-- Android Share Sheet (ACTION_SEND text/plain) -> Imported Recipe -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
         </activity>
 
         <service
