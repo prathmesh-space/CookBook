@@ -1,0 +1,31 @@
+# Startup Profile for CookBook Android App
+# Guides R8 dex layout optimization for cold start and initial screen rendering.
+
+Lcom/cookbook/app/CookBookApplication;
+HSPLcom/cookbook/app/CookBookApplication;-><init>()V
+HSPLcom/cookbook/app/CookBookApplication;->onCreate()V
+
+Lcom/cookbook/app/MainActivity;
+HSPLcom/cookbook/app/MainActivity;-><init>()V
+HSPLcom/cookbook/app/MainActivity;->onCreate(Landroid/os/Bundle;)V
+
+Lcom/cookbook/app/di/AppContainer;
+HSPLcom/cookbook/app/di/AppContainer;-><init>(Landroid/content/Context;)V
+
+Lcom/cookbook/app/auth/AuthStateController;
+Lcom/cookbook/app/auth/EncryptedSessionStore;
+Lcom/cookbook/app/auth/SupabaseAuthGateway;
+Lcom/cookbook/app/navigation/CookBookNavStateHolder;
+Lcom/cookbook/app/network/CookBookHttpClientFactory;
+Lcom/cookbook/app/data/local/CookBookDatabase;
+
+Lcom/cookbook/app/ui/theme/PastoralLedgerThemeKt;
+Lcom/cookbook/app/ui/shell/CookBookShellKt;
+Lcom/cookbook/app/ui/home/HomeScreenKt;
+Lcom/cookbook/app/ui/home/HomeViewModel;
+Lcom/cookbook/app/ui/catalog/CatalogScreenKt;
+Lcom/cookbook/app/ui/catalog/CatalogViewModel;
+Lcom/cookbook/app/cookbook/ui/CookbookScreenKt;
+Lcom/cookbook/app/cookbook/ui/CookbookStateHolder;
+Lcom/cookbook/app/cooking/ui/CookingModeOverlayKt;
+Lcom/cookbook/app/cooking/CookingModeStateHolder;

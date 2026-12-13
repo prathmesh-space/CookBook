@@ -53,9 +53,14 @@ android {
         }
     }
 
+    val isBuildingBundle = gradle.startParameter.taskNames.any {
+        it.contains("bundle", ignoreCase = true)
+    }
+
     splits {
         abi {
-            isEnable = true
+            // AGP does not allow ABI splits when building an Android App Bundle (.aab).
+            isEnable = !isBuildingBundle
             reset()
             include("arm64-v8a", "armeabi-v7a")
             isUniversalApk = false
@@ -116,6 +121,7 @@ dependencies {
     ksp(libs.androidx.room.compiler)
 
     implementation(libs.androidx.work.runtime.ktx)
+    implementation(libs.androidx.profileinstaller)
 
     implementation(libs.coil.compose)
     implementation(libs.coil.network.ktor3)
