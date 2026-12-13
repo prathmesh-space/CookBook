@@ -34,4 +34,33 @@ class AppLinkParserTest {
         assertNull(AppLinkParser.parseCatalogRecipeId("cookbook://auth/callback?code=123"))
         assertNull(AppLinkParser.parseCatalogRecipeId("not a url"))
     }
+
+    @Test
+    fun `parseProfileUsername extracts username from https profile url`() {
+        assertEquals(
+            "chef_aria",
+            AppLinkParser.parseProfileUsername("https://cookbook.app/u/chef_aria"),
+        )
+        assertEquals(
+            "chef-aria",
+            AppLinkParser.parseProfileUsername("https://www.cookbook.app/u/chef-aria?tab=top"),
+        )
+    }
+
+    @Test
+    fun `parseProfileUsername extracts username from custom scheme profile url`() {
+        assertEquals(
+            "baker_sam",
+            AppLinkParser.parseProfileUsername("cookbook://u/baker_sam"),
+        )
+    }
+
+    @Test
+    fun `parseProfileUsername returns null for non-profile or empty paths`() {
+        assertNull(AppLinkParser.parseProfileUsername("https://cookbook.app/u"))
+        assertNull(AppLinkParser.parseProfileUsername("https://cookbook.app/u/"))
+        assertNull(AppLinkParser.parseProfileUsername("https://cookbook.app/catalog/recipe-123"))
+        assertNull(AppLinkParser.parseProfileUsername("cookbook://auth/callback?code=123"))
+        assertNull(AppLinkParser.parseProfileUsername("not a url"))
+    }
 }

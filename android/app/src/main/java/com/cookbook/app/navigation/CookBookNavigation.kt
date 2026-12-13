@@ -119,6 +119,7 @@ data class CookBookNavState(
     val moreSheetOpen: Boolean = false,
     val pendingAuthDestination: CookBookDestination? = null,
     val pendingCatalogRecipeId: String? = null,
+    val pendingProfileUsername: String? = null,
     val pendingImportInput: SharedRecipeInput? = null,
 )
 
@@ -172,6 +173,22 @@ class CookBookNavStateHolder {
     fun consumePendingCatalogRecipeId() {
         if (_state.value.pendingCatalogRecipeId != null) {
             _state.value = _state.value.copy(pendingCatalogRecipeId = null)
+        }
+    }
+
+    fun openPublicProfile(username: String) {
+        val cleaned = username.trim().removePrefix("@")
+        if (cleaned.isBlank()) return
+        _state.value = _state.value.copy(
+            currentDestination = CookBookDestination.Profile,
+            moreSheetOpen = false,
+            pendingProfileUsername = cleaned,
+        )
+    }
+
+    fun consumePendingProfileUsername() {
+        if (_state.value.pendingProfileUsername != null) {
+            _state.value = _state.value.copy(pendingProfileUsername = null)
         }
     }
 

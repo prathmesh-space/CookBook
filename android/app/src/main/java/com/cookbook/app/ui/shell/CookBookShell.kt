@@ -39,6 +39,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import com.cookbook.app.aichef.ui.AiChefScreen
+import com.cookbook.app.aichef.ui.AiChefViewModel
 import com.cookbook.app.auth.AuthSession
 import com.cookbook.app.auth.AuthUiState
 import com.cookbook.app.cookbook.ui.CookbookScreen
@@ -46,6 +48,8 @@ import com.cookbook.app.cookbook.ui.CookbookStateHolder
 import com.cookbook.app.cookbook.ui.RecipeAuthoringViewModel
 import com.cookbook.app.cooking.CookingModeStateHolder
 import com.cookbook.app.cooking.ui.CookingModeOverlay
+import com.cookbook.app.feed.ui.FeedScreen
+import com.cookbook.app.feed.ui.FeedViewModel
 import com.cookbook.app.grocery.ui.GroceryScreen
 import com.cookbook.app.grocery.ui.GroceryViewModel
 import com.cookbook.app.health.ui.HealthScreen
@@ -54,6 +58,8 @@ import com.cookbook.app.navigation.CookBookDestination
 import com.cookbook.app.navigation.CookBookNavState
 import com.cookbook.app.planner.ui.PlannerScreen
 import com.cookbook.app.planner.ui.PlannerViewModel
+import com.cookbook.app.profile.ui.ProfileScreen
+import com.cookbook.app.profile.ui.ProfileViewModel
 import com.cookbook.app.ui.auth.AuthScreen
 import com.cookbook.app.ui.catalog.CatalogScreen
 import com.cookbook.app.ui.catalog.CatalogViewModel
@@ -87,6 +93,11 @@ fun CookBookShell(
     cookingModeStateHolder: CookingModeStateHolder? = null,
     homeViewModel: HomeViewModel? = null,
     catalogViewModel: CatalogViewModel? = null,
+    aiChefViewModel: AiChefViewModel? = null,
+    feedViewModel: FeedViewModel? = null,
+    profileViewModel: ProfileViewModel? = null,
+    activeProfileUsername: String? = null,
+    onOpenPublicProfile: (String) -> Unit = {},
 ) {
     val session = (authState as? AuthUiState.SignedIn)?.session
 
@@ -163,6 +174,37 @@ fun CookBookShell(
                         stateHolder = cookbookStateHolder,
                         cookingModeStateHolder = cookingModeStateHolder,
                         authoringViewModel = recipeAuthoringViewModel,
+                    )
+                }
+                navState.currentDestination == CookBookDestination.AiChef && aiChefViewModel != null -> {
+                    AiChefScreen(
+                        viewModel = aiChefViewModel,
+                        onOpenCookbook = { onNavigate(CookBookDestination.Cookbook) },
+                    )
+                }
+                navState.currentDestination == CookBookDestination.Feed && feedViewModel != null -> {
+                    FeedScreen(
+                        viewModel = feedViewModel,
+                        isSignedIn = session != null,
+                        currentUserId = session?.userId,
+                        onSignInClick = { onNavigate(CookBookDestination.Login) },
+                        onOpenRecipeDetail = { recipe ->
+                            catalogViewModel?.openRecipe(recipe)
+                            onNavigate(CookBookDestination.Catalog)
+                        },
+                        onOpenCreatorProfile = onOpenPublicProfile,
+                    )
+                }
+                navState.currentDestination == CookBookDestination.Profile && profileViewModel != null -> {
+                    ProfileScreen(
+                        viewModel = profileViewModel,
+                        requestedUsername = activeProfileUsername,
+                        isSignedIn = session != null,
+                        onOpenRecipeDetail = { recipe ->
+                            catalogViewModel?.openRecipe(recipe)
+                            onNavigate(CookBookDestination.Catalog)
+                        },
+                        onSignOut = onSignOut,
                     )
                 }
                 else -> {

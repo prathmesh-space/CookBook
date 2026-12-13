@@ -69,4 +69,20 @@ class CookBookNavStateTest {
         state.toggleMoreSheet()
         assertFalse(state.state.value.moreSheetOpen)
     }
+
+    @Test
+    fun openPublicProfileNavigatesToProfileAndExposesPendingUsername() {
+        val state = CookBookNavStateHolder()
+        state.toggleMoreSheet()
+
+        state.openPublicProfile("chef_aria")
+
+        val current = state.state.value
+        assertEquals(CookBookDestination.Profile, current.currentDestination)
+        assertFalse(current.moreSheetOpen)
+        assertEquals("chef_aria", current.pendingProfileUsername)
+
+        state.consumePendingProfileUsername()
+        assertNull(state.state.value.pendingProfileUsername)
+    }
 }
