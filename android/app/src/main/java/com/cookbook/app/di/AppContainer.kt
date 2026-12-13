@@ -46,6 +46,8 @@ import com.cookbook.app.profile.data.HttpProfileRepository
 import com.cookbook.app.profile.data.ProfileRepository
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 class AppContainer(context: Context) {
     private val appContext = context.applicationContext
@@ -61,7 +63,16 @@ class AppContainer(context: Context) {
         sessionStore = sessionStore,
     )
 
-    val authController: AuthStateController = AuthStateController(authGateway)
+    val database: CookBookDatabase = CookBookDatabase.create(appContext)
+
+    val authController: AuthStateController = AuthStateController(
+        authGateway = authGateway,
+        onClearLocalCache = {
+            withContext(Dispatchers.IO) {
+                database.clearAllTables()
+            }
+        },
+    )
 
     val navStateHolder: CookBookNavStateHolder = CookBookNavStateHolder()
 
@@ -71,8 +82,6 @@ class AppContainer(context: Context) {
         tokenProvider = authController,
         onSessionExpired = { authController.onSessionExpired() },
     )
-
-    val database: CookBookDatabase = CookBookDatabase.create(appContext)
 
     val plannerLocalStore by lazy { RoomPlannerLocalStore(database.plannerDao()) }
     val plannerRepository by lazy {

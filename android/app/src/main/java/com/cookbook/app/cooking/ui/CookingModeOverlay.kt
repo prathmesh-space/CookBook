@@ -41,11 +41,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.cookbook.app.cooking.ActiveCookingTimer
 import com.cookbook.app.cooking.CookingModeUiState
-import com.cookbook.app.cooking.MAX_SERVINGS
-import com.cookbook.app.cooking.MIN_SERVINGS
 import com.cookbook.app.cooking.StepTimerSpec
 import com.cookbook.app.cooking.TimerStatus
 import com.cookbook.app.cooking.formatTimerClock
+import com.cookbook.app.domain.scaling.CulinaryScaling
 import com.cookbook.app.ui.components.PixelKeycap
 import com.cookbook.app.ui.theme.LocalPastoralTypography
 import com.cookbook.app.ui.theme.PastoralColors
@@ -305,14 +304,14 @@ private fun CookingIngredientsPanel(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 PixelKeycap(
                     onClick = { onChangeServings(uiState.targetServings - 1) },
-                    enabled = uiState.targetServings > MIN_SERVINGS,
+                    enabled = uiState.targetServings > CulinaryScaling.MIN_SERVINGS,
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                 ) {
                     BasicText("-", style = typography.displayLabel)
                 }
                 PixelKeycap(
                     onClick = { onChangeServings(uiState.targetServings + 1) },
-                    enabled = uiState.targetServings < MAX_SERVINGS,
+                    enabled = uiState.targetServings < CulinaryScaling.MAX_SERVINGS,
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                 ) {
                     BasicText("+", style = typography.displayLabel)

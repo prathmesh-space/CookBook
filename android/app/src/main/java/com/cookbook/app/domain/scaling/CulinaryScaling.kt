@@ -1,5 +1,6 @@
 package com.cookbook.app.domain.scaling
 
+import com.cookbook.app.cookbook.domain.RecipeIngredient as CookbookRecipeIngredient
 import com.cookbook.app.domain.model.RecipeIngredient
 import kotlin.math.abs
 import kotlin.math.floor
@@ -105,19 +106,51 @@ object CulinaryScaling {
         ingredients: List<RecipeIngredient>,
         baseServings: Int,
         targetServings: Int,
+    ): List<ScaledIngredient> = scaleIngredients(
+        ingredients = ingredients,
+        baseServings = baseServings,
+        targetServings = targetServings,
+        name = { it.name },
+        amount = { it.amount },
+        unit = { it.unit },
+    )
+
+    @JvmName("scaleCookbookIngredients")
+    fun scaleIngredients(
+        ingredients: List<CookbookRecipeIngredient>,
+        baseServings: Int,
+        targetServings: Int,
+    ): List<ScaledIngredient> = scaleIngredients(
+        ingredients = ingredients,
+        baseServings = baseServings,
+        targetServings = targetServings,
+        name = { it.name },
+        amount = { it.amount },
+        unit = { it.unit },
+    )
+
+    private inline fun <T> scaleIngredients(
+        ingredients: List<T>,
+        baseServings: Int,
+        targetServings: Int,
+        name: (T) -> String,
+        amount: (T) -> Double,
+        unit: (T) -> String,
     ): List<ScaledIngredient> {
         val safeBase = if (baseServings >= 1) baseServings else 1
         val safeTarget = clampServings(targetServings)
         val ratio = safeTarget.toDouble() / safeBase.toDouble()
 
         return ingredients.map { ingredient ->
-            val scaledAmount = roundToTwoDecimals(ingredient.amount * ratio)
+            val baseAmount = amount(ingredient)
+            val ingredientUnit = unit(ingredient)
+            val scaledAmount = roundToTwoDecimals(baseAmount * ratio)
             ScaledIngredient(
-                name = ingredient.name,
-                unit = ingredient.unit,
-                baseAmount = ingredient.amount,
+                name = name(ingredient),
+                unit = ingredientUnit,
+                baseAmount = baseAmount,
                 scaledAmount = scaledAmount,
-                formattedAmount = formatCulinaryAmount(scaledAmount, ingredient.unit),
+                formattedAmount = formatCulinaryAmount(scaledAmount, ingredientUnit),
             )
         }
     }

@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.asStateFlow
 
 class AuthStateController(
     private val authGateway: AuthGateway,
+    private val onClearLocalCache: suspend () -> Unit = {},
 ) : TokenProvider {
 
     private val _uiState = MutableStateFlow<AuthUiState>(AuthUiState.Loading)
@@ -61,11 +62,13 @@ class AuthStateController(
 
     suspend fun signOut() {
         authGateway.signOut()
+        onClearLocalCache()
         _uiState.value = AuthUiState.SignedOut()
     }
 
     suspend fun onSessionExpired() {
         authGateway.signOut()
+        onClearLocalCache()
         _uiState.value = AuthUiState.SignedOut(
             errorMessage = "Your session expired. Please sign in again.",
         )

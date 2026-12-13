@@ -77,23 +77,34 @@ class AuthStateControllerTest {
     @Test
     fun signOutClearsSessionAndTransitionsToSignedOut() = runTest {
         val gateway = FakeAuthGateway(initialSession = sampleSession())
-        val controller = AuthStateController(gateway)
+        var cacheClearCount = 0
+        val controller = AuthStateController(
+            authGateway = gateway,
+            onClearLocalCache = { cacheClearCount++ },
+        )
         controller.initialize()
 
         controller.signOut()
 
         assertEquals(1, gateway.signOutCount)
+        assertEquals(1, cacheClearCount)
         assertEquals(AuthUiState.SignedOut(), controller.uiState.value)
     }
 
     @Test
-    fun onSessionExpiredTransitionsToSignedOutWithPrompt() = runTest {
+    fun onSessionExpiredTransitionsToSignedOutWithPromptAndClearsLocalCache() = runTest {
         val gateway = FakeAuthGateway(initialSession = sampleSession())
-        val controller = AuthStateController(gateway)
+        var cacheClearCount = 0
+        val controller = AuthStateController(
+            authGateway = gateway,
+            onClearLocalCache = { cacheClearCount++ },
+        )
         controller.initialize()
 
         controller.onSessionExpired()
 
+        assertEquals(1, gateway.signOutCount)
+        assertEquals(1, cacheClearCount)
         val state = controller.uiState.value
         assertTrue(state is AuthUiState.SignedOut)
         assertEquals(

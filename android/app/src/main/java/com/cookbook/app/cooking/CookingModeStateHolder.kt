@@ -2,6 +2,8 @@ package com.cookbook.app.cooking
 
 import com.cookbook.app.cookbook.domain.Recipe
 import com.cookbook.app.cookbook.domain.RecipeInstruction
+import com.cookbook.app.domain.scaling.CulinaryScaling
+import com.cookbook.app.domain.scaling.ScaledIngredient
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -28,7 +30,7 @@ data class CookingModeUiState(
     val scaledIngredients: List<ScaledIngredient>
         get() {
             val r = recipe ?: return emptyList()
-            return scaleIngredients(r.ingredients, r.servings, targetServings)
+            return CulinaryScaling.scaleIngredients(r.ingredients, r.servings, targetServings)
         }
 }
 
@@ -46,7 +48,7 @@ class CookingModeStateHolder(
         _state.value = if (isNewRecipe) {
             CookingModeUiState(
                 recipe = recipe,
-                targetServings = clampServings(recipe.servings),
+                targetServings = CulinaryScaling.clampServings(recipe.servings),
                 checkedIngredientIndices = emptySet(),
                 currentStepIndex = 0,
                 isCookingModeOpen = false,
@@ -57,7 +59,7 @@ class CookingModeStateHolder(
     }
 
     fun setTargetServings(servings: Int) {
-        _state.value = _state.value.copy(targetServings = clampServings(servings))
+        _state.value = _state.value.copy(targetServings = CulinaryScaling.clampServings(servings))
     }
 
     fun toggleIngredient(index: Int) {

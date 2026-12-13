@@ -39,8 +39,7 @@ import com.cookbook.app.cookbook.domain.Recipe
 import com.cookbook.app.cookbook.domain.canPublishToCatalog
 import com.cookbook.app.cooking.CookingModeStateHolder
 import com.cookbook.app.cooking.CookingModeUiState
-import com.cookbook.app.cooking.MAX_SERVINGS
-import com.cookbook.app.cooking.MIN_SERVINGS
+import com.cookbook.app.domain.scaling.CulinaryScaling
 import com.cookbook.app.planner.ui.BannerNote
 import com.cookbook.app.ui.components.PastoralLedgerCard
 import com.cookbook.app.ui.components.PastoralTextField
@@ -515,7 +514,7 @@ private fun CookbookRecipeDetailView(
                     ) {
                         PixelKeycap(
                             onClick = {
-                                if (cookingState.targetServings > MIN_SERVINGS) {
+                                if (cookingState.targetServings > CulinaryScaling.MIN_SERVINGS) {
                                     onChangeServings(cookingState.targetServings - 1)
                                 }
                             },
@@ -529,7 +528,7 @@ private fun CookbookRecipeDetailView(
                         )
                         PixelKeycap(
                             onClick = {
-                                if (cookingState.targetServings < MAX_SERVINGS) {
+                                if (cookingState.targetServings < CulinaryScaling.MAX_SERVINGS) {
                                     onChangeServings(cookingState.targetServings + 1)
                                 }
                             },
