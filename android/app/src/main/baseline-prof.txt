@@ -1,0 +1,55 @@
+# Baseline Profile for CookBook Android App
+# Covers cold launch, MainActivity, CookBookApplication, CookBookShell,
+# Home, Catalog, Cookbook, Cooking Mode, and core runtime dependencies.
+
+# Application & Activity cold launch
+Lcom/cookbook/app/CookBookApplication;
+HSPLcom/cookbook/app/CookBookApplication;-><init>()V
+HSPLcom/cookbook/app/CookBookApplication;->onCreate()V
+HSPLcom/cookbook/app/CookBookApplication;->newImageLoader(Lcoil3/PlatformContext;)Lcoil3/ImageLoader;
+
+Lcom/cookbook/app/MainActivity;
+HSPLcom/cookbook/app/MainActivity;-><init>()V
+HSPLcom/cookbook/app/MainActivity;->onCreate(Landroid/os/Bundle;)V
+HSPLcom/cookbook/app/MainActivity;->onNewIntent(Landroid/content/Intent;)V
+
+# DI & Startup Infrastructure
+Lcom/cookbook/app/di/**;
+HSPLcom/cookbook/app/di/AppContainer;-><init>(Landroid/content/Context;)V
+Lcom/cookbook/app/auth/**;
+Lcom/cookbook/app/navigation/**;
+Lcom/cookbook/app/network/**;
+Lcom/cookbook/app/data/local/**;
+Lcom/cookbook/app/data/remote/**;
+
+# Shell, Theme, and Pastoral Ledger Components
+Lcom/cookbook/app/ui/shell/**;
+Lcom/cookbook/app/ui/theme/**;
+Lcom/cookbook/app/ui/components/**;
+Lcom/cookbook/app/ui/auth/**;
+
+# Primary Pastoral Ledger Screens: Home, Catalog, Cookbook, Cooking Mode
+Lcom/cookbook/app/ui/home/**;
+Lcom/cookbook/app/ui/catalog/**;
+Lcom/cookbook/app/cookbook/**;
+Lcom/cookbook/app/cooking/**;
+
+# Secondary Screens & Background Sync
+Lcom/cookbook/app/planner/**;
+Lcom/cookbook/app/health/**;
+Lcom/cookbook/app/grocery/**;
+Lcom/cookbook/app/aichef/**;
+Lcom/cookbook/app/feed/**;
+Lcom/cookbook/app/profile/**;
+
+# Jetpack Compose, Lifecycle, Navigation, Room, Coil 3, Ktor, Serialization
+Landroidx/compose/runtime/**;
+Landroidx/compose/ui/**;
+Landroidx/compose/foundation/**;
+Landroidx/activity/compose/**;
+Landroidx/lifecycle/**;
+Landroidx/navigation/**;
+Landroidx/room/**;
+Lcoil3/**;
+Lio/ktor/**;
+Lkotlinx/serialization/**;
