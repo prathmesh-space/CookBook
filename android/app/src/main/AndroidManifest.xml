@@ -51,6 +51,14 @@
                     android:scheme="https"
                     android:host="www.cookbook.app"
                     android:pathPrefix="/catalog" />
+                <data
+                    android:scheme="https"
+                    android:host="cook-book-pink.vercel.app"
+                    android:pathPrefix="/catalog" />
+                <data
+                    android:scheme="https"
+                    android:host="cook-book-prathmesh-spaces-projects.vercel.app"
+                    android:pathPrefix="/catalog" />
             </intent-filter>
 
             <!-- Custom Scheme Deep Link for Catalog Recipes -->
@@ -76,6 +84,14 @@
                 <data
                     android:scheme="https"
                     android:host="www.cookbook.app"
+                    android:pathPrefix="/u" />
+                <data
+                    android:scheme="https"
+                    android:host="cook-book-pink.vercel.app"
+                    android:pathPrefix="/u" />
+                <data
+                    android:scheme="https"
+                    android:host="cook-book-prathmesh-spaces-projects.vercel.app"
                     android:pathPrefix="/u" />
             </intent-filter>
 
