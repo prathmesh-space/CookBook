@@ -9,6 +9,7 @@ import type { PersistencePort } from "@/lib/backend/persistence-port";
 import { createSupabasePersistenceAdapter } from "@/lib/backend/supabase-persistence";
 import { getSupabaseConfigStatus } from "@/lib/env";
 import {
+  createSupabaseServerClientFromBearer,
   createSupabaseServerClientFromBridge,
   type CookieMutation,
 } from "@/lib/supabase/server";
@@ -62,6 +63,23 @@ interface ResolvePersistencePortOptions {
   ) => void;
   setInMemoryCookie: (mutation: CookieMutation) => void;
   secure: boolean;
+  hasAuthorization?: boolean;
+  bearerToken?: string | null;
+}
+
+function parseAuthorizationBearer(request: Request): {
+  hasAuthorization: boolean;
+  bearerToken: string | null;
+} {
+  const raw = request.headers.get("authorization");
+  if (raw === null) {
+    return { hasAuthorization: false, bearerToken: null };
+  }
+  const match = /^\s*Bearer\s+(\S+)\s*$/i.exec(raw);
+  return {
+    hasAuthorization: true,
+    bearerToken: match ? match[1] : null,
+  };
 }
 
 function resolvePersistencePort({
@@ -69,8 +87,23 @@ function resolvePersistencePort({
   setSupabaseCookies,
   setInMemoryCookie,
   secure,
+  hasAuthorization = false,
+  bearerToken = null,
 }: ResolvePersistencePortOptions): PersistencePort {
   if (getSupabaseConfigStatus().configured) {
+    if (hasAuthorization) {
+      if (bearerToken) {
+        const supabase = createSupabaseServerClientFromBearer(bearerToken);
+        return createSupabasePersistenceAdapter(supabase, {
+          accessToken: bearerToken,
+        });
+      }
+      const anonSupabase = createSupabaseServerClientFromBridge({
+        getAll: () => [],
+      });
+      return createSupabasePersistenceAdapter(anonSupabase);
+    }
+
     const supabase = createSupabaseServerClientFromBridge({
       getAll,
       setAll: setSupabaseCookies,
@@ -78,15 +111,18 @@ function resolvePersistencePort({
     return createSupabasePersistenceAdapter(supabase);
   }
 
-  let currentToken =
-    getAll().find((c) => c.name === SESSION_COOKIE_NAME)?.value ?? null;
+  let currentToken = hasAuthorization
+    ? bearerToken
+    : (getAll().find((c) => c.name === SESSION_COOKIE_NAME)?.value ?? null);
 
   return createInMemoryPersistenceAdapter({
     store: getSharedInMemoryStore(),
     getSessionToken: () => currentToken,
     setSessionToken: (token) => {
       currentToken = token;
-      setInMemoryCookie(buildSessionCookieMutation(token, secure));
+      if (!hasAuthorization) {
+        setInMemoryCookie(buildSessionCookieMutation(token, secure));
+      }
     },
   });
 }
@@ -144,10 +180,12 @@ export async function createCookBookRouteContext(
 ): Promise<CookBookRouteContext> {
   const pendingMutations = new Map<string, CookieMutation>();
   const pendingHeaders: Record<string, string> = {};
-  const cookieStore = await safeReadCookiesStore();
+  const { hasAuthorization, bearerToken } = parseAuthorizationBearer(request);
+  const cookieStore = hasAuthorization ? null : await safeReadCookiesStore();
 
-  const requestCookies =
-    "cookies" in request && typeof request.cookies?.getAll === "function"
+  const requestCookies = hasAuthorization
+    ? []
+    : "cookies" in request && typeof request.cookies?.getAll === "function"
       ? request.cookies.getAll()
       : cookieStore
         ? cookieStore.getAll()
@@ -156,6 +194,7 @@ export async function createCookBookRouteContext(
   const persistence = resolvePersistencePort({
     getAll: () => requestCookies,
     setSupabaseCookies: (mutations, headers) => {
+      if (hasAuthorization) return;
       for (const mutation of mutations) {
         pendingMutations.set(mutation.name, mutation);
       }
@@ -164,9 +203,12 @@ export async function createCookBookRouteContext(
       }
     },
     setInMemoryCookie: (mutation) => {
+      if (hasAuthorization) return;
       pendingMutations.set(mutation.name, mutation);
     },
     secure: isTrustedHttpsRequest(request),
+    hasAuthorization,
+    bearerToken,
   });
 
   const app = createCookBookApp(persistence);
@@ -174,11 +216,13 @@ export async function createCookBookRouteContext(
   return {
     app,
     applyCookies(response: NextResponse): NextResponse {
-      for (const mutation of pendingMutations.values()) {
-        response.cookies.set(mutation.name, mutation.value, mutation.options);
-      }
-      for (const [key, value] of Object.entries(pendingHeaders)) {
-        response.headers.set(key, value);
+      if (!hasAuthorization) {
+        for (const mutation of pendingMutations.values()) {
+          response.cookies.set(mutation.name, mutation.value, mutation.options);
+        }
+        for (const [key, value] of Object.entries(pendingHeaders)) {
+          response.headers.set(key, value);
+        }
       }
       response.headers.set(
         "Cache-Control",

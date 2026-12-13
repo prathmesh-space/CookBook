@@ -66,3 +66,11 @@ One of the daily meal categories (`Breakfast`, `Lunch`, `Dinner`, `Snack`) used 
 **Nutrition Goal**:
 A user's daily nutritional targets for calories, protein, carbohydrates, fat, and sugar (each non-negative).
 _Avoid_: GoalForm, MacroGoal
+
+**Cooking Mode**:
+A focused, hands-friendly step-by-step view for actively preparing a Recipe, keeping the screen awake and displaying kitchen-readable fractions and inline Step Timers without persisting step progress to the server.
+_Avoid_: CookView, KitchenOverlay
+
+**Step Timer**:
+A device-local countdown extracted from a Recipe step's duration expression (or started manually during Cooking Mode), running concurrently on the user's device without cross-device server sync.
+_Avoid_: ServerTimer, BackgroundJob

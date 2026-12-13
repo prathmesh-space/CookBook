@@ -49,31 +49,36 @@ export async function proxy(request: NextRequest) {
   const pendingHeaders: Record<string, string> = {};
 
   let isAuthenticated = false;
+  const isBearerApiRequest =
+    request.nextUrl.pathname.startsWith("/api/") &&
+    request.headers.has("authorization");
 
-  if (getSupabaseConfigStatus().configured) {
-    const supabase = createSupabaseServerClientFromBridge({
-      getAll() {
-        return request.cookies.getAll();
-      },
-      setAll(cookiesToSet, headers) {
-        for (const mutation of cookiesToSet) {
-          pendingCookies.set(mutation.name, mutation);
-          request.cookies.set(mutation.name, mutation.value);
-        }
-        if (headers) {
-          Object.assign(pendingHeaders, headers);
-        }
+  if (!isBearerApiRequest) {
+    if (getSupabaseConfigStatus().configured) {
+      const supabase = createSupabaseServerClientFromBridge({
+        getAll() {
+          return request.cookies.getAll();
+        },
+        setAll(cookiesToSet, headers) {
+          for (const mutation of cookiesToSet) {
+            pendingCookies.set(mutation.name, mutation);
+            request.cookies.set(mutation.name, mutation.value);
+          }
+          if (headers) {
+            Object.assign(pendingHeaders, headers);
+          }
 
-        response = NextResponse.next({ request });
-        applyPendingCookiesAndHeaders(response, pendingCookies, pendingHeaders);
-      },
-    });
+          response = NextResponse.next({ request });
+          applyPendingCookiesAndHeaders(response, pendingCookies, pendingHeaders);
+        },
+      });
 
-    const { data, error } = await supabase.auth.getUser();
-    isAuthenticated = !error && Boolean(data.user);
-  } else {
-    const token = request.cookies.get(SESSION_COOKIE_NAME)?.value;
-    isAuthenticated = hasValidInMemorySession(token);
+      const { data, error } = await supabase.auth.getUser();
+      isAuthenticated = !error && Boolean(data.user);
+    } else {
+      const token = request.cookies.get(SESSION_COOKIE_NAME)?.value;
+      isAuthenticated = hasValidInMemorySession(token);
+    }
   }
 
   const decision = evaluateProxyRequest({

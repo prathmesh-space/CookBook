@@ -1,0 +1,3 @@
+# Native Kotlin and Jetpack Compose Android Client in Monorepo
+
+CookBook needs an Android app that stays fast, smooth, and lightweight on low-RAM devices (e.g., 3 GB RAM phones), while keeping the Next.js 16 SSR web app intact. Instead of wrapping Next.js in Capacitor (which breaks SSR via `output: "export"`), building a PWA-only Trusted Web Activity, or duplicating a JavaScript runtime with Expo/React Native, we will build a native Android 8.0+ (API 26+) client in Kotlin and Jetpack Compose under `android/` in this repository, backed by Room for offline reads, Baseline Profiles, and R8 full mode. This trades TypeScript UI sharing for zero WebView/JS runtime overhead, deterministic memory usage, and atomic API-plus-client changes in one repo.

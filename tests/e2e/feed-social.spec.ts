@@ -30,7 +30,7 @@ test.describe("Social Feed, Likes, Comments, and Share", () => {
     await alicePage.getByLabel(/^ingredient 1 amount$/i).fill("200");
     await alicePage.getByLabel(/^ingredient 1 unit$/i).fill("g");
     await alicePage.getByLabel(/^step 1$/i).fill("Toss noodles in garlic oil.");
-    await alicePage.getByRole("button", { name: /create recipe/i }).click();
+    await alicePage.getByRole("button", { name: /save recipe/i }).click();
     await expect(alicePage).toHaveURL(/\/cookbook\/.+$/);
 
     // 2. Alice clicks Share on private custom recipe and chooses "Publish to Feed & Copy Link"
@@ -59,17 +59,24 @@ test.describe("Social Feed, Likes, Comments, and Share", () => {
       bobPage.getByRole("link", { name: `@${aliceUsername}` }),
     ).toBeVisible();
 
-    // Like on /feed and verify Liked by popover
-    const card = bobPage.locator("div", { hasText: recipeTitle }).first();
-    await card.getByRole("button", { name: /like recipe/i }).first().click();
-    await card.getByRole("button", { name: /liked by/i }).first().click();
+    // Like on /feed
+    const card = bobPage
+      .locator("div")
+      .filter({ has: bobPage.getByRole("link", { name: recipeTitle }) })
+      .filter({ has: bobPage.getByRole("button", { name: /like recipe|unlike recipe/i }) })
+      .last();
+    await card.getByRole("button", { name: /like recipe/i }).click();
+    await expect(
+      card.getByRole("button", { name: /unlike recipe/i }),
+    ).toBeVisible();
+
+    // Open recipe detail from Feed, verify Liked by popover, and post a comment
+    await bobPage.getByRole("link", { name: recipeTitle }).first().click();
+    await expect(bobPage).toHaveURL(/\/catalog\/.+$/);
+    await bobPage.getByRole("button", { name: /liked by/i }).click();
     await expect(
       bobPage.getByRole("link", { name: `@${bobUsername}` }),
     ).toBeVisible();
-
-    // Open recipe detail from Feed and post a comment
-    await bobPage.getByRole("link", { name: recipeTitle }).first().click();
-    await expect(bobPage).toHaveURL(/\/catalog\/.+$/);
     await bobPage.getByLabel(/add a comment/i).fill("Amazing garlic aroma!");
     await bobPage.getByRole("button", { name: /post comment/i }).click();
     await expect(bobPage.getByText("Amazing garlic aroma!")).toBeVisible();

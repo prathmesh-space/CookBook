@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { UserAvatar } from "@/components/ui/UserAvatar";
 import type { Recipe, SocialLinks, UserProfile } from "@/lib/domain/types";
 
@@ -397,7 +398,7 @@ export function ProfileSettingsForm({
                 {bio.length}/280
               </span>
             </div>
-            <textarea
+            <Textarea
               id="profile-bio"
               name="bio"
               rows={3}
@@ -406,7 +407,6 @@ export function ProfileSettingsForm({
               value={bio}
               onChange={(event) => setBio(event.target.value)}
               disabled={saving}
-              className="recessed-slot flex min-h-11 w-full rounded-sm px-3 py-2 text-base text-ink placeholder:text-ink-muted/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm"
             />
           </div>
 

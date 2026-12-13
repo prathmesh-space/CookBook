@@ -32,6 +32,9 @@ test.describe("Custom Recipe Authoring, Photo Upload & USDA Nutrition", () => {
     await expect(page).toHaveURL(/\/signup\?next=%2Fcookbook%2Fnew$/);
 
     await page.getByLabel(/display name/i).fill("Chef Author");
+    await page
+      .getByLabel(/username/i)
+      .fill(`author_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`);
     await page.getByLabel(/email/i).fill(uniqueEmail("author"));
     await page.getByLabel(/password/i).fill("password-123");
     await page.getByRole("button", { name: /create account/i }).click();

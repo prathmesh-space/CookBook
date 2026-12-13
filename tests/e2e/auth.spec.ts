@@ -97,6 +97,8 @@ test.describe("Authentication, profile bootstrap, and route protection", () => {
 
     // Update profile and verify persistence + owner isolation
     await page.getByRole("link", { name: "Chef Ada" }).click();
+    await expect(page).toHaveURL(/\/u\/chef_ada_/);
+    await page.getByRole("link", { name: /edit profile/i }).click();
     await expect(page).toHaveURL(/\/profile$/);
     await page.getByLabel(/display name/i).fill("Ada Lovelace");
     await page.getByRole("button", { name: /save profile/i }).click();

@@ -22,6 +22,9 @@ test.describe("Community publishing & unpublishing of Published Recipes", () => 
     // 1. Author signs up and creates a private custom Recipe
     await page.goto("/signup?next=%2Fcookbook%2Fnew");
     await page.getByLabel(/display name/i).fill("Chef Author");
+    await page
+      .getByLabel(/username/i)
+      .fill(`puba_${Date.now().toString(36)}`);
     await page.getByLabel(/email/i).fill(`pub-author-${suffix}@example.com`);
     await page.getByLabel(/password/i).fill("password-123");
     await page.getByRole("button", { name: /create account/i }).click();
@@ -105,6 +108,9 @@ test.describe("Community publishing & unpublishing of Published Recipes", () => 
         .click();
       await saverPage.getByRole("link", { name: /create an account/i }).click();
       await saverPage.getByLabel(/display name/i).fill("Chef Saver");
+      await saverPage
+        .getByLabel(/username/i)
+        .fill(`pubs_${Date.now().toString(36)}`);
       await saverPage
         .getByLabel(/email/i)
         .fill(`pub-saver-${suffix}@example.com`);

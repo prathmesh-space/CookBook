@@ -88,7 +88,7 @@ function CheckboxChipGroup<T extends string>({
           <label
             key={option}
             className={cn(
-              "inline-flex cursor-pointer items-center gap-1.5 rounded-sm transition-colors focus-within:ring-2 focus-within:ring-amber",
+              "relative inline-flex cursor-pointer items-center gap-1.5 rounded-sm transition-colors focus-within:ring-2 focus-within:ring-amber",
               showIcons
                 ? "pixel-keycap min-h-11 px-3 py-2 font-display text-sm font-semibold sm:min-h-0 sm:py-1.5"
                 : "min-h-11 border px-3 py-2 text-xs font-medium sm:min-h-0 sm:px-2 sm:py-0.5",
@@ -105,7 +105,7 @@ function CheckboxChipGroup<T extends string>({
               type="checkbox"
               checked={checked}
               onChange={() => onToggle(option)}
-              className="sr-only"
+              className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
             />
             {showIcons && <MealSlotPixelIcon slot={option as MealSlot} />}
             <span>{formatLabel(option)}</span>

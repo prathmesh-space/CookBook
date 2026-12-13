@@ -92,6 +92,17 @@ function getSourceLabel(
   return "Custom";
 }
 
+function summarizeDayFromSlotMap(
+  slotMap: Record<MealSlot, PlannedMeal[]> | undefined,
+): {
+  dayMeals: PlannedMeal[];
+  dayMacros: ReturnType<typeof summarizeDailyMacros> | null;
+} {
+  const dayMeals = slotMap ? MEAL_SLOTS.flatMap((slot) => slotMap[slot]) : [];
+  const dayMacros = dayMeals.length > 0 ? summarizeDailyMacros(dayMeals) : null;
+  return { dayMeals, dayMacros };
+}
+
 export function MealPlannerWorkspace({
   initialDate,
 }: MealPlannerWorkspaceProps) {
@@ -109,7 +120,7 @@ export function MealPlannerWorkspace({
     year: initialParts.year,
     month: initialParts.month,
   });
-  const isDesktop = useMediaQuery("(min-width: 768px)", true);
+  const isDesktop = useMediaQuery("(min-width: 768px)", false);
   const [mobileCalendarMode, setMobileCalendarMode] = React.useState<
     "week" | "month"
   >("week");
@@ -695,12 +706,9 @@ export function MealPlannerWorkspace({
                   {weekStrip.days.map((cell) => {
                     const isSelected = selectedDateSet.has(cell.date);
                     const isToday = cell.date === todayDate;
-                    const slotMap = mealsByDateAndSlot[cell.date];
-                    const dayMeals = slotMap
-                      ? MEAL_SLOTS.flatMap((slot) => slotMap[slot])
-                      : [];
-                    const dayMacros =
-                      dayMeals.length > 0 ? summarizeDailyMacros(dayMeals) : null;
+                    const { dayMeals, dayMacros } = summarizeDayFromSlotMap(
+                      mealsByDateAndSlot[cell.date],
+                    );
 
                     return (
                       <button
@@ -811,12 +819,9 @@ export function MealPlannerWorkspace({
                   {grid.weeks.flat().map((cell) => {
                     const isSelected = selectedDateSet.has(cell.date);
                     const isToday = cell.date === todayDate;
-                    const slotMap = mealsByDateAndSlot[cell.date];
-                    const dayMeals = slotMap
-                      ? MEAL_SLOTS.flatMap((slot) => slotMap[slot])
-                      : [];
-                    const dayMacros =
-                      dayMeals.length > 0 ? summarizeDailyMacros(dayMeals) : null;
+                    const { dayMeals, dayMacros } = summarizeDayFromSlotMap(
+                      mealsByDateAndSlot[cell.date],
+                    );
 
                     return (
                       <button

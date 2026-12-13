@@ -27,6 +27,19 @@ describe("GroceryListWorkspace", () => {
 
   it("loads items, adds manual items, checks/unchecks items, clears checked items, deletes items, and generates from Meal Plan", async () => {
     const user = userEvent.setup();
+    vi.stubGlobal(
+      "matchMedia",
+      vi.fn().mockImplementation((query: string) => ({
+        matches: true,
+        media: query,
+        onchange: null,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        dispatchEvent: vi.fn(),
+      })),
+    );
     const initialOats = makeItem();
     const manualTowels = makeItem({
       id: "item-manual",
@@ -162,6 +175,7 @@ describe("GroceryListWorkspace", () => {
     });
     expect(screen.getByText(/3 cup baby spinach/i)).toBeInTheDocument();
     expect(fetchSpy).toHaveBeenCalled();
+    vi.unstubAllGlobals();
   });
 
   it("renders non-metric fractional amounts as kitchen fractions while keeping metric amounts decimal", async () => {
